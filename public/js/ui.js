@@ -45,6 +45,17 @@ const ICONS = {
   menu: 'M4 7h16M4 12h16M4 17h16',
   edit: 'M4 20h4L19 9l-4-4L4 16zM14 6l4 4',
   alert: 'M12 4l9 16H3zM12 10v4M12 17v.5',
+  cards: 'M7 7h12a1 1 0 011 1v11a1 1 0 01-1 1H7a1 1 0 01-1-1V8a1 1 0 011-1zM4 16V5a1 1 0 011-1h11',
+  chart: 'M4 20V10M10 20V4M16 20v-7M22 20H2',
+  flame: 'M12 3c1 4 5 5 5 10a5 5 0 01-10 0c0-2 1-3 2-4 0 2 1 3 2 3 0-3-1-5 1-9z',
+  timer: 'M12 21a8 8 0 100-16 8 8 0 000 16zM12 9v4l2 2M9 2h6',
+  map: 'M3 6l6-2 6 2 6-2v14l-6 2-6-2-6 2zM9 4v14M15 6v14',
+  list: 'M8 6h12M8 12h12M8 18h12M4 6h.01M4 12h.01M4 18h.01',
+  play: 'M7 4l13 8-13 8z',
+  pen: 'M15 4l5 5L8 21H3v-5zM13 6l5 5',
+  history: 'M3 12a9 9 0 109-9 9 9 0 00-7 3.4M3 4v4h4M12 8v4l3 2',
+  mic: 'M12 15a3 3 0 003-3V6a3 3 0 00-6 0v6a3 3 0 003 3zM6 11a6 6 0 0012 0M12 17v4',
+  cal: 'M4 6h16v14H4zM4 10h16M8 3v4M16 3v4',
 };
 export function icon(name, size = 20) {
   const s = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
