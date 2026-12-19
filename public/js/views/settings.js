@@ -39,8 +39,8 @@ export function settingsView() {
           h('div', { class: 'chips' }, PERSONAS.map(([k, l]) => h('button', { class: 'chip' + ((d.tutor.persona || 'friendly') === k ? ' on' : ''), onclick: () => { d.tutor.persona = k; draw(); } }, l))))),
       err, h('div', null, save),
       h('div', { class: 'card stack' }, h('h3', null, 'AI connection'),
-        S.ai.configured ? h('p', null, h('span', { class: 'pill good' }, 'Connected'), ' The tutor and document analysis are active. Your API key lives only on the server.')
-          : h('div', { class: 'stack' }, h('p', null, h('span', { class: 'pill warn' }, 'Not connected')), h('p', { class: 'muted' }, 'Create a file named .env in the Lumen folder containing ANTHROPIC_API_KEY=your-key, then restart the server. Documents already uploaded can be reprocessed afterwards from the Library.'))),
+        S.ai.configured ? h('p', null, h('span', { class: 'pill info' }, 'Configured: ' + S.ai.label), ' The server has a key for this provider, and AI features are switched on. Keys live only on the server; an administrator can run a live connection test.')
+          : h('div', { class: 'stack' }, h('p', null, h('span', { class: 'pill warn' }, 'Not configured')), h('p', { class: 'muted' }, S.ai.setup + ' Documents already uploaded can be reprocessed afterwards from the Library.'))),
       h('div', { class: 'card stack' }, h('h3', null, 'Check-in'), h('p', { class: 'muted' }, 'Tell your tutor how you feel about studying so it can support you better. Private, optional, editable.'), h('div', null, h('a', { class: 'btn soft', href: '#/checkin' }, 'Open check-in'))),
       passwordCard(),
       h('div', { class: 'card stack' }, h('h3', null, 'Account'), h('p', { class: 'muted' }, S.user.email),

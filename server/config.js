@@ -11,8 +11,5 @@ module.exports = {
   root,
   get dataDir() { return process.env.LUMEN_DATA_DIR || path.join(root, 'data'); },
   get port() { return Number(process.env.PORT) || 3000; },
-  get apiKey() { return process.env.ANTHROPIC_API_KEY || ''; },
-  get model() { return process.env.ANTHROPIC_MODEL || 'claude-sonnet-5-5'; },
-  get apiBase() { return process.env.ANTHROPIC_BASE_URL || 'https://api.anthropic.com'; },
   maxUploadBytes: 25 * 1024 * 1024,
 };

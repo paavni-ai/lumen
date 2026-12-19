@@ -107,7 +107,7 @@ function conceptRow(c, label) {
 async function topicsTab(subject) {
   const { topics } = await api.get('/api/subjects/' + subject.id + '/topics');
   if (!topics.length) return h('div', { class: 'card' }, emptyState('layers', 'No topics yet',
-    S.ai.configured ? 'Topics appear automatically once your uploaded documents have been analysed.' : 'Topic analysis needs the AI service. Your uploads are already searchable; add an API key on the server to build the topic library.',
+    S.ai.configured ? 'Topics appear automatically once your uploaded documents have been analysed.' : 'Your uploads are already searchable. ' + S.ai.setup.replace('This feature', 'Topic analysis'),
     h('a', { class: 'btn', href: '#/subject/' + subject.id + '/library' }, 'Go to library')));
   return h('div', { class: 'grid g2' }, topics.map((t) => h('div', { class: 'card stack', style: { gap: '10px' } },
     h('h3', { style: { margin: 0 } }, t.name),
@@ -179,7 +179,7 @@ async function tutorTab(subject) {
     sel('persona', PERSONAS), sel('length', [['medium', 'Medium length'], ['short', 'Short'], ['long', 'Detailed']]), sel('speed', [['normal', 'Normal pace'], ['slow', 'Slow and careful'], ['fast', 'Fast']]), sel('difficulty', [['matched', 'Difficulty: matched to me'], ['easier', 'Easier'], ['harder', 'Harder / exam-level']]),
     sel('visual', [['text', 'Mostly text'], ['visual', 'More structure/visual']]));
   const root = h('div', { class: 'stack' },
-    !S.ai.configured ? h('div', { class: 'banner' }, icon('alert', 20), h('div', null, h('b', null, 'The AI tutor is not connected. '), 'Add ANTHROPIC_API_KEY to the server .env file and restart. Nothing will be answered with placeholder text.')) : null,
+    !S.ai.configured ? h('div', { class: 'banner' }, icon('alert', 20), h('div', null, h('b', null, 'The AI tutor is not connected. '), S.ai.setup.replace('This feature', 'The tutor') + ' Nothing will be answered with placeholder text.')) : null,
     h('details', { class: 'card flat', style: { padding: '12px 16px' } }, h('summary', { style: { cursor: 'pointer', fontWeight: 600 } }, 'Teaching style'), h('div', { style: { marginTop: '12px' } }, settings)),
     h('div', { class: 'tutor' }, threadsBox,
       h('div', { class: 'card chat' }, msgs,
@@ -233,7 +233,7 @@ async function diagnosticTab(subject) {
     h('h3', null, 'Find out where you really stand in ' + subject.name),
     h('p', null, 'Eight questions across seven skill levels: foundations, understanding, application, problem-solving, critical thinking, explaining and exam technique. Before each answer you say how sure you are, so we can compare confidence with what you can actually show.'),
     h('p', { class: 'muted small' }, 'It takes about 10-15 minutes and is built for your level and curriculum' + (subject.topics ? ', using topics from your uploaded materials.' : '. Upload materials first if you want it tailored to what you are studying.') + ' It is a rough starting estimate, not a prediction of your exam result.'),
-    !S.ai.configured ? h('div', { class: 'banner' }, icon('alert', 18), h('div', null, 'The diagnostic is written and marked by the AI, which is not connected yet. Add ANTHROPIC_API_KEY to the server .env file and restart.')) : null,
+    !S.ai.configured ? h('div', { class: 'banner' }, icon('alert', 18), h('div', null, 'The diagnostic is written and marked by the AI, which is not configured yet. ' + S.ai.setup.replace('This feature', 'It'))) : null,
     (() => { const b = h('button', { class: 'btn', onclick: () => start(b) }, last ? 'Take another diagnostic' : 'Start the diagnostic'); b.disabled = !S.ai.configured; return h('div', null, b); })());
 
   function quiz(d) {

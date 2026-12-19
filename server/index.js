@@ -5,5 +5,6 @@ const ai = require('./ai');
 ingest.resumePending();
 app.listen(config.port, () => {
   console.log('Lumen running at http://localhost:' + config.port);
-  console.log(ai.configured() ? 'AI: enabled (' + config.model + ')' : 'AI: NOT configured - set ANTHROPIC_API_KEY in .env to enable the tutor and document analysis.');
+  const st = ai.status();
+  console.log(st.configured ? 'AI: provider ' + st.label + ', model ' + st.model + ' (key present; not yet verified - use Admin > AI connection > Test)' : 'AI: NOT configured. ' + st.setup);
 });

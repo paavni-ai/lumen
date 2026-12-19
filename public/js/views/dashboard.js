@@ -26,7 +26,7 @@ export async function dashboardView() {
       h('div', null, h('p', { class: 'muted' }, greet + ','), h('h1', null, first + (S.profile.curriculum ? ' - ' + S.profile.curriculum + (S.profile.level ? ', ' + S.profile.level : '') : ''))),
       h('div', { class: 'row wrap between' }, h('div', { class: 'row' }, h('div', { class: 'logo' }, icon('spark', 18)), h('div', null, h('b', null, 'Recommended next step'), h('p', null, d.next.text))), nextBtn())),
     !d.checkin_done ? h('div', { class: 'card row between wrap', style: { gap: '14px' } }, h('div', null, h('b', null, 'Help your tutor get to know you'), h('p', { class: 'muted' }, 'A two-minute, private check-in about how studying feels for you. Optional.')), h('a', { class: 'btn soft', href: '#/checkin' }, 'Start check-in')) : null,
-    !d.ai.configured ? h('div', { class: 'banner' }, icon('alert', 20), h('div', null, h('b', null, 'AI is not connected yet. '), 'Uploads are stored and searchable, but the tutor and topic analysis need an Anthropic API key in the server .env file (ANTHROPIC_API_KEY).')) : null,
+    !d.ai.configured ? h('div', { class: 'banner' }, icon('alert', 20), h('div', null, h('b', null, 'AI is not connected yet. '), 'Uploads are stored and searchable. ' + d.ai.setup.replace('This feature', 'The tutor and topic analysis'))) : null,
     h('div', { class: 'grid g2' },
       h('div', { class: 'stack' },
         h('div', { class: 'row between' }, h('h2', null, 'Goals'), h('a', { href: '#/goals', class: 'small' }, 'All goals')),

@@ -111,7 +111,7 @@ test('tutor: grounded reply with sources, thread persistence', async () => {
   assert.ok(r.body.sources.length > 0); assert.match(r.body.sources[0].excerpt, /hotosynthesis|hlorophyll/);
   const last = env.mock.calls.at(-1).body;
   assert.match(last.system, /Socratic/); assert.match(last.system, /\[S1\]/); assert.match(last.system, /HSC/);
-  assert.equal(env.mock.calls.at(-1).headers['x-api-key'], 'test-key');
+  const hd = env.mock.calls.at(-1).headers; assert.equal(process.env.AI_PROVIDER === 'groq' ? hd.authorization : hd['x-api-key'], process.env.AI_PROVIDER === 'groq' ? 'Bearer test-groq-key' : 'test-key');   // key is sent only server-side, in the provider's own header
   const r2 = await a.post('/api/subjects/' + subj.id + '/chat', { thread_id: r.body.thread_id, message: 'Why red and blue?' });
   const th = await a.get('/api/threads/' + r.body.thread_id);
   assert.equal(th.body.messages.length, 4);

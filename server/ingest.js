@@ -29,6 +29,7 @@ async function processDocument(id) {
     catch (e) { return setStatus(id, 'failed', 'Could not read this file: ' + e.message); }
 
     if (r.needsAI) {
+      if (ai.configured() && sn.type === 'pdf' && !ai.supports('pdf')) return setStatus(id, 'needs_ai', 'This looks like a scanned PDF, and the active AI provider cannot read PDFs directly. Upload the pages as images, use a text-based PDF, or switch the provider to Claude, then press Reprocess.');
       if (!ai.configured()) return setStatus(id, 'needs_ai', r.note + ' Add an AI key to the server to read it, then press Reprocess.');
       try { r.units = await ex.transcribeWithVision(buf, sn.type === 'pdf' ? 'pdf' : 'image', sn.mime); r.transcribed = true; }
       catch (e) { return setStatus(id, 'failed', 'AI transcription failed: ' + e.message); }

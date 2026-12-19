@@ -6,6 +6,7 @@
   "scripts": {
     "start": "node server/index.js",
     "test": "node --test --test-concurrency=1 test/*.test.js",
+    "test:groq": "TEST_PROVIDER=groq node --test --test-concurrency=1 test/api.test.js test/learning.test.js",
     "create-admin": "node scripts/create-admin.js"
   },
   "keywords": [],

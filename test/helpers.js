@@ -6,11 +6,17 @@ const JSZip = require('jszip');
 
 // Mock of the Anthropic Messages API, used ONLY by tests. It inspects the request and returns canned structured output.
 function startMockAI() {
-  const calls = [], handlers = [];
+  const calls = [], handlers = [], failures = [];
   const server = http.createServer((req, res) => {
     let body = ''; req.on('data', (c) => (body += c));
     req.on('end', () => {
-      const j = JSON.parse(body); calls.push({ headers: req.headers, body: j });
+      const j0 = JSON.parse(body);
+      const isGroq = req.url.includes('/chat/completions');
+      let j = j0;
+      if (isGroq) j = { ...j0, system: j0.messages[0].content, messages: j0.messages.slice(1).map((m) => ({ role: m.role, content: Array.isArray(m.content) ? m.content.map((b) => (b.type === 'image_url' ? { type: 'image' } : b)) : m.content })) };
+      calls.push({ headers: req.headers, body: j, path: req.url, raw: j0 });
+      const f = failures.shift();
+      if (f) { res.statusCode = f.status; res.setHeader('content-type', 'application/json'); if (f.retryAfter !== undefined) res.setHeader('retry-after', String(f.retryAfter)); return res.end(JSON.stringify(f.body || { error: { message: 'injected failure' } })); }
       const sys = j.system || '';
       let text;
       const hh = handlers.find((x) => sys.includes(x.match));
@@ -34,18 +40,23 @@ function startMockAI() {
         text = 'Photosynthesis converts light into chemical energy [S1]. Can you tell me where it happens?';
       }
       res.setHeader('content-type', 'application/json');
-      res.end(JSON.stringify({ content: [{ type: 'text', text }], stop_reason: 'end_turn', usage: {} }));
+      if (isGroq) res.end(JSON.stringify({ choices: [{ message: { role: 'assistant', content: text }, finish_reason: 'stop' }], model: j0.model, usage: { prompt_tokens: 1, completion_tokens: 1 } }));
+      else res.end(JSON.stringify({ content: [{ type: 'text', text }], stop_reason: 'end_turn', model: j0.model, usage: {} }));
     });
   });
-  return new Promise((r) => server.listen(0, () => r({ server, calls, handlers, on: (match, reply) => handlers.unshift({ match, reply }), url: 'http://127.0.0.1:' + server.address().port })));
+  return new Promise((r) => server.listen(0, () => r({ server, calls, handlers, failNext: (status, body, retryAfter) => failures.push({ status, body, retryAfter }), on: (match, reply) => handlers.unshift({ match, reply }), url: 'http://127.0.0.1:' + server.address().port })));
 }
 
-async function boot({ ai = true } = {}) {
+async function boot({ ai = true, provider = process.env.TEST_PROVIDER || 'anthropic' } = {}) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'lumen-test-'));
   process.env.LUMEN_DATA_DIR = dir;
-  process.env.ANTHROPIC_API_KEY = '';
+  process.env.ANTHROPIC_API_KEY = ''; process.env.GROQ_API_KEY = ''; process.env.AI_PROVIDER = provider;
   let mock;
-  if (ai) { mock = await startMockAI(); process.env.ANTHROPIC_API_KEY = 'test-key'; process.env.ANTHROPIC_BASE_URL = mock.url; }
+  if (ai) {
+    mock = await startMockAI();
+    if (provider === 'groq') { process.env.GROQ_API_KEY = 'test-groq-key'; process.env.GROQ_BASE_URL = mock.url + '/openai/v1'; }
+    else { process.env.ANTHROPIC_API_KEY = 'test-key'; process.env.ANTHROPIC_BASE_URL = mock.url; }
+  }
   delete require.cache[require.resolve('../server/config')];
   const app = require('../server/app');
   const server = await new Promise((r) => { const s = app.listen(0, () => r(s)); });

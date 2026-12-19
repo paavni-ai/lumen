@@ -76,7 +76,7 @@ function profileOf(uid) {
 }
 const H = { wrap, bad, str, num, parse, profileOf, get ownSubject() { return ownSubject; } };
 require('./learning')(api, H);
-api.get('/me', (req, res) => res.json({ user: req.user, profile: profileOf(req.user.id), ai: { configured: ai.configured() } }));
+api.get('/me', (req, res) => res.json({ user: req.user, profile: profileOf(req.user.id), ai: ai.publicStatus() }));
 
 api.put('/profile', (req, res) => {
   const b = req.body || {};
@@ -278,7 +278,7 @@ api.delete('/threads/:id', (req, res) => {
 api.post('/subjects/:id/chat', wrap(async (req, res) => {
   const s = ownSubject(req, res); if (!s) return;
   const message = str(req.body.message, 4000); if (!message) return bad(res, 'Type a message first.');
-  if (!ai.configured()) return bad(res, 'The AI tutor is not configured yet. Add ANTHROPIC_API_KEY to the server .env file and restart.', 503);
+  if (!ai.configured()) return bad(res, ai.notConfiguredMessage('The AI tutor'), 503);
   let thread;
   if (req.body.thread_id) { thread = get('SELECT * FROM threads WHERE id=? AND user_id=? AND subject_id=?', Number(req.body.thread_id), req.user.id, s.id); if (!thread) return bad(res, 'Conversation not found.', 404); }
   const history = thread ? all('SELECT role, content FROM messages WHERE thread_id=? ORDER BY id', thread.id) : [];
@@ -319,7 +319,7 @@ api.post('/subjects/:id/diagnostics', wrap(async (req, res) => {
   const s = ownSubject(req, res); if (!s) return;
   const open = get("SELECT * FROM diagnostics WHERE subject_id=? AND user_id=? AND status='open' ORDER BY id DESC", s.id, req.user.id);
   if (open) return res.json({ diagnostic: diagOut(open) });
-  if (!ai.configured()) return bad(res, 'The diagnostic is written by the AI, which is not configured yet. Add ANTHROPIC_API_KEY to the server .env file and restart.', 503);
+  if (!ai.configured()) return bad(res, ai.notConfiguredMessage('The diagnostic'), 503);
   const qs = await diagnostic.generate(req.user, profileOf(req.user.id), s);
   const r = run('INSERT INTO diagnostics (user_id, subject_id, questions) VALUES (?,?,?)', req.user.id, s.id, JSON.stringify(qs));
   res.status(201).json({ diagnostic: diagOut(get('SELECT * FROM diagnostics WHERE id=?', r.lastInsertRowid)) });
@@ -352,6 +352,8 @@ api.put('/account/password', (req, res) => {
 const admin = express.Router();
 admin.use(auth.requireAdmin);
 api.use('/admin', admin);
+admin.get('/ai', (req, res) => res.json(ai.status()));
+admin.post('/ai/test', wrap(async (req, res) => { const r = await ai.test(str(req.body.provider, 20) || undefined); res.json({ result: r, status: ai.status() }); }));
 admin.get('/users', (req, res) => {
   const users = all(`SELECT u.id, u.email, u.name, u.role, u.disabled, u.created_at,
     (SELECT COUNT(*) FROM subjects WHERE user_id=u.id) subjects,
@@ -359,7 +361,7 @@ admin.get('/users', (req, res) => {
     (SELECT IFNULL(SUM(size),0) FROM documents WHERE user_id=u.id) storage_bytes,
     (SELECT COUNT(*) FROM messages WHERE user_id=u.id AND role='user') tutor_messages
     FROM users u ORDER BY u.id`);
-  res.json({ users: users.map((u) => ({ ...u, disabled: !!u.disabled })), ai: { configured: ai.configured() } });
+  res.json({ users: users.map((u) => ({ ...u, disabled: !!u.disabled })), ai: ai.publicStatus() });
 });
 function targetUser(req, res) {
   const u = get('SELECT id, email, role FROM users WHERE id=?', Number(req.params.id));
@@ -405,9 +407,9 @@ api.get('/dashboard', (req, res) => {
   else if (!goals.length) next = { text: 'Set an academic goal so every recommendation can be tied to it.', action: 'goal' };
   else if (noBaseline) next = { text: 'Tell us where you stand in ' + noBaseline.name + ' - it takes two minutes.', action: 'subject', subject_id: noBaseline.id, tab: 'baseline' };
   else if (emptySubj) next = { text: 'Upload your first materials for ' + emptySubj.name + ' so the tutor can teach from them.', action: 'subject', subject_id: emptySubj.id, tab: 'library' };
-  else if (needsAi && !ai.configured()) next = { text: 'Some documents are waiting for the AI service. Add an API key on the server to unlock topic analysis.', action: 'settings' };
+  else if (needsAi && !ai.configured()) next = { text: 'Some documents are waiting for the AI service. ' + ai.notConfiguredMessage('Topic analysis'), action: 'settings' };
   else next = { text: 'Ask your tutor to teach you a topic from your materials.', action: 'subject', subject_id: subjects[0].id, tab: 'tutor' };
-  res.json({ checkin_done: !!get('SELECT checkin_at FROM profiles WHERE user_id=?', uid).checkin_at, subjects, goals, exams, recent_documents: recent, tutor_activity: week, next, ai: { configured: ai.configured() } });
+  res.json({ checkin_done: !!get('SELECT checkin_at FROM profiles WHERE user_id=?', uid).checkin_at, subjects, goals, exams, recent_documents: recent, tutor_activity: week, next, ai: ai.publicStatus() });
 });
 
 // ---------- static ----------

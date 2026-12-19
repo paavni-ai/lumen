@@ -13,7 +13,8 @@ export async function adminView() {
       h('div', { class: 'grid g3' },
         h('div', { class: 'card' }, h('p', { class: 'muted small' }, 'Students'), h('div', { class: 'stat' }, students.length)),
         h('div', { class: 'card' }, h('p', { class: 'muted small' }, 'Total uploads'), h('div', { class: 'stat' }, fmtSize(bytes))),
-        h('div', { class: 'card' }, h('p', { class: 'muted small' }, 'AI connection'), h('div', { style: { marginTop: '10px' } }, h('span', { class: 'pill ' + (ai.configured ? 'good' : 'warn') }, ai.configured ? 'Connected' : 'Not configured')))),
+        h('div', { class: 'card' }, h('p', { class: 'muted small' }, 'Active AI provider'), h('div', { style: { marginTop: '10px' } }, h('span', { class: 'pill ' + (ai.configured ? 'info' : 'warn') }, ai.configured ? ai.label + ' (key present)' : 'Not configured')))),
+      aiPanel(),
       h('div', { class: 'card', style: { overflowX: 'auto' } },
         h('table', { style: { width: '100%', borderCollapse: 'collapse', minWidth: '720px' } },
           h('tr', null, ['User', 'Joined', 'Subjects', 'Documents', 'Storage', 'Tutor msgs', ''].map((t) => h('th', { style: { textAlign: 'left', padding: '8px', fontSize: '.8rem', color: 'var(--muted)' } }, t))),
@@ -35,4 +36,30 @@ export async function adminView() {
   }
   await load();
   return root;
+}
+
+const STATE = { connected: ['good', 'Connected - verified'], unverified: ['warn', 'Key present, not yet tested'], error: ['bad', 'Last request failed'], no_key: ['', 'No API key'], invalid_provider: ['bad', 'Unknown provider'] };
+function aiPanel() {
+  const box = h('div', { class: 'card stack', style: { gap: '14px' } }, h('div', { class: 'spinner' }));
+  async function paint() {
+    let st;
+    try { st = await api.get('/api/admin/ai'); } catch (e) { box.replaceChildren(h('p', { class: 'err' }, e.message)); return; }
+    const card = (p) => {
+      const [c, l] = STATE[p.state] || ['', p.state];
+      const btn = h('button', { class: 'btn sm ' + (p.key_present ? '' : 'ghost'), disabled: !p.key_present, title: p.key_present ? 'Sends one tiny real request' : 'Add the key first' }, p.key_present ? 'Test connection' : 'Needs key');
+      btn.onclick = async () => {
+        btn.disabled = true; btn.textContent = 'Testing...';
+        try { const r = await api.post('/api/admin/ai/test', { provider: p.id }); toast(r.result.ok ? p.label + ' answered in ' + r.result.ms + ' ms (' + r.result.model + ').' : r.result.error, !r.result.ok); } catch (e) { toast(e.message, true); }
+        paint();
+      };
+      return h('div', { class: 'card flat stack', style: { gap: '8px', borderLeft: p.selected ? '4px solid var(--accent)' : '4px solid transparent' } },
+        h('div', { class: 'row between wrap' }, h('b', null, p.label), h('div', { class: 'row', style: { gap: '6px' } }, p.selected ? h('span', { class: 'pill info' }, 'Active') : h('span', { class: 'pill' }, 'Not active'), h('span', { class: 'pill ' + c }, l))),
+        h('p', { class: 'small muted' }, 'Key variable: ' + p.key_var + ' (' + (p.key_present ? 'present' : 'missing') + '). Model: ' + p.model + ' (' + p.model_var + '). Images: ' + (p.capabilities.vision ? 'yes (' + p.vision_model + ')' : 'no') + '. Scanned PDFs: ' + (p.capabilities.pdf ? 'yes' : 'no') + '.'),
+        p.last ? h('p', { class: 'small ' + (p.last.ok ? 'muted' : 'err') }, (p.last.ok ? 'Last success (' + p.last.kind + '): ' : 'Last failure (' + p.last.kind + '): ') + new Date(p.last.at).toLocaleString() + (p.last.ok ? ', ' + p.last.ms + ' ms, model reported: ' + p.last.model : ' - ' + p.last.error)) : h('p', { class: 'small muted' }, 'No request has been made with this provider since the server started, so it is not shown as connected.'),
+        h('div', null, btn));
+    };
+    box.replaceChildren(h('div', null, h('h3', null, 'AI providers'), h('p', { class: 'muted small' }, 'A provider only shows as connected after a real request succeeds. Keys are read from the server .env file and never sent to the browser. ' + st.switch_help)), h('div', { class: 'grid g2' }, st.providers.map(card)));
+  }
+  paint();
+  return box;
 }

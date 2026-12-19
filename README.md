@@ -27,3 +27,18 @@ Passwords: scrypt. Sessions: random token, only its SHA-256 stored, HttpOnly Sam
 - Scanned PDFs and images are read with Claude vision (needs the key); there is no offline OCR.
 - Analysis covers the first ~8 sections (~110k characters) of very long documents; all text stays searchable and the UI says so.
 - Retrieval is keyword (BM25), not embeddings.
+
+
+## AI providers
+
+All AI calls go through `server/ai.js`, which hands them to a provider adapter in `server/providers/`. Pick one with `AI_PROVIDER` in `.env` (default `anthropic`), then restart.
+
+| Provider | `AI_PROVIDER` | Key variable | Default model | Images | Scanned PDFs |
+|---|---|---|---|---|---|
+| Anthropic Claude | `anthropic` | `ANTHROPIC_API_KEY` | claude-sonnet-5-5 | yes | yes |
+| Groq (Llama) | `groq` | `GROQ_API_KEY` | llama-3.3-70b-versatile | yes (llama-4-scout) | no |
+
+Sign in as an admin, open **Admin > AI providers** and press **Test connection**. A provider is only ever shown as *connected* after a real request to it has succeeded. Keys never leave the server.
+Adding another provider means one file in `server/providers/` exporting the same small interface (see `groq.js`).
+
+Tests: `npm test` runs everything against a mock Claude server; `npm run test:groq` runs the same feature tests against a mock Groq server. Neither proves a real key works - only the admin connection test does.

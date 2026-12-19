@@ -1,37 +1,75 @@
-// Thin client for the Anthropic Messages API. The key is only ever read server-side.
-const config = require('./config');
+// Provider-independent AI layer. Everything in the app calls complete()/completeJSON() here and never knows
+// which provider is serving it. Select the provider with AI_PROVIDER (default: anthropic). Keys stay in server env.
+const { AIError } = require('./providers/common');
+const PROVIDERS = { anthropic: require('./providers/anthropic'), groq: require('./providers/groq') };
+const DEFAULT = 'anthropic';
+const FENCE = String.fromCharCode(96).repeat(3);
 
-class AIError extends Error { constructor(msg, status = 502, code = 'ai_error') { super(msg); this.status = status; this.code = code; } }
-const configured = () => Boolean(config.apiKey);
+const selectedId = () => (process.env.AI_PROVIDER || DEFAULT).trim().toLowerCase();
+const active = () => PROVIDERS[selectedId()] || null;
+const configured = () => { const p = active(); return Boolean(p && p.keyPresent()); };
 
-async function complete({ system, messages, maxTokens = 2000, temperature = 0.4, signal }) {
-  if (!configured()) throw new AIError('AI is not configured. Add ANTHROPIC_API_KEY to the server .env file and restart.', 503, 'ai_not_configured');
-  let res;
+// Evidence of a real round trip, per provider. "connected" is never claimed without one.
+const last = {};
+const record = (id, model, ok, ms, err, kind) => { last[id] = { ok, at: new Date().toISOString(), ms, model, error: ok ? null : err, kind }; };
+
+function notConfiguredMessage(what = 'This feature') {
+  const id = selectedId(), p = PROVIDERS[id];
+  if (!p) return what + ' needs the AI service, but AI_PROVIDER="' + id + '" is not a known provider. Use one of: ' + Object.keys(PROVIDERS).join(', ') + '.';
+  return what + ' needs the AI service, which is not configured. Set ' + p.keyVar + ' in the server .env file (provider: ' + p.label + ') and restart.';
+}
+const supports = (cap) => Boolean(active() && active().capabilities[cap]);
+
+async function runProvider(p, opts, kind) {
+  const t0 = Date.now();
   try {
-    res = await fetch(config.apiBase + '/v1/messages', {
-      method: 'POST', signal,
-      headers: { 'content-type': 'application/json', 'x-api-key': config.apiKey, 'anthropic-version': '2023-06-01' },
-      body: JSON.stringify({ model: config.model, max_tokens: maxTokens, temperature, system, messages }),
-    });
-  } catch (e) { throw new AIError('Could not reach the AI service: ' + e.message, 502, 'ai_unreachable'); }
-  const body = await res.json().catch(() => ({}));
-  if (!res.ok) {
-    const msg = body?.error?.message || 'AI request failed (' + res.status + ')';
-    throw new AIError(msg, res.status === 401 ? 503 : 502, res.status === 401 ? 'ai_bad_key' : 'ai_error');
-  }
-  const text = (body.content || []).filter((b) => b.type === 'text').map((b) => b.text).join('');
-  return { text, stop: body.stop_reason, usage: body.usage };
+    const r = await p.complete(opts);
+    record(p.id, r.model, true, Date.now() - t0, null, kind);
+    return r;
+  } catch (e) { record(p.id, p.model(), false, Date.now() - t0, e.message, kind); throw e; }
+}
+async function complete(opts) {
+  const p = active();
+  if (!p || !p.keyPresent()) throw new AIError(notConfiguredMessage(), 503, 'ai_not_configured');
+  return runProvider(p, opts, 'request');
 }
 
 function parseJSON(text) {
-  let t = String(text).trim().replace(/^```(?:json)?\s*/i, '').replace(/```\s*$/, '');
+  let t = String(text).trim().replace(new RegExp('^' + FENCE + '(?:json)?\\s*', 'i'), '').replace(new RegExp(FENCE + '\\s*$'), '');
   try { return JSON.parse(t); } catch {}
   const a = t.indexOf('{'), b = t.lastIndexOf('}');
   if (a >= 0 && b > a) { try { return JSON.parse(t.slice(a, b + 1)); } catch {} }
   throw new AIError('The AI returned a response that was not valid JSON.', 502, 'ai_bad_json');
 }
 async function completeJSON(opts) {
-  const r = await complete({ ...opts, system: opts.system + '\n\nRespond with a single JSON object only. No prose, no markdown fences.' });
+  const r = await complete({ ...opts, json: true, system: opts.system + '\n\nRespond with a single JSON object only. No prose, no markdown fences.' });
   return parseJSON(r.text);
 }
-module.exports = { complete, completeJSON, configured, AIError, parseJSON };
+
+// Real connectivity check: one tiny request. Pass a provider id to test one that is not active (nothing is switched).
+async function test(id) {
+  const p = PROVIDERS[String(id || selectedId()).toLowerCase()];
+  if (!p) return { ok: false, provider: id, error: 'Unknown provider.', made_request: false };
+  if (!p.keyPresent()) return { ok: false, provider: p.id, label: p.label, error: 'No API key: set ' + p.keyVar + ' in the server .env file and restart. Nothing was sent.', made_request: false };
+  const t0 = Date.now();
+  try {
+    const r = await runProvider(p, { system: 'You are a connection test. Reply with the single word OK.', messages: [{ role: 'user', content: 'ping' }], maxTokens: 16, temperature: 0 }, 'test');
+    if (!r.text.trim()) { record(p.id, r.model, false, Date.now() - t0, 'Empty reply', 'test'); return { ok: false, provider: p.id, label: p.label, error: 'The provider answered but returned no text.', made_request: true }; }
+    return { ok: true, provider: p.id, label: p.label, model: r.model, ms: Date.now() - t0, reply: r.text.trim().slice(0, 40), made_request: true };
+  } catch (e) { return { ok: false, provider: p.id, label: p.label, error: e.message, code: e.code, ms: Date.now() - t0, made_request: true }; }
+}
+
+function describe(p) {
+  const l = last[p.id] || null;
+  return { id: p.id, label: p.label, selected: p.id === selectedId(), key_var: p.keyVar, model_var: p.modelVar, key_present: p.keyPresent(), model: p.model(), vision_model: p.visionModel(), capabilities: p.capabilities,
+    state: !p.keyPresent() ? 'no_key' : !l ? 'unverified' : l.ok ? 'connected' : 'error', last: l };
+}
+function status() {
+  const p = active();
+  return { provider: selectedId(), valid: Boolean(p), configured: configured(), label: p ? p.label : null, model: p ? p.model() : null, setup: notConfiguredMessage('AI features'),
+    state: !p ? 'invalid_provider' : describe(p).state, providers: Object.values(PROVIDERS).map(describe), switch_help: 'Set AI_PROVIDER to ' + Object.keys(PROVIDERS).join(' or ') + ' in the server .env file and restart.' };
+}
+// Safe subset for ordinary users: no keys, no URLs.
+const publicStatus = () => { const p = active(); return { configured: configured(), provider: selectedId(), label: p ? p.label : null, setup: notConfiguredMessage('This feature'), vision: supports('vision'), pdf: supports('pdf') }; };
+
+module.exports = { complete, completeJSON, configured, AIError, parseJSON, status, publicStatus, test, notConfiguredMessage, supports, PROVIDERS };
