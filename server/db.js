@@ -88,6 +88,86 @@ CREATE TABLE diagnostics (
   created_at TEXT NOT NULL DEFAULT (datetime('now')), marked_at TEXT);
 CREATE INDEX idx_diag_subject ON diagnostics(user_id, subject_id);
 `,
+`
+CREATE TABLE flashcards (
+  id INTEGER PRIMARY KEY, user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  subject_id INTEGER NOT NULL REFERENCES subjects(id) ON DELETE CASCADE,
+  topic TEXT, front TEXT NOT NULL, back TEXT NOT NULL, difficulty TEXT NOT NULL DEFAULT 'medium',
+  origin TEXT NOT NULL DEFAULT 'manual', source_doc_id INTEGER REFERENCES documents(id) ON DELETE SET NULL, source_ref TEXT,
+  ease REAL NOT NULL DEFAULT 2.5, interval_days REAL NOT NULL DEFAULT 0, reps INTEGER NOT NULL DEFAULT 0, lapses INTEGER NOT NULL DEFAULT 0,
+  due_at TEXT, last_reviewed TEXT, created_at TEXT NOT NULL DEFAULT (datetime('now')));
+CREATE INDEX idx_cards_subject ON flashcards(user_id, subject_id, due_at);
+CREATE TABLE evidence (
+  id INTEGER PRIMARY KEY, user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  subject_id INTEGER NOT NULL REFERENCES subjects(id) ON DELETE CASCADE,
+  topic TEXT NOT NULL, topic_key TEXT NOT NULL, skill TEXT NOT NULL, awarded REAL NOT NULL, max REAL NOT NULL,
+  source TEXT NOT NULL, ref_id INTEGER, confidence INTEGER, at TEXT NOT NULL DEFAULT (datetime('now')));
+CREATE INDEX idx_evidence_subject ON evidence(user_id, subject_id, at);
+CREATE TABLE quizzes (
+  id INTEGER PRIMARY KEY, user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  subject_id INTEGER NOT NULL REFERENCES subjects(id) ON DELETE CASCADE,
+  kind TEXT NOT NULL, title TEXT NOT NULL, config TEXT NOT NULL DEFAULT '{}', questions TEXT NOT NULL,
+  status TEXT NOT NULL DEFAULT 'open', answers TEXT, result TEXT, duration_min INTEGER, started_at TEXT,
+  created_at TEXT NOT NULL DEFAULT (datetime('now')), marked_at TEXT);
+CREATE INDEX idx_quizzes_subject ON quizzes(user_id, subject_id);
+CREATE TABLE mistakes (
+  id INTEGER PRIMARY KEY, user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  subject_id INTEGER NOT NULL REFERENCES subjects(id) ON DELETE CASCADE,
+  topic TEXT, qkey TEXT NOT NULL, question TEXT NOT NULL, student_answer TEXT, correct_answer TEXT, explanation TEXT,
+  error_type TEXT NOT NULL DEFAULT 'unclassified', severity INTEGER NOT NULL DEFAULT 1, source TEXT, source_ref INTEGER,
+  times_wrong INTEGER NOT NULL DEFAULT 1, streak INTEGER NOT NULL DEFAULT 0, transfer_ok INTEGER NOT NULL DEFAULT 0,
+  resolved INTEGER NOT NULL DEFAULT 0, resolved_at TEXT, diagnosis TEXT,
+  first_seen TEXT NOT NULL DEFAULT (datetime('now')), last_seen TEXT NOT NULL DEFAULT (datetime('now')));
+CREATE UNIQUE INDEX idx_mistakes_key ON mistakes(user_id, subject_id, qkey);
+CREATE TABLE study_sessions (
+  id INTEGER PRIMARY KEY, user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  subject_id INTEGER REFERENCES subjects(id) ON DELETE CASCADE, minutes REAL NOT NULL, kind TEXT NOT NULL DEFAULT 'focus',
+  at TEXT NOT NULL DEFAULT (datetime('now')));
+CREATE INDEX idx_sessions_user ON study_sessions(user_id, at);
+CREATE TABLE marks (
+  id INTEGER PRIMARY KEY, user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  subject_id INTEGER NOT NULL REFERENCES subjects(id) ON DELETE CASCADE,
+  name TEXT NOT NULL, kind TEXT, score REAL, max REAL NOT NULL DEFAULT 100, weight REAL NOT NULL DEFAULT 0, date TEXT,
+  created_at TEXT NOT NULL DEFAULT (datetime('now')));
+CREATE INDEX idx_marks_subject ON marks(user_id, subject_id);
+CREATE TABLE plan_items (
+  id INTEGER PRIMARY KEY, user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  subject_id INTEGER REFERENCES subjects(id) ON DELETE CASCADE,
+  kind TEXT NOT NULL, topic TEXT, title TEXT NOT NULL, minutes INTEGER NOT NULL, due_date TEXT NOT NULL, reason TEXT,
+  done INTEGER NOT NULL DEFAULT 0, done_at TEXT, rescue INTEGER NOT NULL DEFAULT 0, manual INTEGER NOT NULL DEFAULT 0,
+  created_at TEXT NOT NULL DEFAULT (datetime('now')));
+CREATE INDEX idx_plan_user ON plan_items(user_id, due_date);
+ALTER TABLE profiles ADD COLUMN plan_dirty INTEGER NOT NULL DEFAULT 1;
+ALTER TABLE profiles ADD COLUMN plan_at TEXT;
+ALTER TABLE profiles ADD COLUMN plan_mode TEXT;
+CREATE TABLE papers (
+  id INTEGER PRIMARY KEY, user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  subject_id INTEGER NOT NULL REFERENCES subjects(id) ON DELETE CASCADE,
+  document_id INTEGER NOT NULL REFERENCES documents(id) ON DELETE CASCADE,
+  label TEXT NOT NULL, year INTEGER, kind TEXT NOT NULL DEFAULT 'paper', parsed_at TEXT, notes TEXT,
+  created_at TEXT NOT NULL DEFAULT (datetime('now')));
+CREATE UNIQUE INDEX idx_papers_doc ON papers(document_id);
+CREATE TABLE paper_questions (
+  id INTEGER PRIMARY KEY, paper_id INTEGER NOT NULL REFERENCES papers(id) ON DELETE CASCADE,
+  user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  number TEXT, text TEXT NOT NULL, marks INTEGER, command_word TEXT, topic TEXT, topic_by TEXT, format TEXT, unit INTEGER);
+CREATE INDEX idx_pq_paper ON paper_questions(paper_id);
+CREATE TABLE topic_links (
+  id INTEGER PRIMARY KEY, user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  subject_id INTEGER NOT NULL REFERENCES subjects(id) ON DELETE CASCADE,
+  topic TEXT NOT NULL, requires TEXT NOT NULL, source TEXT NOT NULL DEFAULT 'manual');
+CREATE UNIQUE INDEX idx_links ON topic_links(user_id, subject_id, topic COLLATE NOCASE, requires COLLATE NOCASE);
+CREATE TABLE explain_log (
+  id INTEGER PRIMARY KEY, user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  subject_id INTEGER NOT NULL REFERENCES subjects(id) ON DELETE CASCADE,
+  topic TEXT, style TEXT NOT NULL, content TEXT NOT NULL, helped INTEGER, created_at TEXT NOT NULL DEFAULT (datetime('now')));
+CREATE TABLE explain_back (
+  id INTEGER PRIMARY KEY, user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  subject_id INTEGER NOT NULL REFERENCES subjects(id) ON DELETE CASCADE,
+  topic TEXT NOT NULL, text TEXT NOT NULL, result TEXT, created_at TEXT NOT NULL DEFAULT (datetime('now')));
+ALTER TABLE documents ADD COLUMN audit TEXT;
+ALTER TABLE threads ADD COLUMN mode TEXT NOT NULL DEFAULT 'teach';
+`,
 ];
 
 const current = db.prepare('PRAGMA user_version').get().user_version;

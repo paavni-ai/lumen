@@ -1,4 +1,4 @@
-const H = { 'X-Requested-With': 'lumen' };
+const H = { 'X-Requested-With': 'lumen', 'X-TZ-Offset': String(new Date().getTimezoneOffset()) };
 export class ApiError extends Error { constructor(msg, status, data) { super(msg); this.status = status; this.data = data; } }
 async function req(method, url, body) {
   const opts = { method, headers: { ...H }, credentials: 'same-origin' };

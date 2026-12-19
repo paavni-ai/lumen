@@ -13,6 +13,7 @@ const tutor = require('./tutor');
 const { goalStats } = require('./goals');
 const checkin = require('./checkin');
 const diagnostic = require('./diagnostic');
+const T = require('./twin');
 
 const app = express();
 app.disable('x-powered-by');
@@ -67,11 +68,14 @@ app.post('/api/auth/logout', (req, res) => { auth.endSession(req, res); res.json
 const api = express.Router();
 api.use(auth.requireAuth);
 app.use('/api', api);
+api.use((req, res, next) => { const o = Number(req.get('x-tz-offset')); req.tz = Number.isFinite(o) && Math.abs(o) <= 840 ? o : 0; next(); });
 
 function profileOf(uid) {
   const p = get('SELECT * FROM profiles WHERE user_id=?', uid);
   return { ...p, learning_prefs: parse(p.learning_prefs, {}), tutor: parse(p.tutor, {}), onboarded: !!p.onboarded };
 }
+const H = { wrap, bad, str, num, parse, profileOf, get ownSubject() { return ownSubject; } };
+require('./learning')(api, H);
 api.get('/me', (req, res) => res.json({ user: req.user, profile: profileOf(req.user.id), ai: { configured: ai.configured() } }));
 
 api.put('/profile', (req, res) => {

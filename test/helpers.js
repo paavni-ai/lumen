@@ -6,14 +6,16 @@ const JSZip = require('jszip');
 
 // Mock of the Anthropic Messages API, used ONLY by tests. It inspects the request and returns canned structured output.
 function startMockAI() {
-  const calls = [];
+  const calls = [], handlers = [];
   const server = http.createServer((req, res) => {
     let body = ''; req.on('data', (c) => (body += c));
     req.on('end', () => {
       const j = JSON.parse(body); calls.push({ headers: req.headers, body: j });
       const sys = j.system || '';
       let text;
-      if (sys.includes('turn it into a structured knowledge base') || sys.includes('structured knowledge base')) {
+      const hh = handlers.find((x) => sys.includes(x.match));
+      if (hh) text = typeof hh.reply === 'function' ? hh.reply(j) : hh.reply;
+      else if (sys.includes('turn it into a structured knowledge base') || sys.includes('structured knowledge base')) {
         text = JSON.stringify({ matches_subject: true, subject_guess: 'Biology', doc_type: 'notes', summary: 'Notes on photosynthesis.',
           topics: [{ name: 'Photosynthesis', subtopics: ['Light reactions'] }],
           concepts: [{ kind: 'definition', term: 'Photosynthesis', body: 'Process converting light energy to chemical energy.', unit: 1, topic: 'Photosynthesis' },
@@ -35,7 +37,7 @@ function startMockAI() {
       res.end(JSON.stringify({ content: [{ type: 'text', text }], stop_reason: 'end_turn', usage: {} }));
     });
   });
-  return new Promise((r) => server.listen(0, () => r({ server, calls, url: 'http://127.0.0.1:' + server.address().port })));
+  return new Promise((r) => server.listen(0, () => r({ server, calls, handlers, on: (match, reply) => handlers.unshift({ match, reply }), url: 'http://127.0.0.1:' + server.address().port })));
 }
 
 async function boot({ ai = true } = {}) {
