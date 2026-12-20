@@ -39,7 +39,7 @@ function practiceTab(subject) {
     const topicNames = banks.topics.map((t) => t.topic || 'Untagged');
     const dur = h('input', { type: 'number', min: 1, max: 360, value: 30, 'aria-label': 'Minutes', style: { width: '100px' }, oninput: (e) => (sel.duration = Number(e.target.value)) });
     const durWrap = h('div', { class: 'hidden' }, field('Time allowed (minutes)', dur));
-    const modeSeg = h('div', { class: 'seg' }, [['untimed', 'Untimed'], ['timed', 'Timed']].map(([k, l]) => h('button', { type: 'button', class: 'segb' + (sel.mode === k ? ' on' : ''), onclick: (e) => { sel.mode = k; modeSeg.querySelectorAll('.segb').forEach((x) => x.classList.remove('on')); e.target.classList.add('on'); durWrap.classList.toggle('hidden', k !== 'timed'); } }, l)));
+    const modeSeg = h('div', { class: 'seg' }, [['untimed', 'Untimed'], ['timed', 'Timed']].map(([k, l]) => h('button', { type: 'button', 'aria-pressed': String(sel.mode === k), class: 'segb' + (sel.mode === k ? ' on' : ''), onclick: (e) => { sel.mode = k; modeSeg.querySelectorAll('.segb').forEach((x) => { x.classList.remove('on'); x.setAttribute('aria-pressed', 'false'); }); e.target.classList.add('on'); e.target.setAttribute('aria-pressed', 'true'); durWrap.classList.toggle('hidden', k !== 'timed'); } }, l)));
     const err = h('p', { class: 'err', role: 'alert' });
     const count = h('input', { type: 'number', min: 1, max: 100, value: sel.count, style: { width: '100px' }, 'aria-label': 'Number of questions', oninput: (e) => (sel.count = Number(e.target.value)) });
     const diff = h('select', { 'aria-label': 'Difficulty', onchange: (e) => (sel.difficulty = e.target.value) }, [['', 'Any difficulty'], ['easy', 'Easy'], ['medium', 'Medium'], ['hard', 'Hard']].map(([v, l]) => h('option', { value: v }, l)));
@@ -184,8 +184,16 @@ function attemptPage(id) {
   let attempt = null, idx = 0, answers = {}, timer = null, saveT = null, fetchedAt = 0, submitting = false;
   const remaining = () => (attempt.remaining_sec === null || attempt.remaining_sec === undefined ? null : attempt.remaining_sec - (Date.now() - fetchedAt) / 1000);
   async function load() { try { const r = await api.get('/api/attempts/' + id); attempt = r.attempt; fetchedAt = Date.now(); answers = { ...(attempt.answers || {}) }; paint(); } catch (e) { root.replaceChildren(errorBox(e, load), h('a', { class: 'btn soft', href: '#/exams' }, 'Back to Exam Centre')); } }
-  async function saveNow() { clearTimeout(saveT); try { const r = await api.put('/api/attempts/' + id + '/answers', { answers }); if (r.remaining_sec !== null && r.remaining_sec !== undefined) { attempt.remaining_sec = r.remaining_sec; fetchedAt = Date.now(); } } catch (e) { if (e.status === 409) { toast('Time ran out - your saved answers were submitted.', true); load(); } } }
+  async function saveNow() { clearTimeout(saveT); saveT = null; try { const r = await api.put('/api/attempts/' + id + '/answers', { answers }); if (r.remaining_sec !== null && r.remaining_sec !== undefined) { attempt.remaining_sec = r.remaining_sec; fetchedAt = Date.now(); } } catch (e) { if (e.status === 409) { toast('Time ran out - your saved answers were submitted.', true); load(); } } }
   const queueSave = () => { clearTimeout(saveT); saveT = setTimeout(saveNow, 700); };
+  // An answer typed in the last 700ms must not be lost on reload, tab close or navigating away.
+  const flushSave = () => {
+    if (!saveT || !attempt || attempt.state !== 'in_progress') return;
+    clearTimeout(saveT); saveT = null;
+    try { fetch('/api/attempts/' + id + '/answers', { method: 'PUT', keepalive: true, credentials: 'same-origin', headers: { 'Content-Type': 'application/json', 'X-Requested-With': 'lumen', 'X-TZ-Offset': String(new Date().getTimezoneOffset()) }, body: JSON.stringify({ answers }) }); } catch {}
+  };
+  window.addEventListener('beforeunload', flushSave); window.addEventListener('pagehide', flushSave);
+  onLeave(() => { flushSave(); window.removeEventListener('beforeunload', flushSave); window.removeEventListener('pagehide', flushSave); });
   async function submit(auto) {
     if (submitting) return; submitting = true; clearInterval(timer);
     try { const r = await api.post('/api/attempts/' + id + '/submit', { answers }); attempt = r.attempt; fetchedAt = Date.now(); if (auto) toast('Time is up - your answers were submitted.'); paint(); } catch (e) { toast(e.message, true); submitting = false; load(); }

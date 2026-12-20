@@ -341,6 +341,47 @@ run('suiteA', async (t) => {
     t.eq(t.errors(page), [], 'T-12 no console errors with AI off');
   }
 
+  // ---------------------------------------------------------------- Gap fixes: note topic picker, exam autosave flush, aria-pressed
+  {
+    const page = await t.page(); await t.signup(page, 'gaps@example.com');
+    const sub = (await API(page, 'POST', '/api/subjects', { name: 'Biology' })).body.subject;
+    const topic = (await API(page, 'POST', '/api/subjects/' + sub.id + '/topics', { name: 'Cells' })).body.topic;
+    const note = (await API(page, 'POST', '/api/notes', { title: 'Cell note', body: '<p>x</p>', subject_id: sub.id })).body.note;
+    await page.reload(); await page.waitForSelector('main#main');   // the app caches subjects client-side
+    await page.goto(t.env.base + '/#/studio/notes/' + note.id); await page.waitForSelector('select[aria-label="Topic"]');
+    await page.waitForFunction(() => document.querySelectorAll('select[aria-label="Topic"] option').length >= 2);
+    await page.selectOption('select[aria-label="Topic"]', { label: 'Cells' });
+    let linked = null; for (let i = 0; i < 20 && linked !== topic.id; i++) { await page.waitForTimeout(250); linked = (await API(page, 'GET', '/api/notes/' + note.id)).body.note.topic_id; }
+    t.eq(linked, topic.id, 'GAP note editor: choosing a topic in the UI links the note to it');
+    await page.selectOption('select[aria-label="Topic"]', { label: 'No topic' });
+    linked = 'x'; for (let i = 0; i < 20 && linked !== null; i++) { await page.waitForTimeout(250); linked = (await API(page, 'GET', '/api/notes/' + note.id)).body.note.topic_id; }
+    t.eq(linked, null, 'GAP note editor: "No topic" unlinks it again');
+    // exam: an answer typed and reloaded immediately (inside the 700ms debounce) is not lost
+    const bank = (await API(page, 'POST', '/api/subjects/' + sub.id + '/banks', { name: 'Unit 1' })).body.bank;
+    await API(page, 'POST', '/api/banks/' + bank.id + '/questions', { type: 'short', stem: 'Explain osmosis in your own words', marks: 4, model_answer: 'Water moves across a membrane' });
+    const at = (await API(page, 'POST', '/api/subjects/' + sub.id + '/attempts', { mode: 'untimed', name: 'Flush test' })).body.attempt;
+    await page.goto(t.env.base + '/#/exams/attempt/' + at.id); await page.waitForSelector('textarea[aria-label="Your answer"]');
+    await page.fill('textarea[aria-label="Your answer"]', 'Water moves from low to high solute concentration.');
+    await page.reload();                          // immediately: no waiting for the debounce
+    await page.waitForSelector('textarea[aria-label="Your answer"]');
+    t.eq(await page.inputValue('textarea[aria-label="Your answer"]'), 'Water moves from low to high solute concentration.', 'GAP exam: an answer typed just before a reload survives it');
+    // and by navigating away inside the SPA
+    await page.fill('textarea[aria-label="Your answer"]', 'Second version of the answer.');
+    await page.evaluate(() => { location.hash = '#/exams'; });
+    await page.waitForTimeout(700);
+    const saved = (await API(page, 'GET', '/api/attempts/' + at.id)).body.attempt.answers;
+    t.check(Object.values(saved).includes('Second version of the answer.'), 'GAP exam: leaving the attempt page flushes the pending answer');
+    // aria-pressed on Timed / Untimed
+    await t.go(page, 'exams');
+    await page.reload(); await page.waitForSelector('.segb', { timeout: 8000 });
+    const timed = page.locator('.segb', { hasText: /^Timed$/ }), untimed = page.locator('.segb', { hasText: /^Untimed$/ });
+    if (await timed.count()) {
+      await timed.click();
+      t.eq([await timed.getAttribute('aria-pressed'), await untimed.getAttribute('aria-pressed')], ['true', 'false'], 'GAP exam: Timed/Untimed report aria-pressed');
+    } else t.check(false, 'GAP exam: could not find the Timed button to test aria-pressed');
+    t.eq(t.errors(page), [], 'GAP no console errors');
+  }
+
   // ---------------------------------------------------------------- Not built yet: recorded, never counted as passing
   console.log('TODO  T-20 optional themed challenge (GAM-20) is a W8 feature and is not built');
   console.log('TODO  FR-HOME-06 / FR-PREF-04 dashboard widget arrange/hide/reset: server stores widgets, no UI yet');

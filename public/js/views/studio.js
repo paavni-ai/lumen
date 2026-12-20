@@ -45,15 +45,22 @@ function notesTab(openId, sid) {
       const count = () => { const w = (ed.textContent.trim().match(/\S+/g) || []).length; words.textContent = w + ' words' + (w < 40 ? ' (notes of 40+ words count towards progression)' : ''); };
       const subjSel = h('select', { 'aria-label': 'Subject' }, ...subjectOptions(S.subjects).map(([v, l]) => h('option', { value: v, selected: Number(v) === note.subject_id }, l)));
       const nbSel = h('select', { 'aria-label': 'Notebook' }, h('option', { value: '' }, 'No notebook'), ...nb.map((b) => h('option', { value: b.id, selected: b.id === note.notebook_id }, b.name)));
+      // Topic picker (FR-STU-02): topics of the chosen subject; empty = not linked to a topic.
+      const topicSel = h('select', { 'aria-label': 'Topic' }, h('option', { value: '' }, 'No topic'));
+      async function loadTopics(subjectId, keep) {
+        let ts = []; try { ts = (await api.get('/api/subjects/' + subjectId + '/topics')).topics; } catch {}
+        topicSel.replaceChildren(h('option', { value: '' }, ts.length ? 'No topic' : 'No topics in this subject yet'), ...ts.map((t) => h('option', { value: t.id, selected: t.id === keep }, t.name)));
+      }
+      loadTopics(note.subject_id, note.topic_id);
       let pinned = !!note.pinned;
       async function save() {
         if (saving) { queued = true; return; } saving = true; state.textContent = 'Saving...';
-        try { await api.put('/api/notes/' + id, { title: title.value, body: ed.innerHTML, subject_id: Number(subjSel.value), notebook_id: nbSel.value ? Number(nbSel.value) : null, pinned }); dirty = false; state.textContent = 'Saved ' + new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }); }
+        try { await api.put('/api/notes/' + id, { title: title.value, body: ed.innerHTML, subject_id: Number(subjSel.value), topic_id: topicSel.value ? Number(topicSel.value) : null, notebook_id: nbSel.value ? Number(nbSel.value) : null, pinned }); dirty = false; state.textContent = 'Saved ' + new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }); }
         catch (e) { state.textContent = 'Not saved: ' + e.message; toast(e.message, true); }
         saving = false; if (queued) { queued = false; save(); }
       }
       const touch = () => { dirty = true; state.textContent = 'Unsaved changes'; count(); clearTimeout(timer); timer = setTimeout(save, 1200); };
-      title.addEventListener('input', touch); ed.addEventListener('input', touch); subjSel.addEventListener('change', touch); nbSel.addEventListener('change', touch);
+      title.addEventListener('input', touch); ed.addEventListener('input', touch); subjSel.addEventListener('change', () => { loadTopics(Number(subjSel.value), null); touch(); }); nbSel.addEventListener('change', touch); topicSel.addEventListener('change', touch);
       ed.addEventListener('focus', () => { try { document.execCommand('defaultParagraphSeparator', false, 'p'); } catch {} });
       const flush = () => { if (dirty) save(); };
       window.addEventListener('beforeunload', flush);
@@ -68,7 +75,7 @@ function notesTab(openId, sid) {
       const resBox = h('div', { class: 'row wrap' });
       const drawRes = (list) => resBox.replaceChildren(h('b', { class: 'small' }, 'Linked resources:'), list.length ? list.map((r) => h('span', { class: 'chip on' }, h('a', { href: '#/library?doc=' + r.id, style: { color: 'inherit', textDecoration: 'none' } }, r.title || r.filename), h('button', { class: 'iconbtn', style: { width: '22px', height: '22px' }, 'aria-label': 'Unlink', onclick: async () => { await act(null, async () => { await api.del('/api/notes/' + id + '/resources/' + r.id); const n = await api.get('/api/notes/' + id); drawRes(n.resources); }, 'Unlinked.'); } }, icon('x', 12)))) : h('span', { class: 'muted small' }, 'None'), h('button', { class: 'btn sm soft', onclick: async () => { const docs = (await api.get('/api/library')).documents; if (!docs.length) { toast('Upload a resource in the Resource Library first.', true); return; } formModal('Link a resource', [{ key: 'document_id', label: 'Resource', type: 'select', options: docs.map((d) => [String(d.id), d.title || d.filename]), required: true }], async (v) => { await api.post('/api/notes/' + id + '/resources', { document_id: Number(v.document_id) }); const n = await api.get('/api/notes/' + id); drawRes(n.resources); toast('Linked.'); }); } }, icon('plus', 13), 'Link'));
       drawRes(resources); count();
-      editBox.replaceChildren(h('div', { class: 'card stack', style: { gap: '12px' } }, title, h('div', { class: 'grid g2' }, subjSel, nbSel), tools, h('div', null, ed), h('div', { class: 'row between wrap' }, h('div', { class: 'row' }, words, state), h('div', { class: 'row' },
+      editBox.replaceChildren(h('div', { class: 'card stack', style: { gap: '12px' } }, title, h('div', { class: 'grid g3' }, subjSel, topicSel, nbSel), tools, h('div', null, ed), h('div', { class: 'row between wrap' }, h('div', { class: 'row' }, words, state), h('div', { class: 'row' },
         h('button', { class: 'btn sm ghost', onclick: () => { pinned = !pinned; touch(); toast(pinned ? 'Pinned.' : 'Unpinned.'); } }, pinned ? 'Unpin' : 'Pin'),
         h('button', { class: 'btn sm ghost', onclick: () => save() }, 'Save now'),
         h('button', { class: 'btn sm danger', onclick: async () => { if (await confirmDialog('Delete note?', '"' + title.value + '" will be deleted. XP you already earned stays.')) await act(null, async () => { dirty = false; await api.del('/api/notes/' + id); location.hash = '#/studio/notes' + (sid ? '?subject=' + sid : ''); }, 'Note deleted.'); } }, icon('trash', 14), 'Delete'))), resBox,
