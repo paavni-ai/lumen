@@ -30,9 +30,10 @@ function buildDNA({ sessions, events, recalls }, { tz = 0, now = Date.now() } = 
     total_minutes: Math.round(done.reduce((t, s) => t + s.credited_sec, 0) / 60),
     median_minutes: done.length ? Math.round(median(done.map((s) => s.credited_sec / 60)) * 10) / 10 : null,
     by_hour: byHour.map((m) => Math.round(m)), by_weekday: byDow.map((m, i) => ({ day: DOW[i], minutes: Math.round(m) })),
-    enough: focusEnough,
     most_focused_hours: focusEnough ? top(byHour, (i) => i) : null, most_focused_days: focusEnough ? top(byDow, (i) => DOW[i]) : null,
   };
+  // enough = enough sessions AND a real pattern after rounding (5 sessions of a few seconds each have no busiest hour)
+  focus.enough = focusEnough && !!focus.most_focused_hours && !!focus.most_focused_days;
   // of the sessions you finished or abandoned (running/paused ones are still open), the share you finished
   const closed = ss.filter((s) => s.status === 'done' || s.status === 'cancelled').length;
   focus.completion_rate = closed ? Math.round((ss.filter((s) => s.status === 'done').length / closed) * 100) : null;

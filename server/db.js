@@ -356,6 +356,11 @@ CREATE TABLE themed_events (
   ledger_after INTEGER NOT NULL DEFAULT 0, joined_ms INTEGER NOT NULL DEFAULT 0);   -- watermarks: only activity after joining counts
 CREATE INDEX idx_themed_user ON themed_events(user_id, state);
 `,
+`
+-- themed events: freeze progress when an event closes (left / done / expired), so history does not keep counting
+ALTER TABLE themed_events ADD COLUMN ledger_until INTEGER;
+ALTER TABLE themed_events ADD COLUMN closed_ms INTEGER;
+`,
 ];
 
 const current = db.prepare('PRAGMA user_version').get().user_version;

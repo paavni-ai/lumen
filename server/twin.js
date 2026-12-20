@@ -103,12 +103,13 @@ function twin(uid, subjectId, { asOf = null, tz = 0 } = {}) {
 // topics practised only through quizzes it is a rough guess from how many separate days you answered well.
 function retention(uid, subjectId, tz = 0) {
   const nowDay = today(tz);
-  const cards = all('SELECT topic, interval_days, last_reviewed, due_at, reps FROM flashcards WHERE user_id=? AND subject_id=? AND reps>0', uid, subjectId);
+  const cards = all('SELECT topic, interval_days, last_reviewed, due_at, reps FROM flashcards WHERE user_id=? AND subject_id=? AND last_reviewed IS NOT NULL', uid, subjectId);   // includes cards answered Again (reps reset to 0)
   const by = new Map();
   const put = (topic, r, basis) => { const k = norm(topic || 'General'); if (!by.has(k)) by.set(k, { topic: topic || 'General', rs: [], basis: new Set(), due: 0 }); const e = by.get(k); e.rs.push(r); e.basis.add(basis); };
   for (const c of cards) {
     const d = Math.max(0, daysBetween(localDay(c.last_reviewed, tz), nowDay));
-    put(c.topic, Math.pow(0.9, d / Math.max(1, c.interval_days)), 'flashcards');
+    // reviewed before but reps back to 0 = the last answer was Again: it was NOT recalled, so it counts as 0 until relearned
+    put(c.topic, c.reps === 0 ? 0 : Math.pow(0.9, d / Math.max(1, c.interval_days)), 'flashcards');
     if (c.due_at && c.due_at <= nowDay) by.get(norm(c.topic || 'General')).due++;
   }
   const ev = all('SELECT topic, topic_key, awarded, max, at FROM evidence WHERE user_id=? AND subject_id=? AND source!=? ORDER BY at', uid, subjectId, 'flashcard');

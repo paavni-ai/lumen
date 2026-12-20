@@ -16,6 +16,7 @@ const EVENTS = {
 };
 const MAX_ACTIVE = 2, SPAN_CAP = 3;   // at most 2 at once; rest can stretch an event to at most 3x its length
 
+const maxLedger = (uid) => get('SELECT COALESCE(MAX(id),0) AS m FROM xp_ledger WHERE user_id=?', uid).m;
 function restCheck(uid) {
   const gam = (() => { try { return JSON.parse(get('SELECT gam FROM profiles WHERE user_id=?', uid)?.gam || '{}'); } catch { return {}; } })();
   const weekdays = Array.isArray(gam.rest_weekdays) ? gam.rest_weekdays : [];
@@ -36,8 +37,8 @@ function endFor(start, studyDays, isRest) {
 function progressFor(uid, ev, i, end) {
   return EVENTS[ev].goals.map((g) => {
     const v = g.metric === 'focus_min'
-      ? Math.floor(all("SELECT credited_sec FROM focus_sessions WHERE user_id=? AND status='done' AND ended_ms>? AND day<=?", uid, i.joined_ms, end).reduce((n, r) => n + r.credited_sec, 0) / 60)
-      : get('SELECT COUNT(*) AS n FROM xp_ledger WHERE user_id=? AND kind=? AND id>? AND day<=?', uid, g.metric, i.ledger_after, end).n;
+      ? Math.floor(all("SELECT credited_sec FROM focus_sessions WHERE user_id=? AND status='done' AND ended_ms>? AND ended_ms<=? AND day<=?", uid, i.joined_ms, i.closed_ms ?? 8.64e15, end).reduce((n, r) => n + r.credited_sec, 0) / 60)
+      : get('SELECT COUNT(*) AS n FROM xp_ledger WHERE user_id=? AND kind=? AND id>? AND id<=? AND day<=?', uid, g.metric, i.ledger_after, i.ledger_until ?? Number.MAX_SAFE_INTEGER, end).n;
     return { ...g, value: Math.min(v, g.target), met: v >= g.target };
   });
 }
@@ -49,11 +50,11 @@ function refresh(uid, tz) {
     const { end } = endFor(i.start_day, ev.study_days, isRest);
     const prog = progressFor(uid, i.template, i, end);
     if (prog.every((g) => g.met)) {
-      run("UPDATE themed_events SET state='done', end_day=?, closed_at=datetime('now') WHERE id=? AND state='active'", end, i.id);
+      run("UPDATE themed_events SET state='done', end_day=?, closed_at=datetime('now'), ledger_until=?, closed_ms=? WHERE id=? AND state='active'", end, maxLedger(uid), Date.now(), i.id);
       const had = get('SELECT 1 AS x FROM user_rewards WHERE user_id=? AND reward_key=?', uid, ev.reward);
       if (!had) run('INSERT OR IGNORE INTO user_rewards (user_id, reward_key) VALUES (?,?)', uid, ev.reward);
       run('UPDATE themed_events SET reward_granted=? WHERE id=?', had ? 0 : 1, i.id);
-    } else if (today > end) run("UPDATE themed_events SET state='expired', end_day=?, closed_at=datetime('now') WHERE id=? AND state='active'", end, i.id);
+    } else if (today > end) run("UPDATE themed_events SET state='expired', end_day=?, closed_at=datetime('now'), ledger_until=?, closed_ms=? WHERE id=? AND state='active'", end, maxLedger(uid), Date.now(), i.id);
   }
 }
 function view(uid, tz) {
@@ -88,11 +89,12 @@ function mount(api, H) {
     res.status(201).json(view(req.user.id, tz(req)));
   });
   api.post('/game/events/instances/:id/leave', (req, res) => {
+    if (!get('SELECT 1 AS x FROM themed_events WHERE id=? AND user_id=?', Number(req.params.id), req.user.id)) return bad(res, 'Event not found.', 404);
+    refresh(req.user.id, tz(req));   // settle first: if the goals were already met, it is finished (and rewarded), not left
     const i = get('SELECT * FROM themed_events WHERE id=? AND user_id=?', Number(req.params.id), req.user.id);
-    if (!i) return bad(res, 'Event not found.', 404);
-    if (i.state !== 'active') return bad(res, 'That event is already over.', 409);
+    if (i.state !== 'active') return res.status(409).json({ error: i.state === 'done' ? 'You had already finished this event - it is in your history and the cosmetic is yours.' : 'That event is already over.', ...view(req.user.id, tz(req)) });
     const span = endFor(i.start_day, EVENTS[i.template].study_days, restCheck(req.user.id));
-    run("UPDATE themed_events SET state='left', end_day=?, closed_at=datetime('now') WHERE id=?", span.end, i.id);
+    run("UPDATE themed_events SET state='left', end_day=?, closed_at=datetime('now'), ledger_until=?, closed_ms=? WHERE id=?", span.end, maxLedger(req.user.id), Date.now(), i.id);
     res.json(view(req.user.id, tz(req)));
   });
 }

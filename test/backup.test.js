@@ -168,7 +168,9 @@ test('quiesced backup -> restore into a new dir -> fresh server serves identical
     assert.deepEqual(rows(rd, 'SELECT * FROM tasks ORDER BY id'), quietSnapshot.tasks);
     assert.deepEqual(rows(rd, 'SELECT * FROM xp_ledger ORDER BY id'), quietSnapshot.xp_ledger);
     assert.deepEqual(rows(rd, 'SELECT id, user_id, subject_id, filename, mime, ftype, size, status, unit_count FROM documents ORDER BY id'), quietSnapshot.documents);
-    assert.ok(rd.prepare('SELECT storage_path FROM documents').get().storage_path.startsWith(path.join(target, 'uploads') + path.sep), 'file paths re-pointed to the restored dir');
+    const sp = rd.prepare('SELECT storage_path FROM documents').get().storage_path;
+    // new rows stay relative ('uploads/<uid>/<file>') and therefore resolve inside whatever folder they are restored into
+    assert.ok(!path.isAbsolute(sp) && fs.existsSync(path.join(target, sp)), 'file path is relative and exists in the restored dir: ' + sp);
   } finally { rd.close(); }
   console.log('NFR-09 drill: backup ' + timings.backup + ' ms, restore ' + timings.restore + ' ms, server boot on restored data ' + timings.boot + ' ms (db ' + fs.statSync(path.join(out, 'lumen.db')).size + ' bytes, 1 upload)');
 });

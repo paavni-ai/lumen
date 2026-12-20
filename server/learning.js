@@ -21,7 +21,7 @@ module.exports = function mount(api, H) {
     const s = ownSubject(req, res); if (!s) return;
     const t = T.today(tz(req));
     const cards = all('SELECT * FROM flashcards WHERE user_id=? AND subject_id=? ORDER BY id DESC', req.user.id, s.id).map(cardOut);
-    res.json({ decks: all("SELECT deck AS name, COUNT(*) AS n FROM flashcards WHERE user_id=? AND subject_id=? AND deck IS NOT NULL GROUP BY deck COLLATE NOCASE ORDER BY deck", req.user.id, s.id), cards, counts: { total: cards.length, due: cards.filter((c) => c.reps > 0 && c.due_at <= t).length, fresh: cards.filter((c) => c.reps === 0).length, struggling: cards.filter((c) => c.lapses >= 2).length }, today: t });
+    res.json({ decks: all("SELECT deck AS name, COUNT(*) AS n FROM flashcards WHERE user_id=? AND subject_id=? AND deck IS NOT NULL GROUP BY deck COLLATE NOCASE ORDER BY deck", req.user.id, s.id), cards, counts: { total: cards.length, due: cards.filter((c) => c.last_reviewed && c.due_at <= t).length, fresh: cards.filter((c) => !c.last_reviewed).length, struggling: cards.filter((c) => c.lapses >= 2).length }, today: t });
   });
   function cardFields(b) {
     const front = str(b.front, 1000), back = str(b.back, 2000);

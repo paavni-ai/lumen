@@ -101,28 +101,33 @@ function periodOf(period, day) {
   const s = weekStart(day); return { key: s, start: s, end: T.addDays(s, 6) };
 }
 // How much real evidence exists for a metric inside a window (optionally one subject).
+// Reversible actions (task done, topic done) can be undone. Undoing writes a 'reversal' row of the same kind.
+// The honest count of an action is (real rows - reversal rows), never negative, and a reversal is never "study".
+const NOT_REV = " AND COALESCE(source_type,'') != 'reversal'";
+const netCount = (where, args) => Math.max(0, get("SELECT COALESCE(SUM(CASE WHEN source_type='reversal' THEN -1 ELSE 1 END),0) AS c FROM xp_ledger WHERE " + where, ...args).c);
+const heldBySource = (uid, kind, id) => get("SELECT COALESCE(SUM(CASE WHEN source_type='reversal' THEN 0 ELSE 1 END),0) AS pos, COALESCE(SUM(CASE WHEN source_type='reversal' THEN 1 ELSE 0 END),0) AS rev, COALESCE(SUM(xp),0) AS x, COUNT(*) AS c FROM xp_ledger WHERE user_id=? AND kind=? AND source_id=?", uid, kind, id);
 function metricValue(uid, metric, start, end, subjectId) {
   const sub = subjectId ? ' AND subject_id=' + Number(subjectId) : '';
   if (metric === 'days') {
     const ks = STREAK_KINDS.map((k) => "'" + k + "'").join(',');
-    return get('SELECT COUNT(DISTINCT day) AS c FROM xp_ledger WHERE user_id=? AND day>=? AND day<=? AND kind IN (' + ks + ')' + sub, uid, start, end).c;
+    return get('SELECT COUNT(DISTINCT day) AS c FROM xp_ledger WHERE user_id=? AND day>=? AND day<=? AND kind IN (' + ks + ')' + NOT_REV + sub, uid, start, end).c;
   }
   if (metric === 'focus_min') return Math.round(get("SELECT COALESCE(SUM(qty),0) AS c FROM xp_ledger WHERE user_id=? AND kind='focus' AND day>=? AND day<=?" + sub, uid, start, end).c);
-  return get('SELECT COUNT(*) AS c FROM xp_ledger WHERE user_id=? AND kind=? AND day>=? AND day<=?' + sub, uid, metric, start, end).c;
+  return netCount('user_id=? AND kind=? AND day>=? AND day<=?' + sub, [uid, metric, start, end]);
 }
 function lifetime(uid, metric) {
   if (metric === 'focus_min') return Math.round(get("SELECT COALESCE(SUM(qty),0) AS c FROM xp_ledger WHERE user_id=? AND kind='focus'", uid).c);
   if (metric === 'best_streak') return streak(uid, 0).best;
   if (metric === 'resources') return get("SELECT COUNT(*) AS c FROM documents WHERE user_id=?", uid).c;
   if (metric === 'quests_done') return get("SELECT COUNT(*) AS c FROM quest_instances WHERE user_id=? AND state='done'", uid).c;
-  return get('SELECT COUNT(*) AS c FROM xp_ledger WHERE user_id=? AND kind=?', uid, metric).c;
+  return netCount('user_id=? AND kind=?', [uid, metric]);
 }
 
 // ---- streaks: qualifying LOCAL study days; planned rest/pause days bridge gaps and never count or break ----
 function streak(uid, tz) {
   const prefs = prefsOf(uid);
   const ks = STREAK_KINDS.map((k) => "'" + k + "'").join(',');
-  const active = new Set(all('SELECT DISTINCT day FROM xp_ledger WHERE user_id=? AND kind IN (' + ks + ')', uid).map((r) => r.day));
+  const active = new Set(all('SELECT DISTINCT day FROM xp_ledger WHERE user_id=? AND kind IN (' + ks + ')' + NOT_REV, uid).map((r) => r.day));
   const rest = new Set(all('SELECT day FROM rest_days WHERE user_id=?', uid).map((r) => r.day));
   const isRest = (d) => rest.has(d) || prefs.rest_weekdays.includes(new Date(d + 'T00:00:00Z').getUTCDay());
   const t = T.today(tz);
@@ -161,20 +166,18 @@ function award(uid, kind, o = {}) {
 }
 // Reversal for a source that was un-done (e.g. a task re-opened). Auditable: a negative ledger row, never a delete.
 function reverse(uid, kind, srcId, tz = 0) {
-  const rows = all("SELECT xp, event_key FROM xp_ledger WHERE user_id=? AND kind=? AND source_id=? AND event_key NOT LIKE '%:rev%'", uid, kind, srcId);
-  const net = get('SELECT COALESCE(SUM(xp),0) AS x, COUNT(*) AS c FROM xp_ledger WHERE user_id=? AND kind=? AND source_id=?', uid, kind, srcId);
-  if (!rows.length || net.x <= 0) return null;
-  const n = get('SELECT COUNT(*) AS c FROM xp_ledger WHERE user_id=? AND kind=? AND source_id=?', uid, kind, srcId).c;
+  const h = heldBySource(uid, kind, srcId);
+  if (h.pos <= h.rev) return null;                       // nothing currently credited for this item
   run('INSERT INTO xp_ledger (user_id, event_key, kind, source_type, source_id, xp, qty, rule_version, label, day) VALUES (?,?,?,?,?,?,?,?,?,?)',
-    uid, kind + ':' + srcId + ':rev' + n, kind, 'reversal', srcId, -net.x, 0, RULE_VERSION, 'Adjustment: item re-opened', T.today(tz));
+    uid, kind + ':' + srcId + ':rev' + h.c, kind, 'reversal', srcId, -Math.max(0, h.x), 0, RULE_VERSION, 'Adjustment: item re-opened', T.today(tz));
   syncQuests(uid, tz);
-  return { reversed: net.x };
+  return { reversed: Math.max(0, h.x) };
 }
 // Reversible award: completing again after a reversal is allowed, but only ever nets one reward per source.
 function awardOnce(uid, kind, id, o = {}) {
-  const net = get('SELECT COALESCE(SUM(xp),0) AS x, COUNT(*) AS c FROM xp_ledger WHERE user_id=? AND kind=? AND source_id=?', uid, kind, id);
-  if (net.c > 0 && net.x > 0) return { duplicate: true, xp: 0 };
-  return award(uid, kind, { ...o, id, key: kind + ':' + id + ':c' + net.c });
+  const h = heldBySource(uid, kind, id);
+  if (h.pos > h.rev) return { duplicate: true, xp: 0 };   // already credited (even if the daily cap made it 0 XP)
+  return award(uid, kind, { ...o, id, key: kind + ':' + id + ':c' + h.c });
 }
 
 function finish(uid, tz, ctx) {

@@ -122,7 +122,8 @@ try {
       const newUploads = path.join(dataDir, 'uploads');
       db.exec('BEGIN');
       for (const d of db.prepare('SELECT id, storage_path FROM documents').all()) {
-        const m = String(d.storage_path).match(/(?:^|[\\/])uploads[\\/](.+)$/);
+        if (!path.isAbsolute(String(d.storage_path))) continue;          // new rows are already relative to the data dir
+        const m = String(d.storage_path).match(/^.*[\\/]uploads[\\/](.+)$/);   // last 'uploads' segment
         if (!m) continue;
         const np = path.join(newUploads, ...m[1].split(/[\\/]/));
         if (np !== d.storage_path) { upd.run(np, d.id); rewritten++; }

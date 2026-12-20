@@ -159,7 +159,8 @@ module.exports = function mount(api, H) {
     let game = null;
     tx(() => {
       run('UPDATE topics SET name=?, chapter_id=?, sort=?, done=?, archived=?, done_at=? WHERE id=?', name, chapter_id, sort, done, archived, done ? (t.done ? t.done_at : new Date().toISOString().slice(0, 19).replace('T', ' ')) : null, t.id);
-      if (name !== t.name) { run('UPDATE flashcards SET topic=? WHERE user_id=? AND subject_id=? AND topic=? COLLATE NOCASE', name, req.user.id, t.subject_id, t.name); run('UPDATE tasks SET topic=? WHERE user_id=? AND subject_id=? AND topic=? COLLATE NOCASE', name, req.user.id, t.subject_id, t.name); }
+      if (name !== t.name) { run('UPDATE flashcards SET topic=? WHERE user_id=? AND subject_id=? AND topic=? COLLATE NOCASE', name, req.user.id, t.subject_id, t.name); for (const [tb, col] of [['topic_links', 'topic'], ['topic_links', 'requires'], ['bank_questions', 'topic'], ['mistakes', 'topic']]) run('UPDATE ' + tb + ' SET ' + col + '=? WHERE user_id=? AND subject_id=? AND ' + col + '=? COLLATE NOCASE', name, req.user.id, t.subject_id, t.name);   // fixed table/column list; values bound
+        run('UPDATE tasks SET topic=? WHERE user_id=? AND subject_id=? AND topic=? COLLATE NOCASE', name, req.user.id, t.subject_id, t.name); }
     });
     if (done && !t.done && !archived) game = G.awardOnce(req.user.id, 'topic_done', t.id, { subject_id: t.subject_id, tz: req.tz });
     if (!done && t.done) { G.reverse(req.user.id, 'topic_done', t.id, req.tz); }

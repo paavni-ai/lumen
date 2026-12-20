@@ -78,7 +78,10 @@ module.exports = function mount(api, H) {
     const uid = req.user.id, D = require('./studydna');
     const since = Date.now() - D.RULES.days * 864e5, sinceSql = new Date(since).toISOString().slice(0, 19).replace('T', ' ');
     const sessions = all('SELECT f.status, f.credited_sec, f.started_ms, f.subject_id, s.name AS subject FROM focus_sessions f LEFT JOIN subjects s ON s.id=f.subject_id WHERE f.user_id=? AND f.started_ms>=?', uid, since);
-    const events = all("SELECT kind, at, subject_id FROM xp_ledger WHERE user_id=? AND at>=? AND kind IN ('note','card_review','mistake_review','task','practice','focus','topic_done')", uid, sinceSql);
+    // a reopened task/topic writes a 'reversal' row: drop it AND the completion it undid (latest first), so undo is not study
+    const rows = all("SELECT id, kind, at, subject_id, source_type, source_id FROM xp_ledger WHERE user_id=? AND at>=? AND kind IN ('note','card_review','mistake_review','task','practice','focus','topic_done') ORDER BY id DESC", uid, sinceSql);
+    const undo = new Map(); for (const r of rows) if (r.source_type === 'reversal') undo.set(r.kind + ':' + r.source_id, (undo.get(r.kind + ':' + r.source_id) || 0) + 1);
+    const events = rows.filter((r) => { if (r.source_type === 'reversal') return false; const k = r.kind + ':' + r.source_id, n = undo.get(k); if (n) { undo.set(k, n - 1); return false; } return true; });
     const recalls = all("SELECT awarded, max, at FROM evidence WHERE user_id=? AND source='flashcard' AND at>=?", uid, sinceSql);
     res.json(D.buildDNA({ sessions, events, recalls }, { tz: req.tz || 0 }));
   });

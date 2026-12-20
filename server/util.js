@@ -26,7 +26,8 @@ function storedPath(p) {
   if (typeof p !== 'string' || !p) return null;
   let abs;
   if (!path.isAbsolute(p)) abs = path.resolve(config.dataDir, p);
-  else { const m = p.match(/[\\/]uploads[\\/](.+)$/); abs = m ? path.resolve(root, m[1]) : path.resolve(p); }
+  else if (path.resolve(p).startsWith(root + path.sep)) abs = path.resolve(p);   // already inside the current uploads folder
+  else { const m = p.match(/^.*[\\/]uploads[\\/](.+)$/); abs = m ? path.resolve(root, m[1]) : path.resolve(p); }   // legacy: re-base on the LAST 'uploads'
   return abs.startsWith(root + path.sep) ? abs : null;
 }
 const toStored = (abs) => { const config = require('./config'); const rel = path.relative(path.resolve(config.dataDir), path.resolve(abs)); return rel.startsWith('..') || path.isAbsolute(rel) ? abs : rel.split(path.sep).join('/'); };
