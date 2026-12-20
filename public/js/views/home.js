@@ -1,6 +1,7 @@
 import { h, icon, api, S, live, pageHead, section, tile, badge, niceDay, fmtMin, todayStr, emptyState, toast } from '../kit.js';
 import { ring, bar } from '../charts.js';
 import { G } from '../game.js';
+import { WIDGETS, orderOf, hiddenOf, layoutModal } from '../widgets.js';
 
 const greet = () => { const x = new Date().getHours(); return x < 5 ? 'Still up' : x < 12 ? 'Good morning' : x < 18 ? 'Good afternoon' : 'Good evening'; };
 const DOW = ['S', 'M', 'T', 'W', 'T', 'F', 'S'];
@@ -61,7 +62,14 @@ export function homeView() {
     const goals = d.goals.length ? section('Goals', h('div', { class: 'stack' }, d.goals.map((x) => h('div', { class: 'li' }, h('div', { class: 'grow' }, h('b', null, x.title || x.name || 'Goal'), h('span', { class: 'muted small' }, (x.current_value ?? '-') + ' to ' + x.target_value + (x.unit ? ' ' + x.unit : ''))), x.target_date ? badge(niceDay(x.target_date)) : null))), h('a', { href: '#/goals', class: 'small' }, 'Manage goals')) : null;
     const recent = d.recent.length ? section('Recently', h('div', { class: 'list' }, d.recent.slice(0, 6).map((r) => h('a', { class: 'li', href: r.link || '#/', style: { textDecoration: 'none', color: 'inherit' } }, h('div', { class: 'grow' }, h('b', null, r.title), h('span', { class: 'muted small' }, r.type))))), null) : null;
 
-    return h('div', { class: 'view stack', style: { gap: '20px' } }, hero, tiles, steps,
-      h('div', { class: 'split' }, h('div', { class: 'stack', style: { gap: '20px' } }, agenda, coming, h('div', null, h('h3', { style: { margin: '6px 0 12px' } }, 'Subjects'), subs), recent), h('div', { class: 'stack', style: { gap: '20px' } }, quests, week, goals, section('Shortcuts', shortcuts))));
+    // FR-HOME-06: the learner's own arrangement. Widgets with nothing to show (null) stay out regardless of layout.
+    const nodes = { agenda, coming, subjects: h('div', null, h('h3', { style: { margin: '6px 0 12px' } }, 'Subjects'), subs), recent, quests, week, goals, shortcuts: section('Shortcuts', shortcuts) };
+    const hidden = hiddenOf(d.widgets), order = orderOf(d.widgets);
+    const column = (c) => h('div', { class: 'stack', style: { gap: '20px' } }, order.filter((id) => WIDGETS.find((w) => w.id === id).col === c && !hidden.has(id)).map((id) => nodes[id]));
+    const custom = h('div', { class: 'row', style: { justifyContent: 'flex-end' } },
+      hidden.size ? h('span', { class: 'muted small', style: { marginRight: '10px' } }, hidden.size + ' section' + (hidden.size === 1 ? '' : 's') + ' hidden') : null,
+      h('button', { type: 'button', class: 'btn ghost sm', onclick: () => layoutModal(d.widgets) }, icon('gear', 15), 'Customise Home'));
+    return h('div', { class: 'view stack', style: { gap: '20px' } }, hero, tiles, steps, custom,
+      h('div', { class: 'split' }, column(0), column(1)));
   });
 }

@@ -3,6 +3,7 @@ import { applyTheme } from '../state.js';
 import { refreshGame, G } from '../game.js';
 import { educationFields, examFields, prefsFields } from './forms.js';
 import { THEMES, PERSONAS } from '../curricula.js';
+import { layoutModal } from '../widgets.js';
 
 const parse = (v, d) => { if (v && typeof v === 'object') return v; try { return JSON.parse(v || ''); } catch { return d; } };
 const ACCENTS = ['#7c5cff', '#ff5fa2', '#2f7bff', '#12b886', '#ff9a1f', '#f0544f', '#4c5fd7', '#1fb5d4'];
@@ -61,6 +62,7 @@ export function personaliseView() {
         h('button', { class: 'chip' + (!S.profile.accent ? ' on' : ''), onclick: async () => { await act(null, () => savePrefs({ accent: null }, 'Using the theme colour.')); draw(); } }, 'Theme default'),
         ACCENTS.map((c) => h('button', { 'aria-pressed': String(S.profile.accent === c), class: 'swatch' + (S.profile.accent === c ? ' on' : ''), style: { background: c, width: '34px', height: '34px' }, 'aria-label': 'Accent ' + c, onclick: async () => { await act(null, () => savePrefs({ accent: c }, 'Accent updated.')); draw(); } }))))));
 
+    const layoutCard = section('Home layout', h('div', { class: 'stack' }, h('p', { class: 'muted' }, 'Choose which sections Home shows and in what order. It never deletes anything.'), h('div', null, h('button', { type: 'button', class: 'btn soft', onclick: async () => { const hm = await api.get('/api/home'); layoutModal(hm.widgets); } }, icon('gear', 16), 'Customise Home'))));
     const prog = section('Progression (XP, quests, badges)', h('div', { class: 'stack' },
       toggleRow('Show progression', 'XP, levels, quests, streaks and badges. Turn it off and they disappear everywhere. Your study records are never affected.', gp.enabled, (v) => saveGame({ enabled: v })),
       gp.enabled ? toggleRow('Celebrations', 'Small pop-ups when you earn XP, finish a quest or unlock a badge.', gp.celebrate, (v) => saveGame({ celebrate: v })) : null,
@@ -87,7 +89,7 @@ export function personaliseView() {
     const data = section('Your data', h('div', { class: 'stack' }, h('p', { class: 'muted' }, 'Signed in as ' + S.user.email + '. Your records are private to this account.'),
       h('div', { class: 'row wrap' }, h('button', { class: 'btn soft', onclick: (e) => downloadExport(e.currentTarget) }, icon('download', 16), 'Export my data'), h('button', { class: 'btn ghost', onclick: async () => { await api.post('/api/auth/logout'); S.user = null; location.hash = '#/login'; location.reload(); } }, icon('logout', 16), 'Sign out'), S.user.role === 'admin' ? null : h('button', { class: 'btn danger', onclick: deleteAccount }, icon('trash', 16), 'Delete account')),
       S.user.role === 'admin' ? h('p', { class: 'muted small' }, 'Administrator accounts cannot be deleted here.') : null));
-    root.replaceChildren(pageHead({ dept: 'personal', title: 'Personalisation', sub: 'Make Lumen your own. Nothing here changes a grade.' }), appearance, prog, notify, edu, ai, checkin, passwordCard(), data);
+    root.replaceChildren(pageHead({ dept: 'personal', title: 'Personalisation', sub: 'Make Lumen your own. Nothing here changes a grade.' }), appearance, layoutCard, prog, notify, edu, ai, checkin, passwordCard(), data);
   }
   draw(); loadRest();
   return root;

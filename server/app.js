@@ -92,7 +92,20 @@ api.put('/prefs', (req, res) => {
   if ('notify' in b) nx.notify = !!b.notify;
   if ('lead_days' in b) { const n = Number(b.lead_days); if (!(Number.isInteger(n) && n >= 0 && n <= 14)) return bad(res, 'Reminder lead time is 0 to 14 days.'); nx.lead_days = n; }
   if ('accent' in b) { if (b.accent !== null && !/^#[0-9a-fA-F]{6}$/.test(b.accent)) return bad(res, 'Pick a valid accent colour.'); run('UPDATE profiles SET accent=? WHERE user_id=?', b.accent, req.user.id); }
-  if ('widgets' in b) { const w = b.widgets; if (!w || typeof w !== 'object' || JSON.stringify(w).length > 2000) return bad(res, 'Invalid widget layout.'); run('UPDATE profiles SET widgets=? WHERE user_id=?', JSON.stringify(w), req.user.id); }
+  if ('widgets' in b) {
+    // FR-HOME-06 / FR-PREF-04: {} resets to the default; otherwise only known widget ids, no duplicates.
+    const WIDGET_IDS = ['agenda', 'coming', 'subjects', 'recent', 'quests', 'week', 'goals', 'shortcuts'];
+    const w = b.widgets;
+    if (!w || typeof w !== 'object' || Array.isArray(w)) return bad(res, 'Invalid widget layout.');
+    const out = {};
+    for (const k of ['order', 'hidden']) {
+      if (!(k in w)) continue;
+      if (!Array.isArray(w[k]) || w[k].some((id) => !WIDGET_IDS.includes(id)) || new Set(w[k]).size !== w[k].length) return bad(res, 'Invalid widget layout: unknown or repeated section.');
+      out[k] = w[k];
+    }
+    if (Object.keys(w).some((k) => !['order', 'hidden'].includes(k))) return bad(res, 'Invalid widget layout.');
+    run('UPDATE profiles SET widgets=? WHERE user_id=?', JSON.stringify(out), req.user.id);
+  }
   run('UPDATE profiles SET prefs=? WHERE user_id=?', JSON.stringify(nx), req.user.id);
   res.json({ prefs: nx });
 });

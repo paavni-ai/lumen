@@ -1,0 +1,52 @@
+// Home widget layout (BRD FR-HOME-06, FR-PREF-04): arrange within a column, hide, and reset to the default.
+// Stored per account as { order: [ids], hidden: [ids] }; an empty object means "default layout".
+import { h, icon, api, modal, toast } from './kit.js';
+import { go } from './state.js';
+
+export const WIDGETS = [
+  { id: 'agenda', label: 'Today', col: 0 }, { id: 'coming', label: 'Coming up', col: 0 }, { id: 'subjects', label: 'Subjects', col: 0 }, { id: 'recent', label: 'Recently opened', col: 0 },
+  { id: 'quests', label: 'Quests', col: 1 }, { id: 'week', label: 'Study time this week', col: 1 }, { id: 'goals', label: 'Goals', col: 1 }, { id: 'shortcuts', label: 'Shortcuts', col: 1 },
+];
+const DEFAULT_ORDER = WIDGETS.map((w) => w.id);
+// Saved order first (known ids only), then any widget the saved order does not mention, in default order.
+export function orderOf(layout) {
+  const saved = Array.isArray(layout && layout.order) ? layout.order.filter((id) => DEFAULT_ORDER.includes(id)) : [];
+  return [...new Set([...saved, ...DEFAULT_ORDER])];
+}
+export const hiddenOf = (layout) => new Set(Array.isArray(layout && layout.hidden) ? layout.hidden.filter((id) => DEFAULT_ORDER.includes(id)) : []);
+
+export function layoutModal(layout) {
+  let order = orderOf(layout); const hidden = hiddenOf(layout);
+  const list = h('ul', { class: 'stack', style: { gap: '8px', listStyle: 'none', padding: 0, margin: 0 }, 'aria-label': 'Home widgets' });
+  const live = h('div', { class: 'sr-only', role: 'status', 'aria-live': 'polite' });
+  const byId = Object.fromEntries(WIDGETS.map((w) => [w.id, w]));
+  function move(id, dir) {
+    const col = order.filter((x) => byId[x].col === byId[id].col), i = col.indexOf(id), j = i + dir;
+    if (j < 0 || j >= col.length) return;
+    const a = order.indexOf(id), b = order.indexOf(col[j]); [order[a], order[b]] = [order[b], order[a]];
+    draw(); live.textContent = byId[id].label + ' moved ' + (dir < 0 ? 'up' : 'down');
+    const nb = list.querySelector('[data-id="' + id + '"] button[data-dir="' + (dir < 0 ? 'up' : 'down') + '"]:not([disabled])') || list.querySelector('[data-id="' + id + '"] input'); if (nb) nb.focus();
+  }
+  function draw() {
+    list.replaceChildren(...[0, 1].flatMap((c) => {
+      const ids = order.filter((id) => byId[id].col === c);
+      return [h('li', { class: 'muted small', style: { fontWeight: 600, marginTop: c ? '8px' : 0 } }, c === 0 ? 'Left column' : 'Right column'),
+        ...ids.map((id, i) => h('li', { class: 'row between', 'data-id': id, style: { gap: '10px' } },
+          h('label', { class: 'check' }, h('input', { type: 'checkbox', checked: !hidden.has(id), onchange: (e) => { if (e.target.checked) hidden.delete(id); else hidden.add(id); } }), h('span', null, h('b', null, byId[id].label))),
+          h('span', { class: 'row', style: { gap: '4px' } },
+            h('button', { type: 'button', class: 'iconbtn', 'data-dir': 'up', 'aria-label': 'Move ' + byId[id].label + ' up', disabled: i === 0, onclick: () => move(id, -1) }, icon('chevron-up', 16)),
+            h('button', { type: 'button', class: 'iconbtn', 'data-dir': 'down', 'aria-label': 'Move ' + byId[id].label + ' down', disabled: i === ids.length - 1, onclick: () => move(id, 1) }, icon('chevron-down', 16)))))];
+    }));
+  }
+  draw();
+  const err = h('div', { class: 'err', role: 'alert' });
+  async function persist(widgets, msg) {
+    try { await api.put('/api/prefs', { widgets }); close(); toast(msg); go('#/'); } catch (e) { err.textContent = e.message; }
+  }
+  const close = modal('Customise Home', h('div', { class: 'stack' },
+    h('p', { class: 'muted' }, 'Show, hide and reorder the sections of Home. This only changes what Home displays; nothing is deleted.'),
+    list, live, err,
+    h('div', { class: 'row between' },
+      h('button', { type: 'button', class: 'btn ghost', onclick: () => persist({}, 'Home layout reset to the default.') }, 'Reset to default'),
+      h('button', { type: 'button', class: 'btn', onclick: () => persist({ order, hidden: [...hidden] }, 'Home layout saved.') }, 'Save layout'))));
+}

@@ -382,8 +382,44 @@ run('suiteA', async (t) => {
     t.eq(t.errors(page), [], 'GAP no console errors');
   }
 
+  // ---------------------------------------------------------------- FR-HOME-06 / FR-PREF-04: customise, persist, reset (real dialog, keyboard)
+  {
+    const page = await t.page(); await t.signup(page, 'widgets@example.com');
+    const sub = (await API(page, 'POST', '/api/subjects', { name: 'Maths' })).body.subject;
+    await mkTask(page, 'Widget task', { subject_id: sub.id });
+    await page.reload(); await page.waitForSelector('main#main'); await page.waitForSelector('text=Customise Home');
+    const heads = (col) => page.locator('main .split > div').nth(col).locator('section > div h3, h3').allInnerTexts();
+    const before = await heads(1);
+    t.check(before.indexOf('Quests') >= 0 && before.indexOf('Study time this week') > before.indexOf('Quests'), 'WIDGET default right column starts Quests then Study time (' + before.join(' | ') + ')');
+    await page.click('button:has-text("Customise Home")'); await page.waitForSelector('.modal');
+    t.check(await page.evaluate(() => !!document.activeElement.closest('.modal')), 'WIDGET dialog takes focus');
+    // hide "Today", move "Study time this week" above "Quests", by clicking the real controls
+    await page.uncheck('.modal li:has-text("Today") input[type=checkbox]');
+    await page.click('.modal button[aria-label="Move Study time this week up"]');
+    t.eq(await page.getAttribute('.modal li:has-text("Study time this week") button[data-dir=up]', 'disabled') !== null, true, 'WIDGET it is now first in its column, so its Up button is disabled');
+    t.check(await page.evaluate(() => document.activeElement && document.activeElement.closest('li') && /Study time/.test(document.activeElement.closest('li').textContent)), 'WIDGET keyboard focus stays on the moved row');
+    await page.click('.modal button:has-text("Save layout")');
+    await page.waitForSelector('.modal', { state: 'detached' });
+    await page.waitForSelector('text=1 section hidden');
+    t.eq((await heads(0)).includes('Today'), false, 'WIDGET a hidden section disappears from Home');
+    const after = await heads(1);
+    t.check(after.indexOf('Study time this week') === 0 && after.indexOf('Quests') > 0, 'WIDGET the reorder shows on Home (' + after.join(' | ') + ')');
+    await page.reload(); await page.waitForSelector('text=1 section hidden');
+    t.eq((await heads(1))[0], 'Study time this week', 'WIDGET the layout survives a reload');
+    t.check(!!(await API(page, 'GET', '/api/tasks')).body.tasks.find((x) => x.title === 'Widget task'), 'WIDGET hiding "Today" deleted nothing: the task still exists');
+    // Personalisation offers the same control, and Reset restores the default
+    await t.go(page, 'settings', 'text=Home layout');
+    await page.click('button:has-text("Customise Home")'); await page.waitForSelector('.modal');
+    await page.click('.modal button:has-text("Reset to default")');
+    await page.waitForSelector('.modal', { state: 'detached' });
+    await page.waitForSelector('main#main');
+    t.eq((await API(page, 'GET', '/api/home')).body.widgets, {}, 'WIDGET Reset to default clears the stored layout');
+    await t.go(page, '', 'text=Customise Home');
+    t.check((await heads(0)).includes('Today') && (await heads(1))[0] === 'Quests', 'WIDGET Home is back to the default arrangement');
+    t.eq(t.errors(page), [], 'WIDGET no console errors');
+  }
+
   // ---------------------------------------------------------------- Not built yet: recorded, never counted as passing
   console.log('TODO  T-20 optional themed challenge (GAM-20) is a W8 feature and is not built');
-  console.log('TODO  FR-HOME-06 / FR-PREF-04 dashboard widget arrange/hide/reset: server stores widgets, no UI yet');
   console.log('TODO  T-12 backup + restore drill and measured performance targets are operational, not browser tests');
 });
