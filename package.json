@@ -26,5 +26,8 @@
   "private": true,
   "devDependencies": {
     "playwright-core": "^1.66.1"
+  },
+  "engines": {
+    "node": ">=22.5"
   }
 }

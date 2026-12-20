@@ -7,8 +7,10 @@ Node + Express backend, SQLite (node:sqlite), vanilla ES-module front end (no bu
 cd ~/lumen
 cp .env.example .env      # AI is off by default; see 'AI providers' to enable
 npm start                 # http://localhost:3000
-npm test                  # backend tests (isolated temp data dir, mock AI servers)
-# test/e2e.js is STALE (targets the pre-v0.5 tutor UI); a replacement is planned
+npm test                  # 132 server tests (isolated temp data dir, mock AI servers)
+npm run test:e2e          # 383 real-Chrome checks over all nine departments (needs Google Chrome installed)
+npm run backup            # consistent backup of the data folder (see 'Backup and restore')
+# Requires Node 22.5 or newer (built-in node:sqlite). test/e2e.js is the retired tutor-era test.
 ```
 With AI off (the default) the whole core product runs; AI-only features report clearly that AI is not enabled.
 
