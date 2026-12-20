@@ -1,6 +1,6 @@
 // Play > Quiz: gamified quizzes from your own flashcards and multiple-choice questions.
 // Checked on the server; scores are for fun; a small capped XP award for finishing (shown, never hidden).
-import { h, icon, api, S, section, badge, emptyState, toast, subjectOptions } from '../kit.js';
+import { h, icon, api, S, section, badge, emptyState, toast, subjectOptions, query } from '../kit.js';
 import { onLeave } from '../state.js';
 import { confetti, floatText, countUp, bump } from '../fx.js';
 
@@ -50,8 +50,8 @@ export function quizView() {
       st.recent.length ? section('Recent rounds', h('ul', { class: 'kmlist small' }, st.recent.map((r) => h('li', null, MODE_INFO[r.mode].title + ': ' + r.score + ' points, ' + r.correct + '/' + r.answered + ' right, best combo ' + r.best_combo)))) : null);
   }
 
-  async function start(mode, subjectId) {
-    let r; try { r = await api.post('/api/quiz/start', { mode, subject_id: subjectId || null }); } catch (e) { toast(e.message, true); return; }
+  async function start(mode, subjectId, topic) {
+    let r; try { r = await api.post('/api/quiz/start', { mode, subject_id: subjectId || null, topic: topic || null }); } catch (e) { toast(e.message, true); return; }
     play(r.quiz, r.best);
   }
 
@@ -126,6 +126,8 @@ export function quizView() {
     }
     ask();
   }
-  menu();
+  // deep link from Today's session: #/play/quiz?topic=...&subject=... starts a quick quiz on that topic straight away
+  const q = query();
+  if (q.topic) start('quick', q.subject, q.topic).then(() => { if (!root.querySelector('.q-card')) menu(); }); else menu();
   return root;
 }

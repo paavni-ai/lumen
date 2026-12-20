@@ -1,0 +1,41 @@
+// Real-Chrome checks for the "most useful first" feature round: Today's session, search, CSV, mistake quiz, extras.
+// Run: node test/e2e_features.js
+const { run } = require('./e2e_lib');
+
+run('features', async (t) => {
+  const API = (page, m, u, b) => t.api(page, m, u, b);
+  const today = () => new Date().toISOString().slice(0, 10);
+
+  // ---------------------------------------------------------------- Today's session
+  {
+    const page = await t.page(); await t.signup(page, 'session@example.com');
+    const s = (await API(page, 'POST', '/api/subjects', { name: 'Biology' })).body.subject;
+    for (let i = 0; i < 2; i++) { const c = (await API(page, 'POST', '/api/subjects/' + s.id + '/flashcards', { front: 'Q' + i, back: 'A' + i, topic: 'Cells' })).body.card; await API(page, 'POST', '/api/flashcards/' + c.id + '/review', { rating: 0 }); }
+    await API(page, 'POST', '/api/subjects/' + s.id + '/mistakes', { question: 'Confused osmosis with diffusion', correct_answer: 'Osmosis is water only', topic: 'Osmosis' });
+    await API(page, 'POST', '/api/tasks', { title: 'Lab report', due_date: today(), subject_id: s.id });
+    await page.reload(); await page.waitForSelector('.session-card');
+    t.check(/Start today's session/.test(await page.textContent('.session-card')), 'SESSION Home offers "Start today\'s session"');
+    await page.click('.session-card'); await page.waitForSelector('button:has-text("Build my session")');
+    await page.click('button:has-text("Build my session")'); await page.waitForSelector('.session-step');
+    t.eq(await page.$$eval('.session-step .pill', (b) => b.map((x) => x.textContent)), ['Flashcards', 'Mistake', 'Task', 'Weak topic'], 'SESSION steps in order: cards, mistake, task, weak topic');
+    t.check(/0 of 4 steps done/.test(await t.text(page, '.session-sum')), 'SESSION nothing is falsely marked done at the start');
+    t.eq(await page.getAttribute('.session-step.next .pill', 'class'), 'pill info', 'SESSION the first step is "Up next"');
+    // do the mistake inline: reveal, then "I got it"
+    await page.click('.session-step:nth-child(2) button:has-text("Show answer")');
+    t.check(/Osmosis is water only/.test(await page.textContent('.session-step:nth-child(2) .session-ans')), 'SESSION the answer can be revealed inline');
+    await page.click('.session-step:nth-child(2) button:has-text("I got it")');
+    await page.waitForFunction(() => document.querySelector('.session-step:nth-child(2)').classList.contains('done'));
+    await page.click('.session-step:nth-child(3) button:has-text("Mark done")');
+    await page.waitForFunction(() => document.querySelector('.session-step:nth-child(3)').classList.contains('done'));
+    t.check(/2 of 4 steps done/.test(await t.text(page, '.session-sum')), 'SESSION doing steps inline ticks them off from real records');
+    // cards: go review for real, come back
+    await page.click('.session-step:nth-child(1) a:has-text("Review now")');
+    await page.waitForURL(/studio\/cards/); t.check(true, 'SESSION "Review now" opens the flashcards for that subject');
+    for (const c of (await API(page, 'GET', '/api/subjects/' + s.id + '/flashcards')).body.cards) await API(page, 'POST', '/api/flashcards/' + c.id + '/review', { rating: 2 });
+    await page.goto(t.env.base + '/#/session'); await page.reload(); await page.waitForSelector('.session-step');
+    t.check(/3 of 4 steps done/.test(await t.text(page, '.session-sum')), 'SESSION reviewing the due cards completes the card step');
+    // weak topic: quick quiz on it (only shown when there is enough material) or a way to add cards
+    t.check(await page.locator('.session-step:nth-child(4) a').count() === 1, 'SESSION the weak-topic step offers a real next action');
+    t.eq(t.errors(page), [], 'SESSION no console errors');
+  }
+});

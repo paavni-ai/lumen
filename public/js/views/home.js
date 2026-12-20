@@ -69,7 +69,9 @@ export function homeView() {
     const custom = h('div', { class: 'row', style: { justifyContent: 'flex-end' } },
       hidden.size ? h('span', { class: 'muted small', style: { marginRight: '10px' } }, hidden.size + ' section' + (hidden.size === 1 ? '' : 's') + ' hidden') : null,
       h('button', { type: 'button', class: 'btn ghost sm', onclick: () => layoutModal(d.widgets) }, icon('gear', 15), 'Customise Home'));
-    return h('div', { class: 'view stack', style: { gap: '20px' } }, hero, tiles, steps, custom,
+    const sessionSlot = first ? null : h('div', { class: 'session-slot' });
+    if (sessionSlot) import('./session.js').then((m) => m.sessionCard()).then((c) => { if (c) sessionSlot.replaceChildren(c); else sessionSlot.remove(); });
+    return h('div', { class: 'view stack', style: { gap: '20px' } }, hero, sessionSlot, tiles, steps, custom,
       h('div', { class: 'split' }, column(0), column(1)));
   });
 }

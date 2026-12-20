@@ -587,3 +587,21 @@ a.subcard:hover,.badge:hover,.emblem:hover:not(.lock),.bgpick:hover:not(.lock){t
 .lu-title{font-family:var(--serif);font-size:2rem}.lu-sub{font-weight:700;color:var(--accent-deep)}
 @keyframes luIn{from{opacity:0;transform:translateX(-50%) scale(.6)}to{opacity:1;transform:translateX(-50%) scale(1)}}
 @keyframes luSpin{from{transform:rotate(-180deg) scale(.4)}to{transform:none}}
+
+/* ===== Today's session ===== */
+.session-card{display:flex;gap:14px;align-items:center;text-decoration:none;color:inherit;border:2px solid var(--accent-soft);background:linear-gradient(120deg,var(--surface),var(--accent-soft));transition:transform .18s,box-shadow .18s}
+.session-card:hover{transform:translateY(-2px);box-shadow:0 12px 28px rgba(124,92,255,.16)}
+.sc-ico{display:grid;place-items:center;flex:none;width:46px;height:46px;border-radius:14px;background:var(--accent);color:#fff}
+.session-list{list-style:none;margin:0;padding:0;display:grid;gap:12px}
+.session-step{display:flex;gap:14px;align-items:flex-start;padding:16px;border-radius:var(--radius);background:var(--surface);border:2px solid var(--line);transition:border-color .2s,opacity .2s}
+.session-step.next{border-color:var(--accent);box-shadow:0 8px 22px rgba(124,92,255,.12)}
+.session-step.done{opacity:.72}
+.session-step.done .ss-title{text-decoration:line-through;text-decoration-thickness:1px}
+.ss-num{display:grid;place-items:center;flex:none;width:32px;height:32px;border-radius:50%;background:var(--surface2);font-weight:800;color:var(--ink)}
+.session-step.next .ss-num{background:var(--accent);color:#fff}
+.session-step.done .ss-num{background:#dff6ea;color:#166a45}
+[data-theme=dark] .session-step.done .ss-num{background:#173b2c;color:#7fe0b4}
+.ss-title{overflow-wrap:anywhere}
+.session-ans{margin:0;padding:10px 12px;border-radius:12px;background:var(--surface2)}
+.session-done{background:#dff6ea;color:#14532d}
+[data-theme=dark] .session-done{background:#173b2c;color:#a7f0cc}

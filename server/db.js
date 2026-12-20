@@ -386,6 +386,12 @@ CREATE TABLE calendar_feeds (
   user_id INTEGER PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
   token_hash TEXT NOT NULL UNIQUE, created_at TEXT NOT NULL DEFAULT (datetime('now')), last_used_at TEXT);
 `,
+`
+-- Today's session: the plan built for a learner's local day (rebuildable); progress is always derived from real activity
+CREATE TABLE session_plans (
+  user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE, day TEXT NOT NULL, steps TEXT NOT NULL,
+  created_at TEXT NOT NULL DEFAULT (datetime('now')), PRIMARY KEY (user_id, day));
+`,
 ];
 
 const current = db.prepare('PRAGMA user_version').get().user_version;
