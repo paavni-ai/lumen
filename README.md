@@ -15,9 +15,9 @@ With AI off (the default) the whole core product runs; AI-only features report c
 ## Status by stage
 | Stage | State |
 |---|---|
-| W1-W7 backend (auth, academics, studio, exams, planner, performance, library, focus, home, game/quests, personalisation) | Done, covered by `npm test` (78 tests passing) |
-| Frontend for all nine departments (`public/js/views/`) | Present; no automated UI test yet (`test/e2e.js` is stale) |
-| W8 | Not started |
+| W1-W7: nine departments + gamification (backend and frontend) | Done. `npm test` (132 server tests) and `npm run test:e2e` (383 real-Chrome checks) pass |
+| W8: Knowledge Map, Mistake Museum, Study Journal, Revision Forecast, Study DNA, Learning Vault, themed events (GAM-20), readiness range (FR-PER-07) | Done, each with server + browser tests |
+| Operations: backup/restore drill (NFR-09), accessibility scan (NFR-05), performance baseline (NFR-08) | Done; NFR-08 targets still to be agreed (see below) |
 | AI features (tutor, diagnostic, card generation, scan reading) | Optional, OFF by default via `AI_ENABLED` |
 
 ## Security model
@@ -71,3 +71,20 @@ Tests: `npm test` runs everything against a mock Claude server; `npm run test:gr
 
 ## Accessibility scan
 `npm i --no-save axe-core && npm run a11y` runs axe-core (WCAG 2.2 A/AA) over 21 pages with real data in the light and dark themes and fails on any violation. Last run: 0 violations. Keyboard, focus, reduced-motion and contrast behaviour are also covered by the browser suites. A screen-reader pass is still a manual step.
+
+## Performance baseline (NFR-08)
+`node scripts/perf-baseline.js` builds one heavy learner account on a throwaway server (8 subjects, 2,400 flashcards, 1,500 reviews, 400 notes, 600 tasks, 300 mistakes, 300 journal entries, 400 focus sessions, 200 questions, 40 files; 1.6 MB database) and times the endpoint behind each screen. Last run on a developer laptop, in-process, 25 runs each:
+
+| Screen | p50 ms | p95 ms | Payload |
+|---|---|---|---|
+| Home | 8.4 | 8.9 | 7 KB |
+| Performance Lab | 9.4 | 10.6 | 9 KB |
+| Study DNA | 10.5 | 11.5 | 2 KB |
+| Revision forecast | 6.7 | 7.0 | 2 KB |
+| Learning Vault | 2.6 | 3.6 | 53 KB |
+| Library search | 1.0 | 1.1 | 16 KB |
+| Mistake log | 4.3 | 4.9 | 103 KB |
+| Notes list | 2.0 | 2.5 | 91 KB |
+| Account export | 71.8 | 72.8 | 2.3 MB |
+
+Proposed targets for sign-off (OD-11), measured the same way: p95 under 200 ms for every screen endpoint and under 3 s for export at this data size; list payloads under 250 KB. Today every endpoint is well inside these. Not yet measured: production hosting, network latency, concurrent users, and browser rendering time on low-end phones.
