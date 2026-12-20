@@ -1,5 +1,5 @@
 import { h, icon, api, S, pageHead, section, badge, toast, act, field, seg, formModal, niceDay, todayStr, addDays } from '../kit.js';
-import { applyTheme } from '../state.js';
+import { applyTheme, go } from '../state.js';
 import { refreshGame, G } from '../game.js';
 import { educationFields, examFields, prefsFields } from './forms.js';
 import { THEMES } from '../curricula.js';
@@ -68,6 +68,7 @@ export function personaliseView() {
       gp.enabled ? toggleRow('Celebrations', 'Small pop-ups when you earn XP, finish a quest or unlock a badge.', gp.celebrate, (v) => saveGame({ celebrate: v })) : null,
       gp.enabled ? toggleRow('Quiet mode', 'No celebration pop-ups at all, even when enabled above.', gp.quiet, (v) => saveGame({ quiet: v })) : null,
       toggleRow('Reduce motion', 'Switches off animation across the app.', gp.reduced_motion, (v) => saveGame({ reduced_motion: v })),
+      toggleRow('Show Lumi', 'Your little study companion in the sidebar (a floating bubble on phones). Purely for fun.', gp.companion !== false, async (v) => { await saveGame({ companion: v }); go(location.hash || '#/settings'); }),
       gp.enabled ? h('div', { class: 'stack' },
         field('Weekly study goal (minutes)', (() => { const i = h('input', { type: 'number', min: 30, max: 3000, value: gp.weekly_goal_min ?? '', placeholder: 'Not set' }); i.onchange = async () => { try { await saveGame({ weekly_goal_min: i.value === '' ? null : Number(i.value) }, 'Weekly goal saved.'); } catch (e) { toast(e.message, true); } }; return i; })(), 'Your own target. It is never a requirement and missing it costs nothing.'),
         h('div', null, h('b', { class: 'small' }, 'Regular rest days'), h('p', { class: 'muted small' }, 'Rest days never break a streak.'), h('div', { class: 'row wrap', style: { marginTop: '6px' } }, WD.map((w, i) => h('button', { class: 'chip' + (gp.rest_weekdays.includes(i) ? ' on' : ''), onclick: () => saveGame({ rest_weekdays: gp.rest_weekdays.includes(i) ? gp.rest_weekdays.filter((x) => x !== i) : [...gp.rest_weekdays, i] }) }, w)))),

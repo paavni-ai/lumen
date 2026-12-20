@@ -3,6 +3,7 @@ import { api } from './api.js';
 import { S, loadMe, runCleanups, go, applyTheme } from './state.js';
 import { DEPTS } from './kit.js';
 import { installApiHook, refreshGame, paintChip, G } from './game.js';
+import { companionNode, companionRoute, companionEnabled } from './companion.js';
 import { authView } from './views/auth.js';
 import { onboardingView } from './views/onboarding.js';
 
@@ -48,13 +49,13 @@ function shell(active, content) {
     h('a', { class: 'brand', href: '#/' }, h('div', { class: 'logo' }, icon('spark', 20)), 'Lumen'),
     h('nav', { class: 'nav', 'aria-label': 'Departments' }, ORDER.map((k) => navLink(k, active)), h('div', { class: 'navsep', 'aria-hidden': 'true' }), navLink('play', active),
       S.user.role === 'admin' ? h('a', { href: '#/admin', class: active === 'admin' ? 'on' : '' }, h('span', { class: 'ni', style: { background: 'var(--surface2)', color: 'var(--muted)' } }, icon('user', 18)), h('span', null, 'Admin')) : null),
-    h('div', { class: 'foot' }, h('div', { id: 'xpchip' }),
+    h('div', { class: 'foot' }, h('div', { id: 'compslot' }), h('div', { id: 'xpchip' }),
       h('div', { class: 'row between', style: { padding: '10px 6px 0' } }, h('span', { class: 'small', style: { fontWeight: 600, overflow: 'hidden', textOverflow: 'ellipsis' } }, S.user.name),
         h('div', { class: 'row', style: { gap: '2px' } },
           h('button', { class: 'iconbtn bellbtn', 'aria-label': 'Reminders', title: 'Reminders', onclick: openNotifications }, icon('alert', 18), h('span', { class: 'bell-n hidden' })),
           h('button', { class: 'iconbtn', 'aria-label': 'Sign out', title: 'Sign out', onclick: async () => { await api.post('/api/auth/logout'); S.user = null; G.summary = null; location.hash = '#/login'; location.reload(); } }, icon('logout', 18))))));
   const top = h('div', { class: 'topbar' }, h('a', { class: 'brand', href: '#/', style: { padding: 0, fontSize: '1.2rem' } }, h('div', { class: 'logo', style: { width: '30px', height: '30px' } }, icon('spark', 17)), 'Lumen'),
-    h('div', { class: 'row' }, h('div', { id: 'xpchip-m' }), h('button', { class: 'iconbtn bellbtn', 'aria-label': 'Reminders', onclick: openNotifications }, icon('alert', 20), h('span', { class: 'bell-n hidden' }))));
+    h('div', { class: 'row' }, h('div', { id: 'compslot-m' }), h('div', { id: 'xpchip-m' }), h('button', { class: 'iconbtn bellbtn', 'aria-label': 'Reminders', onclick: openNotifications }, icon('alert', 20), h('span', { class: 'bell-n hidden' }))));
   const bar = h('nav', { class: 'tabbar', 'aria-label': 'Main' }, MOBILE.map((k) => { const x = DEPTS[k]; return h('a', { href: x.href, class: k === active ? 'on' : '', 'aria-current': k === active ? 'page' : null, style: { '--dept': x.color, '--dept-soft': x.soft } }, icon(x.icon, 21), x.label.replace('Academic ', '').replace('Study ', 'Study').split(' ')[0]); }),
     h('button', { class: 'tabmore', type: 'button', 'aria-haspopup': 'dialog', onclick: moreSheet, 'aria-label': 'More departments' }, icon('menu', 21), 'More'));
   return h('div', { class: 'shell', style: { '--dept': d.color, '--dept-soft': d.soft } }, h('a', { class: 'skip', href: '#main', onclick: (e) => { e.preventDefault(); const m = document.getElementById('main'); m.setAttribute('tabindex', '-1'); m.focus(); } }, 'Skip to content'), side, h('div', { class: 'content' }, top, h('main', { class: 'main', id: 'main' }, content)), bar);
@@ -79,15 +80,24 @@ const VIEWS = {
   subject: ['academics', (p) => { location.hash = '#/academics/' + Number(p[0]); return import('./views/academics.js').then((m) => m.academicsView([String(Number(p[0]))])); }],   // old links
 };
 
+// Lumi lives in the sidebar on wide screens and floats above the tab bar on phones. One node, moved, never rebuilt.
+function placeCompanion(key) {
+  const node = companionNode();
+  if (!companionEnabled()) { node.remove(); return; }
+  const phone = window.matchMedia('(max-width: 900px)').matches, slot = document.getElementById(phone ? 'compslot-m' : 'compslot');
+  node.classList.toggle('mini', phone);   // phones: a small avatar in the top bar, so it never covers content
+  if (slot) slot.append(node);
+  companionRoute(key === 'settings' ? 'personal' : key === '' ? 'home' : key);
+}
 async function route() {
   const my = ++seq; runCleanups();
   const parts = (location.hash || '#/').replace(/^#\/?/, '').split('?')[0].split('/').filter(Boolean);
   const put = (node) => { if (my === seq) { app.replaceChildren(node); window.scrollTo(0, 0); } };
   try {
     if (!S.user) { try { await loadMe(); } catch (e) { if (e.status !== 401) throw e; } }
-    if (!S.user) return put(authView(parts[0] === 'register' ? 'register' : 'login'));
+    if (!S.user) { document.querySelector('.companion')?.remove(); return put(authView(parts[0] === 'register' ? 'register' : 'login')); }
     if (parts[0] === 'login' || parts[0] === 'register') return go('#/');
-    if (!S.profile.onboarded) return put(onboardingView());
+    if (!S.profile.onboarded) { document.querySelector('.companion')?.remove(); return put(onboardingView()); }
     if (parts[0] === 'subjects') return go('#/academics');
     if (!G.summary) await refreshGame();
     applyTheme();
@@ -99,6 +109,7 @@ async function route() {
     else { active = v[0]; node = await v[1](parts.slice(1), parts); }
     app.removeAttribute('aria-busy');
     put(shell(active, node));
+    placeCompanion(key || 'home');
     paintChip(); const chip = document.getElementById('xpchip'), chipM = document.getElementById('xpchip-m');
     if (chipM && G.summary && G.summary.prefs.enabled) chipM.append(h('a', { href: '#/quests', class: 'mchip' }, icon('flame', 14), G.summary.streak.current + ' | Lv ' + G.summary.level.n));
     updateBell();

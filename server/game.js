@@ -82,7 +82,7 @@ const REWARDS = [
 
 const prefsOf = (uid) => {
   let g = {}; try { g = JSON.parse(get('SELECT gam FROM profiles WHERE user_id=?', uid)?.gam || '{}'); } catch { g = {}; }
-  return { enabled: g.enabled !== false, celebrate: g.celebrate !== false, reduced_motion: !!g.reduced_motion, quiet: !!g.quiet,
+  return { enabled: g.enabled !== false, celebrate: g.celebrate !== false, reduced_motion: !!g.reduced_motion, quiet: !!g.quiet, companion: g.companion !== false,
     reminders: !!g.reminders, rest_weekdays: Array.isArray(g.rest_weekdays) ? g.rest_weekdays.filter((d) => d >= 0 && d <= 6) : [],
     weekly_goal_min: g.weekly_goal_min > 0 ? Math.min(2400, Math.round(g.weekly_goal_min)) : null };
 };
@@ -346,7 +346,7 @@ function mount(api, H) {
   api.put('/game/prefs', (req, res) => {
     const cur = prefsOf(req.user.id), b = req.body || {};
     const nx = { ...cur };
-    for (const k of ['enabled', 'celebrate', 'reduced_motion', 'quiet', 'reminders']) if (k in b) nx[k] = !!b[k];
+    for (const k of ['enabled', 'celebrate', 'reduced_motion', 'quiet', 'reminders', 'companion']) if (k in b) nx[k] = !!b[k];
     if ('rest_weekdays' in b) { if (!Array.isArray(b.rest_weekdays)) return bad(res, 'Invalid rest days.'); nx.rest_weekdays = [...new Set(b.rest_weekdays.map(Number).filter((d) => Number.isInteger(d) && d >= 0 && d <= 6))]; if (nx.rest_weekdays.length > 5) return bad(res, 'Pick at most five rest days a week.'); }
     if ('weekly_goal_min' in b) { const m = b.weekly_goal_min === null || b.weekly_goal_min === '' ? null : Number(b.weekly_goal_min); if (m !== null && !(m >= 15 && m <= 2400)) return bad(res, 'A weekly focus goal is between 15 and 2400 minutes.'); nx.weekly_goal_min = m; }
     run('UPDATE profiles SET gam=? WHERE user_id=?', JSON.stringify(nx), req.user.id);

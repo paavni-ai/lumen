@@ -31,7 +31,7 @@ export function celebrate(game) {
   for (const q of game.quests || []) parts.push('Quest complete: ' + q.title + ' (+' + q.xp + ' XP)');
   if (game.leveledUp) parts.push('Level up: ' + game.level.name + '!');
   for (const a of game.achievements || []) parts.push('Badge: ' + a.name + ' (' + a.tierName + ')');
-  if (parts.length) { refreshGame(); }
+  if (parts.length) { refreshGame(); window.dispatchEvent(new CustomEvent('lumen:reward', { detail: { xp: game.xp, leveledUp: !!game.leveledUp, level: game.level, quests: game.quests || [], achievements: game.achievements || [] } })); }
   if (!parts.length || prefs.enabled === false || prefs.celebrate === false || prefs.quiet) return;
   const t = h('div', { class: 'toast cele' + (reduced() ? ' still' : ''), role: 'status' }, h('span', { class: 'cele-ico' }, icon(game.leveledUp ? 'spark' : 'check', 16)), h('div', null, parts.map((p) => h('div', null, p))));
   document.getElementById('toasts').append(t); setTimeout(() => t.remove(), 4200);

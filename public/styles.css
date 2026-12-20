@@ -419,3 +419,76 @@ kbd{font:inherit;font-size:.74rem;padding:1px 6px;border-radius:6px;background:v
 
 /* separator before the Play hub in the sidebar */
 .navsep{height:1px;background:var(--line);margin:8px 10px}
+
+/* ===== Lumi, the companion (public/js/companion.js) ===== */
+.companion{display:block;width:100%;margin:0 0 10px;padding:0;border:0;background:none;cursor:pointer;position:relative;font:inherit;text-align:left}
+.companion:focus-visible{outline:3px solid var(--accent);outline-offset:3px;border-radius:20px}
+.comp-screen{position:relative;height:118px;border-radius:18px;overflow:hidden;border:3px solid #fff;box-shadow:0 6px 18px rgba(124,92,255,.22),inset 0 0 0 2px #e9ddff;
+  background:linear-gradient(180deg,#d9ccff 0%,#ffd6ea 62%,#ffe9d6 100%)}
+.comp-screen::after{content:"";position:absolute;inset:0;background:repeating-linear-gradient(0deg,rgba(255,255,255,.08) 0 2px,transparent 2px 4px);pointer-events:none}
+.comp-twinkle{position:absolute;width:5px;height:5px;border-radius:50%;background:#fff;box-shadow:0 0 6px #fff;opacity:.85}
+.comp-twinkle.s1{top:12px;left:16px}.comp-twinkle.s2{top:24px;right:22px;width:4px;height:4px}.comp-twinkle.s3{top:8px;right:60px;width:3px;height:3px}.comp-twinkle.s4{top:40px;left:34px;width:3px;height:3px}
+.comp-name{position:absolute;left:10px;bottom:6px;font-size:.66rem;font-weight:800;letter-spacing:.12em;text-transform:uppercase;color:#5b2a86;background:rgba(255,255,255,.75);padding:1px 7px;border-radius:99px}
+.lumi{position:absolute;left:50%;bottom:-6px;width:108px;height:108px;transform:translateX(-50%);overflow:visible}
+.lumi .l-shadow{fill:rgba(91,42,134,.18)}
+.lumi .l-skin,.lumi .l-ear{fill:url(#lumiBody);stroke:#f0b9d6;stroke-width:2}
+.lumi .l-ear-in{fill:#ffc4de}
+.lumi .l-star{fill:#ffd36b;stroke:#f3a93b;stroke-width:1}
+.lumi .l-arm{fill:#fff;stroke:#f0b9d6;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.lumi .l-blush{fill:#ff8fbf;opacity:.55}
+.lumi .l-mouth{fill:none;stroke:#7a3b63;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.lumi .l-mouth-open{fill:#ff7aa8;stroke:#7a3b63}
+.lumi .l-eyes-happy path,.lumi .l-eyes-sleepy path,.lumi .l-eyes-focus path{fill:none;stroke:#3a2466;stroke-width:3;stroke-linecap:round}
+.lumi .l-eyes-focus circle{fill:#3a2466}
+.lumi .l-band{fill:#ff6b8b}
+.lumi .l-spark{fill:#ffd36b;opacity:0}
+.lumi .l-zz text{fill:#6a4bd8;font-weight:800;font-family:var(--sans);opacity:0}
+/* which features show in which mood */
+.lumi .l-eyes-happy,.lumi .l-eyes-sleepy,.lumi .l-eyes-focus,.lumi .l-mouth-open,.lumi .l-band{display:none}
+.companion[data-mood=happy] .l-eyes,.companion[data-mood=celebrate] .l-eyes{display:none}
+.companion[data-mood=happy] .l-eyes-happy,.companion[data-mood=celebrate] .l-eyes-happy{display:inline}
+.companion[data-mood=happy] .l-mouth-w,.companion[data-mood=celebrate] .l-mouth-w{display:none}
+.companion[data-mood=happy] .l-mouth-open,.companion[data-mood=celebrate] .l-mouth-open{display:inline}
+.companion[data-mood=sleepy] .l-eyes{display:none}.companion[data-mood=sleepy] .l-eyes-sleepy{display:inline}
+.companion[data-mood=focus] .l-eyes{display:none}.companion[data-mood=focus] .l-eyes-focus,.companion[data-mood=focus] .l-band{display:inline}
+/* speech bubble */
+.comp-say{position:absolute;left:8px;right:8px;bottom:calc(100% - 4px);background:var(--surface);color:var(--ink);border:2px solid #e9ddff;border-radius:14px;padding:7px 10px;font-size:.8rem;font-weight:600;line-height:1.3;
+  box-shadow:0 6px 16px rgba(60,40,90,.12);opacity:0;transform:translateY(6px) scale(.96);transition:opacity .2s,transform .2s;pointer-events:none}
+.comp-say::after{content:"";position:absolute;left:30px;bottom:-8px;border:8px solid transparent;border-top-color:var(--surface);border-bottom:0}
+.comp-say.show{opacity:1;transform:none}
+.comp-say:empty{display:none}
+/* motion (all of it is removed by the reduced-motion rules below) */
+@keyframes lumiFloat{0%,100%{transform:translateY(0)}50%{transform:translateY(-4px)}}
+@keyframes lumiBlink{0%,92%,100%{transform:scaleY(1)}95%{transform:scaleY(.1)}}
+@keyframes lumiSway{0%,100%{transform:rotate(-6deg)}50%{transform:rotate(8deg)}}
+@keyframes lumiWave{0%,100%{transform:rotate(0)}25%{transform:rotate(-28deg)}75%{transform:rotate(18deg)}}
+@keyframes lumiJump{0%,100%{transform:translateY(0) scale(1,1)}20%{transform:translateY(2px) scale(1.08,.9)}50%{transform:translateY(-16px) scale(.95,1.06)}80%{transform:translateY(0) scale(1.04,.96)}}
+@keyframes lumiSpark{0%{opacity:0;transform:scale(.3)}40%{opacity:1;transform:scale(1.2)}100%{opacity:0;transform:scale(.6) translateY(-8px)}}
+@keyframes lumiZ{0%{opacity:0;transform:translate(0,0)}30%{opacity:1}100%{opacity:0;transform:translate(6px,-12px)}}
+@keyframes twinkle{0%,100%{opacity:.25}50%{opacity:1}}
+.lumi .l-body{transform-origin:60px 100px;animation:lumiFloat 3.2s ease-in-out infinite}
+.lumi .l-eye{transform-box:fill-box;transform-origin:center;animation:lumiBlink 4.6s infinite}
+.lumi .l-ahoge{transform-box:fill-box;transform-origin:bottom center;animation:lumiSway 2.8s ease-in-out infinite}
+.comp-twinkle{animation:twinkle 2.4s ease-in-out infinite}.comp-twinkle.s2{animation-delay:.8s}.comp-twinkle.s3{animation-delay:1.5s}.comp-twinkle.s4{animation-delay:.4s}
+.companion[data-mood=happy] .l-arm-r{transform-box:fill-box;transform-origin:left center;animation:lumiWave .9s ease-in-out 2}
+.companion[data-mood=celebrate] .l-body{animation:lumiJump .7s ease-in-out 3}
+.companion[data-mood=celebrate] .l-spark{transform-box:fill-box;transform-origin:center;animation:lumiSpark 1s ease-out calc(var(--d,0s)) 2}
+.companion[data-mood=sleepy] .l-body{animation-duration:5s}
+.companion[data-mood=sleepy] .l-zz text{animation:lumiZ 2.4s ease-in-out infinite;animation-delay:var(--d,0s)}
+.companion[data-mood=focus] .l-body{animation:none}
+.companion:hover .l-body{animation-duration:1.6s}
+/* static fallbacks so moods still read without motion */
+.companion[data-mood=celebrate] .l-spark{opacity:1}
+.companion[data-mood=sleepy] .l-zz text{opacity:.8}
+[data-theme=dark] .comp-screen{background:linear-gradient(180deg,#1c1640 0%,#3b2a6b 65%,#5a3a7a 100%);border-color:#3a3456;box-shadow:0 6px 18px rgba(0,0,0,.35),inset 0 0 0 2px #4a3f78}
+[data-theme=dark] .comp-name{background:rgba(23,21,31,.7);color:#e9ddff}
+[data-theme=dark] .comp-say{border-color:#4a3f78}
+/* phones: a small round avatar in the top bar (never covers page content); the bubble drops below it */
+.companion.mini{width:40px;margin:0 4px 0 0}
+.companion.mini .comp-screen{height:40px;border-radius:50%;border-width:2px}
+.companion.mini .lumi{width:50px;height:50px;bottom:-9px}
+.companion.mini .comp-name,.companion.mini .comp-twinkle{display:none}
+.companion.mini .comp-say{left:auto;right:-60px;top:calc(100% + 10px);bottom:auto;width:220px;z-index:60}
+.companion.mini .comp-say::after{left:auto;right:72px;top:-8px;bottom:auto;border-top-color:transparent;border-bottom:8px solid var(--surface);border-top:0}
+@media (prefers-reduced-motion:reduce){.companion *,.companion{animation:none!important;transition:none!important}}
+[data-motion=reduced] .companion *,[data-motion=reduced] .companion{animation:none!important;transition:none!important}

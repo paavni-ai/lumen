@@ -721,6 +721,55 @@ run('suiteA', async (t) => {
     t.eq(t.errors(page), [], 'READY no console errors');
   }
 
+  // ---------------------------------------------------------------- Lumi, the companion
+  {
+    const page = await t.page(); await t.signup(page, 'lumi@example.com');
+    await page.waitForSelector('.side .companion');
+    t.check(await page.evaluate(() => !!document.querySelector('#compslot .companion')), 'LUMI sits in the sidebar mini screen on desktop');
+    t.check(/Lumi/.test(await page.getAttribute('.companion', 'aria-label')), 'LUMI is a labelled button');
+    t.eq(await page.getAttribute('.companion svg', 'aria-hidden'), 'true', 'LUMI the drawing itself is decorative for screen readers');
+    // reacts to a REAL reward from the UI (completing a task)
+    await API(page, 'POST', '/api/tasks', { title: 'Lumi task', due_date: new Date().toISOString().slice(0, 10) });
+    await t.go(page, 'planner', 'text=Lumi task');
+    await page.click('[aria-label="Mark done: Lumi task"]');
+    await page.waitForFunction(() => document.querySelector('.companion').dataset.mood === 'celebrate');
+    t.check(/XP|badge|Quest|Level/i.test(await page.textContent('.comp-say')), 'LUMI celebrates a real reward and says what it was (' + (await page.textContent('.comp-say')) + ')');
+    // the same node survives navigation (no restart, no duplicates)
+    await t.go(page, 'studio'); await t.go(page, '');
+    t.eq(await page.locator('.companion').count(), 1, 'LUMI exactly one companion after several page changes');
+    // keyboard: press to say hi
+    await page.focus('.companion'); await page.keyboard.press('Enter');
+    t.eq(await page.getAttribute('.companion', 'data-mood'), 'happy', 'LUMI responds to keyboard activation');
+    // quiet mode: no reaction to a reward
+    await API(page, 'PUT', '/api/game/prefs', { quiet: true });
+    await page.reload(); await page.waitForSelector('.companion');
+    await page.evaluate(() => { const b = document.querySelector('.comp-say'); b.textContent = ''; b.classList.remove('show'); });
+    await API(page, 'POST', '/api/tasks', { title: 'Quiet task', due_date: new Date().toISOString().slice(0, 10) });
+    await t.go(page, 'planner', 'text=Quiet task');
+    await page.click('[aria-label="Mark done: Quiet task"]'); await page.waitForTimeout(600);
+    t.eq([await page.getAttribute('.companion', 'data-mood') === 'celebrate', await page.textContent('.comp-say')], [false, ''], 'LUMI quiet mode: no celebration and no speech');
+    await API(page, 'PUT', '/api/game/prefs', { quiet: false, reduced_motion: true });
+    await page.reload(); await page.waitForSelector('.companion');
+    t.eq(await page.evaluate(() => document.getAnimations().filter((a) => a.playState === 'running' && a.effect && a.effect.target && a.effect.target.closest && a.effect.target.closest('.companion')).length), 0, 'LUMI reduce motion: no running animation at all');
+    // hide / show from Personalisation, persisted
+    await API(page, 'PUT', '/api/game/prefs', { reduced_motion: false });
+    await t.go(page, 'settings', 'text=Show Lumi');
+    await page.uncheck('label:has-text("Show Lumi") input'); await page.waitForFunction(() => !document.querySelector('.companion'));
+    await page.reload(); await page.waitForSelector('main#main'); await page.waitForTimeout(300);
+    t.eq(await page.locator('.companion').count(), 0, 'LUMI hidden stays hidden after reload');
+    await page.check('label:has-text("Show Lumi") input'); await page.waitForSelector('.companion');
+    // phone: a small avatar in the top bar, not floating over content
+    await page.setViewportSize({ width: 390, height: 800 }); await t.go(page, 'planner');
+    t.check(await page.evaluate(() => !!document.querySelector('#compslot-m .companion.mini')), 'LUMI on phones it is a small avatar in the top bar');
+    const w = await page.evaluate(() => ({ sw: document.documentElement.scrollWidth, iw: window.innerWidth }));
+    t.check(w.sw <= w.iw + 1, 'LUMI no horizontal scroll at 390px');
+    // signed out: gone
+    await page.evaluate(async () => { await fetch('/api/auth/logout', { method: 'POST', headers: { 'X-Requested-With': 'lumen' } }); });
+    await page.reload(); await page.waitForSelector('text=Welcome back');
+    t.eq(await page.locator('.companion').count(), 0, 'LUMI not shown on the sign-in screen');
+    t.eq(t.errors(page), [], 'LUMI no console errors');
+  }
+
   // ---------------------------------------------------------------- Not built yet: recorded, never counted as passing
   console.log('TODO  NFR-08 targets are not yet agreed (baseline measured by scripts/perf-baseline.js; proposal in docs/BRD-v2.2-proposed-changes.md)');
 });

@@ -1,0 +1,121 @@
+// Lumi: an original chibi companion on a little "mini screen" in the sidebar (a floating bubble on phones).
+// Purely decorative and optional (Personalisation > Show Lumi). Reacts to real events only: rewards, routes, time of day.
+// Reduced motion (OS or in-app) = no animation, only expression changes. Quiet mode = no reactions or speech.
+import { G } from './game.js';
+
+const NS = 'http://www.w3.org/2000/svg';
+const LINES = {
+  home: ['Hi! What shall we study?', 'One small step today is plenty.', 'I like your style.'],
+  academics: ['Topics are like levels. Unlock them!', 'Your map is looking good.'],
+  studio: ['Notes in your own words stick best.', 'Flashcards! My favourite.'],
+  exams: ['Practice is how pros warm up.', 'Mistakes are just XP for your brain.'],
+  planner: ['A plan is a promise to future you.', 'Tiny tasks still count.'],
+  performance: ['Look how far you have come.', 'Numbers, but friendly ones.'],
+  library: ['So many files. So organised.', 'Tag it, find it later.'],
+  focus: ['Focus mode on. I will be quiet.', 'You have got this.'],
+  personal: ['Make it yours!', 'Ooh, new colours?'],
+  play: ['Play time! Ready?', 'Quiz me, quiz me!'],
+  night: ['It is late... rest counts too.', 'Sleepy time soon?'],
+  morning: ['Good morning! Fresh brain time.', 'Morning! Let us go.'],
+};
+const reducedMotion = () => document.documentElement.getAttribute('data-motion') === 'reduced' || (window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches);
+const prefs = () => (G.summary && G.summary.prefs) || {};
+const hour = () => new Date().getHours();
+
+function el(tag, attrs = {}, ...kids) { const e = document.createElementNS(NS, tag); for (const [k, v] of Object.entries(attrs)) e.setAttribute(k, v); for (const k of kids) e.append(k); return e; }
+
+// The character, drawn as SVG. viewBox 120 x 120.
+function drawLumi() {
+  const svg = el('svg', { viewBox: '0 0 120 120', class: 'lumi', 'aria-hidden': 'true', focusable: 'false' });
+  const defs = el('defs');
+  defs.innerHTML = '<radialGradient id="lumiBody" cx="45%" cy="35%" r="70%"><stop offset="0" stop-color="#ffffff"/><stop offset="1" stop-color="#ffe4f1"/></radialGradient>'
+    + '<linearGradient id="lumiEye" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#3a2466"/><stop offset=".65" stop-color="#6a4bd8"/><stop offset="1" stop-color="#b99bff"/></linearGradient>';
+  svg.append(defs, el('ellipse', { class: 'l-shadow', cx: 60, cy: 106, rx: 26, ry: 4.5 }));
+  const body = el('g', { class: 'l-body' });
+  // ears, ahoge with a star, body
+  body.append(
+    el('path', { class: 'l-ear', d: 'M33 48 L30 24 Q42 30 48 42 Z' }), el('path', { class: 'l-ear', d: 'M87 48 L90 24 Q78 30 72 42 Z' }),
+    el('path', { class: 'l-ear-in', d: 'M35 44 L33 30 Q40 34 44 41 Z' }), el('path', { class: 'l-ear-in', d: 'M85 44 L87 30 Q80 34 76 41 Z' }),
+    el('g', { class: 'l-ahoge' }, el('path', { d: 'M60 40 Q57 26 64 20', fill: 'none', stroke: '#f2a7c9', 'stroke-width': 3, 'stroke-linecap': 'round' }),
+      el('path', { class: 'l-star', d: 'M65 13 l2 4.4 4.8.6-3.5 3.3.9 4.7-4.2-2.3-4.2 2.3.9-4.7-3.5-3.3 4.8-.6z' })),
+    el('ellipse', { class: 'l-skin', cx: 60, cy: 72, rx: 36, ry: 32 }),
+    el('path', { class: 'l-arm l-arm-l', d: 'M27 80 q-9 2 -8 10 q6 2 10 -4' }), el('path', { class: 'l-arm l-arm-r', d: 'M93 80 q9 2 8 10 q-6 2 -10 -4' }),
+    el('rect', { class: 'l-band', x: 30, y: 52, width: 60, height: 6, rx: 3 }), el('circle', { class: 'l-band', cx: 92, cy: 55, r: 3 }));
+  // eyes (open, happy ^^, sleepy), blush, mouths
+  const eyes = el('g', { class: 'l-eyes' });
+  for (const cx of [46, 74]) {
+    eyes.append(el('g', { class: 'l-eye' }, el('ellipse', { cx, cy: 72, rx: 7.5, ry: 9.5, fill: 'url(#lumiEye)' }),
+      el('circle', { cx: cx - 2.5, cy: 68, r: 2.8, fill: '#fff' }), el('circle', { cx: cx + 2.6, cy: 76, r: 1.3, fill: '#fff', opacity: '.9' })));
+  }
+  const happy = el('g', { class: 'l-eyes-happy' }, el('path', { d: 'M39 74 q7 -9 14 0' }), el('path', { d: 'M67 74 q7 -9 14 0' }));
+  const sleepy = el('g', { class: 'l-eyes-sleepy' }, el('path', { d: 'M39 72 q7 6 14 0' }), el('path', { d: 'M67 72 q7 6 14 0' }));
+  const focus = el('g', { class: 'l-eyes-focus' }, el('path', { d: 'M39 70 l14 3' }), el('path', { d: 'M81 70 l-14 3' }), el('circle', { cx: 46, cy: 76, r: 3.4 }), el('circle', { cx: 74, cy: 76, r: 3.4 }));
+  body.append(eyes, happy, sleepy, focus,
+    el('ellipse', { class: 'l-blush', cx: 36, cy: 84, rx: 6, ry: 3.5 }), el('ellipse', { class: 'l-blush', cx: 84, cy: 84, rx: 6, ry: 3.5 }),
+    el('path', { class: 'l-mouth l-mouth-w', d: 'M54 86 q3 3 6 0 q3 3 6 0' }), el('path', { class: 'l-mouth l-mouth-open', d: 'M53 85 q7 9 14 0 z' }));
+  svg.append(body);
+  // effects: sparkles and z's
+  const fx = el('g', { class: 'l-fx' });
+  for (const [x, y, d] of [[18, 30, 0], [100, 26, 0.15], [14, 70, 0.3], [104, 66, 0.1], [60, 8, 0.25]]) fx.append(el('path', { class: 'l-spark', style: '--d:' + d + 's', d: 'M' + x + ' ' + (y - 5) + ' l1.6 3.4 3.4 1.6-3.4 1.6-1.6 3.4-1.6-3.4-3.4-1.6 3.4-1.6z' }));
+  const zz = el('g', { class: 'l-zz' }); for (const [x, y, s, d] of [[88, 40, 10, 0], [96, 30, 8, 0.6], [102, 20, 6, 1.2]]) { const t = el('text', { x, y, 'font-size': s, style: '--d:' + d + 's' }); t.textContent = 'z'; zz.append(t); }
+  svg.append(fx, zz);
+  return svg;
+}
+
+let root = null, moodTimer = null, bubbleTimer = null, lastRoute = null, baseMood = 'idle', said = 0, routes = 0;
+function setClass(mood) { if (!root) return; root.dataset.mood = mood; }
+function setMood(mood, ms) {
+  clearTimeout(moodTimer);
+  setClass(mood);
+  if (ms) moodTimer = setTimeout(() => setClass(baseMood), reducedMotion() ? Math.min(ms, 1500) : ms);
+}
+function say(text, ms = 4000) {
+  if (!root || prefs().quiet) return;
+  const b = root.querySelector('.comp-say');
+  b.textContent = text; b.classList.add('show');
+  clearTimeout(bubbleTimer); bubbleTimer = setTimeout(() => b.classList.remove('show'), ms);
+}
+const pick = (arr) => arr[(said++) % arr.length];
+
+export function companionEnabled() { return prefs().companion !== false; }
+
+// Build once; the same node is moved into each new page shell so the animation never restarts.
+export function companionNode() {
+  if (root) return root;
+  const screen = document.createElement('div'); screen.className = 'comp-screen';
+  screen.append(...['s1', 's2', 's3', 's4'].map((c) => { const i = document.createElement('i'); i.className = 'comp-twinkle ' + c; return i; }), drawLumi());
+  const name = document.createElement('span'); name.className = 'comp-name'; name.textContent = 'Lumi';
+  const bubble = document.createElement('div'); bubble.className = 'comp-say';
+  root = document.createElement('button');
+  root.type = 'button'; root.className = 'companion'; root.setAttribute('aria-label', 'Lumi, your study companion. Press to say hi.');
+  root.append(screen, name, bubble);
+  root.addEventListener('click', () => { setMood('happy', 2200); say(pick(['Hi hi!', 'You are doing great.', 'Want a quiz? Try Play!', 'Remember to stretch!'])); });
+  window.addEventListener('lumen:reward', (e) => react(e.detail || {}));
+  setInterval(refreshBase, 5 * 60e3);
+  refreshBase(); setClass(baseMood);
+  return root;
+}
+function refreshBase() {
+  const h = hour();
+  baseMood = location.hash.startsWith('#/focus') ? 'focus' : h >= 23 || h < 5 ? 'sleepy' : 'idle';
+  if (root && !['happy', 'celebrate'].includes(root.dataset.mood)) setClass(baseMood);
+}
+// called on every route change
+export function companionRoute(key) {
+  if (!root) return;
+  refreshBase();
+  if (key === lastRoute) return;
+  const first = lastRoute === null; lastRoute = key;
+  if (first) { setMood('happy', 2000); say(hour() < 11 ? pick(LINES.morning) : hour() >= 22 || hour() < 5 ? pick(LINES.night) : pick(LINES.home)); return; }
+  if (routes++ % 2 === 1 || !LINES[key]) return;   // every other page at most: a companion, not a nag
+  say(pick(LINES[key]), 3500);
+}
+function react(d) {
+  if (!root || prefs().quiet) return;
+  const big = d.leveledUp || (d.quests && d.quests.length) || (d.achievements && d.achievements.length);
+  setMood('celebrate', big ? 3200 : 2200);
+  if (d.leveledUp && d.level) say('Level up!! ' + d.level.name + '!', 4500);
+  else if (d.achievements && d.achievements.length) say('New badge: ' + d.achievements[0].name + '!', 4500);
+  else if (d.quests && d.quests.length) say('Quest complete! ' + d.quests[0].title, 4500);
+  else if (d.xp > 0) say('+' + d.xp + ' XP! ' + pick(['Nice!', 'Yay!', 'So good!', 'Keep going!']), 3000);
+}
