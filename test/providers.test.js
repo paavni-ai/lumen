@@ -94,25 +94,10 @@ test('admin endpoints: admin only; keys and URLs never leave the server', async 
   assert.equal(me.provider, 'groq'); assert.equal(me.configured, true); assert.equal(me.pdf, false);
 });
 
-test('features work on groq: tutor, diagnostic, upload analysis', async () => {
-  await stu.put('/api/profile', { onboarded: true, curriculum: 'HSC' });
-  const sid = (await stu.post('/api/subjects', { name: 'Biology' })).body.subject.id;
-  const up = await stu.upload('/api/subjects/' + sid + '/documents', [['n.txt', Buffer.from('Photosynthesis converts light energy into chemical energy in chloroplasts.'), 'text/plain']]);
-  assert.equal(up.status, 201);
-  const id = up.body.results[0].document.id;
-  await waitFor(async () => (await stu.get('/api/documents/' + id)).body.document.status === 'ready');
-  assert.ok((await stu.get('/api/documents/' + id)).body.document.ai_analysed);
-  const chat = await stu.post('/api/subjects/' + sid + '/chat', { message: 'Teach me photosynthesis' });
-  assert.equal(chat.status, 200); assert.match(chat.body.reply, /Photosynthesis/);
-  const d = await stu.post('/api/subjects/' + sid + '/diagnostics', {});
-  assert.equal(d.status, 201);
-});
-
 test('unknown AI_PROVIDER fails loudly instead of silently falling back', async () => {
   const prev = process.env.AI_PROVIDER; process.env.AI_PROVIDER = 'gpt-nine';
   try {
     const s = ai().status(); assert.equal(s.valid, false); assert.equal(s.configured, false); assert.equal(s.state, 'invalid_provider');
     await assert.rejects(ai().complete({ system: 's', messages: [{ role: 'user', content: 'x' }] }), (e) => e.code === 'ai_not_configured' && /not a known provider/.test(e.message));
-    assert.equal((await stu.post('/api/subjects/1/chat', { message: 'hi' })).status, 503);
   } finally { process.env.AI_PROVIDER = prev; }
 });

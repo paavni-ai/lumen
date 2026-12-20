@@ -53,21 +53,4 @@ function summarise(c) {
   return { scores: s, needs_support: !!needsSupport };
 }
 // Plain-language notes for the tutor prompt. Never numbers, never diagnoses.
-function tutorNotes(c) {
-  if (!c) return '';
-  const s = summarise(c).scores, n = [], v = c.likert;
-  if (s.exam >= 3.5) n.push('Gets anxious around tests/exams: keep exam practice low-pressure, normalise nerves, build confidence step by step.');
-  if (v.blank >= 4) n.push('Reports minds going blank in exams: teach recall and calming strategies alongside content.');
-  if (s.load >= 3.5) n.push('Often feels overwhelmed or under pressure: break work into small steps, avoid piling on tasks, acknowledge effort.');
-  if (v.procrastinate >= 4) n.push('Tends to leave studying late: suggest small, easy starts.');
-  if (s.drive >= 3.5) n.push('Motivation/focus is low right now: keep sessions short and rewarding.');
-  if (v.compare >= 4) n.push('Compares self to others and feels worse: focus on their own progress, not rankings.');
-  if (v.mistakes >= 4 || v.growth >= 4) n.push('Tends to see mistakes as failure / doubts they can improve: frame errors as information and point out real progress.');
-  if (c.choices.when_stuck) n.push('When stuck they usually: ' + c.choices.when_stuck.toLowerCase() + '.');
-  if (c.choices.support_style) n.push('Prefers support style: ' + c.choices.support_style.toLowerCase() + '.');
-  if (c.methods.length) n.push('Current study methods: ' + c.methods.join(', ').toLowerCase() + '.');
-  if (c.text.easier) n.push('In their words, what would make studying easier: "' + c.text.easier + '"');
-  if (c.text.tell_us) n.push('They also told us: "' + c.text.tell_us + '"');
-  return n.join('\n');
-}
-module.exports = { DEFS, validate, summarise, tutorNotes };
+module.exports = { DEFS, validate, summarise };

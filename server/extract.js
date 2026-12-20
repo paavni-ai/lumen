@@ -1,7 +1,6 @@
 // Turns an uploaded file into "units" (pages / slides / sections) of text.
 const path = require('path');
 const JSZip = require('jszip');
-const ai = require('./ai');
 
 const IMAGE_MIME = { png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', webp: 'image/webp', gif: 'image/gif' };
 const ALLOWED = ['pdf', 'docx', 'pptx', 'txt', 'md', 'csv', ...Object.keys(IMAGE_MIME)];
@@ -102,36 +101,20 @@ function extractText(buf) {
 }
 
 // Scanned PDFs / images / handwriting: transcribe with Claude vision. Requires AI.
-async function transcribeWithVision(buf, kind, mime) {
-  const block = kind === 'pdf'
-    ? { type: 'document', source: { type: 'base64', media_type: 'application/pdf', data: buf.toString('base64') } }
-    : { type: 'image', source: { type: 'base64', media_type: mime, data: buf.toString('base64') } };
-  const r = await ai.complete({
-    maxTokens: 16000, temperature: 0,
-    system: 'You transcribe study materials faithfully. Output only the transcription. Never add commentary or invent content. If text is illegible write [illegible]. Describe diagrams/figures briefly in [Figure: ...] and write formulas in plain text. ' +
-      (kind === 'pdf' ? 'Start each page with a line "=== PAGE n ===" (n = page number).' : 'Output a single section.'),
-    messages: [{ role: 'user', content: [block, { type: 'text', text: 'Transcribe this document.' }] }],
-  });
-  if (kind !== 'pdf') return [{ unit: 1, text: r.text.trim() }];
-  const parts = r.text.split(/^=== PAGE (\d+) ===\s*$/m);
-  const units = [];
-  for (let i = 1; i < parts.length; i += 2) units.push({ unit: Number(parts[i]), text: (parts[i + 1] || '').trim() });
-  return units.length ? units : [{ unit: 1, text: r.text.trim() }];
-}
 
-// Returns { units, unitLabel, needsAI, note }
+// Returns { units, unitLabel, note }
 async function extract(buf, sniffed) {
   switch (sniffed.type) {
     case 'pdf': {
       const units = await extractPdf(buf);
       const chars = units.reduce((n, u) => n + u.text.replace(/\s/g, '').length, 0);
-      if (!units.length || chars / Math.max(1, units.length) < 15) return { units: [], unitLabel: 'page', needsAI: 'vision', note: 'No selectable text found - this looks like a scanned PDF.' };
+      if (!units.length || chars / Math.max(1, units.length) < 15) return { units: [], unitLabel: 'page', note: 'No selectable text was found - this looks like a scanned PDF.' };
       return { units, unitLabel: 'page' };
     }
     case 'docx': return { units: await extractDocx(buf), unitLabel: 'section' };
     case 'pptx': return { units: await extractPptx(buf), unitLabel: 'slide' };
     case 'text': return { units: extractText(buf), unitLabel: 'section' };
-    case 'image': return { units: [], unitLabel: 'image', needsAI: 'vision', note: 'Images need AI vision to read the text.' };
+    case 'image': return { units: [], unitLabel: 'image', note: 'This is an image.' };
   }
   throw new Error('Unsupported type');
 }
@@ -151,4 +134,4 @@ function chunkUnits(units, max = 1200) {
   }
   return out;
 }
-module.exports = { zipGuard, sniff, extract, transcribeWithVision, chunkUnits, ALLOWED };
+module.exports = { zipGuard, sniff, extract, chunkUnits, ALLOWED };

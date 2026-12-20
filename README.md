@@ -1,18 +1,18 @@
-# Lumen - personal learning platform (nine departments, AI optional)
+# Lumen - personal learning platform (nine departments, no AI required)
 
 Node + Express backend, SQLite (node:sqlite), vanilla ES-module front end (no build step). Nine departments: Home, My Academics, Study Studio, Exam Centre, Academic Planner, Performance Lab, Resource Library, Focus Room, Personalisation. AI is optional and off by default (`AI_ENABLED`).
 
 ## Run
 ```
 cd ~/lumen
-cp .env.example .env      # AI is off by default; see 'AI providers' to enable
+cp .env.example .env      # optional: nothing in it is required to run Lumen
 npm start                 # http://localhost:3000
-npm test                  # 132 server tests (isolated temp data dir, mock AI servers)
+npm test                  # server tests (isolated temp data dir; mock AI servers for the dormant AI layer)
 npm run test:e2e          # 383 real-Chrome checks over all nine departments (needs Google Chrome installed)
 npm run backup            # consistent backup of the data folder (see 'Backup and restore')
-# Requires Node 22.5 or newer (built-in node:sqlite). test/e2e.js is the retired tutor-era test.
+# Requires Node 22.5 or newer (built-in node:sqlite).
 ```
-With AI off (the default) the whole core product runs; AI-only features report clearly that AI is not enabled.
+Lumen has no AI features. Uploaded text is extracted and searchable; images and scans are stored and viewable but not searchable.
 
 ## Status by stage
 | Stage | State |
@@ -20,7 +20,7 @@ With AI off (the default) the whole core product runs; AI-only features report c
 | W1-W7: nine departments + gamification (backend and frontend) | Done. `npm test` (132 server tests) and `npm run test:e2e` (383 real-Chrome checks) pass |
 | W8: Knowledge Map, Mistake Museum, Study Journal, Revision Forecast, Study DNA, Learning Vault, themed events (GAM-20), readiness range (FR-PER-07) | Done, each with server + browser tests |
 | Operations: backup/restore drill (NFR-09), accessibility scan (NFR-05), performance baseline (NFR-08) | Done; NFR-08 targets still to be agreed (see below) |
-| AI features (tutor, diagnostic, card generation, scan reading) | Optional, OFF by default via `AI_ENABLED` |
+| AI | The old AI features (tutor, diagnostic, card generation, AI document analysis and scan reading) were removed by product decision. A dormant provider layer remains for a possible future decision (see below) |
 
 ## Security model
 Passwords: scrypt. Sessions: random token, only its SHA-256 stored, HttpOnly SameSite=Lax cookie. Every query is scoped by user_id; cross-user access returns 404 (tested). State-changing API calls require an X-Requested-With header (CSRF). API key is read server-side only. Uploads are stored under random names, type-checked by content, and served only to their owner as attachments.
@@ -52,21 +52,8 @@ Both use `LUMEN_DATA_DIR` (default `./data`). Suggested daily cron (02:30, keeps
 **Drill (`test/backup.test.js`, run on every `npm test`):** register, subject, completed task (XP ledger row), uploaded file -> backup -> restore into a new dir -> fresh server process: login with the same password, subjects/tasks/XP ledger rows identical, file downloads byte-identical; tampered backup, newer-schema backup and restore into a populated dir without `--force` are all refused. Measured on a MacBook (Node 22.18, 412 KB db, 1 upload), 6 runs: backup 43-49 ms, restore 56-61 ms, server boot on restored data 121-139 ms. A backup taken while ~50 task writes were in flight was consistent (integrity ok, row counts match manifest) and restored cleanly. Re-measure with real data volumes before agreeing the RTO.
 
 
-## AI providers
-
-AI is **off by default** (BRD v2.1, OD-12). The whole core product runs without it. To allow the optional AI features (tutor, diagnostic, card generation, scan reading) set `AI_ENABLED=1` in `.env`, choose a provider and key below, and restart. With the flag off no provider is ever contacted, even if a key is present (tested in `test/aiflag.test.js`).
-
-All AI calls go through `server/ai.js`, which hands them to a provider adapter in `server/providers/`. Pick one with `AI_PROVIDER` in `.env` (default `anthropic`), then restart.
-
-| Provider | `AI_PROVIDER` | Key variable | Default model | Images | Scanned PDFs |
-|---|---|---|---|---|---|
-| Anthropic Claude | `anthropic` | `ANTHROPIC_API_KEY` | claude-sonnet-5-5 | yes | yes |
-| Groq (Llama) | `groq` | `GROQ_API_KEY` | llama-3.3-70b-versatile | yes (llama-4-scout) | no |
-
-Sign in as an admin, open **Admin > AI providers** and press **Test connection**. A provider is only ever shown as *connected* after a real request to it has succeeded. Keys never leave the server.
-Adding another provider means one file in `server/providers/` exporting the same small interface (see `groq.js`).
-
-Tests: `npm test` runs everything against a mock Claude server; `npm run test:groq` runs the same feature tests against a mock Groq server. Neither proves a real key works - only the admin connection test does.
+## Dormant AI layer
+No Lumen feature uses AI. The old AI features (tutor, diagnostic, AI flashcard generation, AI topic analysis of uploads and reading text from images/scans) were removed by product decision (see `docs/BRD-v2.2-proposed-changes.md`). `server/ai.js` and the provider adapters in `server/providers/` (Anthropic, Groq) are kept, isolated and unused, so a future, separately approved AI feature (BRD OD-12) can start from a tested base. `AI_ENABLED` stays off by default; even with it on, nothing calls a provider (tested in `test/aiflag.test.js`). Admins can still see provider status under **Admin > AI providers**. `npm run test:groq` runs the layer's tests against a mock Groq server.
 
 ## Browser tests
 `npm run test:e2e` drives real Chrome through the BRD tests T-01 to T-19 (about 290 checks across `test/e2e_departments.js` and `test/e2e_flows_b.js`). Each suite boots a throwaway server with AI off. `test/e2e.js` is the retired tutor-era test.

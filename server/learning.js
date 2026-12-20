@@ -1,10 +1,8 @@
 // Routes for: flashcards + spaced repetition, study sessions, marks / what-if, digital twin, history.
-const ai = require('./ai');
 const { get, all, run, tx } = require('./db');
 const T = require('./twin');
 const srs = require('./srs');
 const G = require('./game');
-const { search } = require('./retrieval');
 
 module.exports = function mount(api, H) {
   const { wrap, bad, str, num, parse, ownSubject } = H;
@@ -66,31 +64,6 @@ module.exports = function mount(api, H) {
     const game = wasDue ? G.award(req.user.id, 'card_review', { src: 'flashcard', id: c.id, subject_id: c.subject_id, tz: tz(req), key: 'card:' + c.id + ':' + t }) : null;
     res.json({ card: get('SELECT * FROM flashcards WHERE id=?', c.id), next_due: n.due_at, game });
   });
-
-  api.post('/subjects/:id/flashcards/generate', wrap(async (req, res) => {
-    const s = ownSubject(req, res); if (!s) return;
-    if (!ai.configured()) return bad(res, ai.notConfiguredMessage('Generating flashcards') + ' You can still write cards by hand.', 503);
-    const topic = str(req.body.topic, 120), count = Math.max(3, Math.min(25, Number(req.body.count) || 10));
-    const difficulty = ['easy', 'medium', 'hard', 'mixed'].includes(req.body.difficulty) ? req.body.difficulty : 'mixed';
-    let src = topic ? search(req.user.id, topic, { subjectId: s.id, limit: 8 }) : all('SELECT c.id, c.document_id, c.unit, c.text, d.filename, d.unit_label FROM chunks c JOIN documents d ON d.id=c.document_id WHERE c.user_id=? AND c.subject_id=? ORDER BY RANDOM() LIMIT 8', req.user.id, s.id);
-    if (!src.length) return bad(res, 'There is no extracted material in this subject to build cards from. Upload a document first.', 422);
-    const prof = H.profileOf(req.user.id);
-    const system = 'You write study flashcards strictly from the passages supplied. Never add facts that are not in the passages.\nStudent level: ' + (prof.level || 'unspecified') + ', curriculum: ' + (prof.curriculum || 'unspecified') + '. Language: ' + (prof.language || 'English') + '.\nPassages:\n' + src.map((x, i) => '[S' + (i + 1) + '] ' + x.filename + (x.unit ? ' ' + x.unit_label + ' ' + x.unit : '') + ':\n' + x.text).join('\n\n') +
-      '\n\nWrite up to ' + count + ' cards mixing definitions, formulas, key facts, question-and-answer and application cards. Difficulty: ' + difficulty + '. Each card must be answerable from one passage; reference it by number.\nJSON: {"cards":[{"front": string, "back": string, "topic": string, "difficulty":"easy"|"medium"|"hard", "source": number}]}';
-    const out = await ai.completeJSON({ system, maxTokens: 4000, temperature: 0.4, messages: [{ role: 'user', content: 'Write the flashcards' + (topic ? ' on: ' + topic : '') + '.' }] });
-    const have = new Set(all('SELECT front FROM flashcards WHERE user_id=? AND subject_id=?', req.user.id, s.id).map((c) => c.front.toLowerCase()));
-    const made = [];
-    for (const c of out.cards || []) {
-      if (!c || typeof c.front !== 'string' || typeof c.back !== 'string' || !c.front.trim() || !c.back.trim() || have.has(c.front.trim().toLowerCase())) continue;
-      const sr = src[(Number(c.source) || 1) - 1];
-      const ref = sr ? sr.filename + (sr.unit ? ', ' + (sr.unit_label || 'page') + ' ' + sr.unit : '') : null;
-      const id = run('INSERT INTO flashcards (user_id, subject_id, topic, front, back, difficulty, origin, source_doc_id, source_ref, due_at) VALUES (?,?,?,?,?,?,?,?,?,?)',
-        req.user.id, s.id, str(c.topic, 120) || topic || null, c.front.trim().slice(0, 1000), c.back.trim().slice(0, 2000), ['easy', 'medium', 'hard'].includes(c.difficulty) ? c.difficulty : 'medium', 'ai', sr ? sr.document_id : null, ref, T.today(tz(req))).lastInsertRowid;
-      have.add(c.front.trim().toLowerCase()); made.push(get('SELECT * FROM flashcards WHERE id=?', id));
-    }
-    if (!made.length) return bad(res, 'The AI did not return any usable new cards. Try a different topic.', 502);
-    res.status(201).json({ cards: made });
-  }));
 
   // ---------------- study sessions / streaks ----------------
   api.post('/sessions', (req, res) => {

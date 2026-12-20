@@ -2,7 +2,7 @@ import { h, icon, api, S, pageHead, section, badge, toast, act, field, seg, form
 import { applyTheme } from '../state.js';
 import { refreshGame, G } from '../game.js';
 import { educationFields, examFields, prefsFields } from './forms.js';
-import { THEMES, PERSONAS } from '../curricula.js';
+import { THEMES } from '../curricula.js';
 import { layoutModal } from '../widgets.js';
 
 const parse = (v, d) => { if (v && typeof v === 'object') return v; try { return JSON.parse(v || ''); } catch { return d; } };
@@ -80,16 +80,13 @@ export function personaliseView() {
       field('How many days ahead', (() => { const s = h('select', null, [0, 1, 2, 3, 5, 7, 14].map((n) => h('option', { value: n, selected: (prefs.lead_days ?? 2) === n }, n === 0 ? 'On the day' : n + ' day' + (n === 1 ? '' : 's') + ' before'))); s.onchange = () => act(null, () => savePrefs({ lead_days: Number(s.value) }, 'Saved.')); return s; })())));
 
     const edu = section('Your education', h('div', { class: 'stack' }, field('Display name', h('input', { type: 'text', value: name, maxlength: 80, oninput: (e) => (name = e.target.value) })), educationFields(d, draw), examFields(d), prefsFields(d),
-      h('div', { class: 'stack', style: { gap: '8px' } }, h('b', { class: 'small' }, 'Default tutor style (used when AI is on)'), h('div', { class: 'chips' }, PERSONAS.map(([k, l]) => h('button', { class: 'chip' + ((d.tutor.persona || 'friendly') === k ? ' on' : ''), onclick: () => { d.tutor.persona = k; draw(); } }, l)))), err, h('div', null, save)));
+      err, h('div', null, save)));
 
-    const ai = section('Optional AI features', S.ai.configured
-      ? h('p', null, badge('Configured: ' + S.ai.label, 'info'), ' AI tutor, document analysis and diagnostics are on. Keys live only on the server.')
-      : h('div', { class: 'stack' }, h('p', null, badge(S.ai.enabled === false ? 'Switched off' : 'Not configured', 'warn')), h('p', { class: 'muted' }, 'Everything else in Lumen works without AI. The optional tutor, automatic document analysis and diagnostics need an administrator to set AI_ENABLED=1 and add a provider key on the server.')));
-    const checkin = section('Wellbeing check-in', h('div', { class: 'stack' }, h('p', { class: 'muted' }, 'Tell Lumen how you feel about studying so its suggestions fit you. Private, optional, editable.'), h('div', null, h('a', { class: 'btn soft', href: '#/checkin' }, 'Open check-in'))));
+    const checkin = section('Wellbeing check-in', h('div', { class: 'stack' }, h('p', { class: 'muted' }, 'A private reflection on how studying feels for you. Optional, editable, and never used for grades or progression.'), h('div', null, h('a', { class: 'btn soft', href: '#/checkin' }, 'Open check-in'))));
     const data = section('Your data', h('div', { class: 'stack' }, h('p', { class: 'muted' }, 'Signed in as ' + S.user.email + '. Your records are private to this account.'),
       h('div', { class: 'row wrap' }, h('button', { class: 'btn soft', onclick: (e) => downloadExport(e.currentTarget) }, icon('download', 16), 'Export my data'), h('button', { class: 'btn ghost', onclick: async () => { await api.post('/api/auth/logout'); S.user = null; location.hash = '#/login'; location.reload(); } }, icon('logout', 16), 'Sign out'), S.user.role === 'admin' ? null : h('button', { class: 'btn danger', onclick: deleteAccount }, icon('trash', 16), 'Delete account')),
       S.user.role === 'admin' ? h('p', { class: 'muted small' }, 'Administrator accounts cannot be deleted here.') : null));
-    root.replaceChildren(pageHead({ dept: 'personal', title: 'Personalisation', sub: 'Make Lumen your own. Nothing here changes a grade.' }), appearance, layoutCard, prog, notify, edu, ai, checkin, passwordCard(), data);
+    root.replaceChildren(pageHead({ dept: 'personal', title: 'Personalisation', sub: 'Make Lumen your own. Nothing here changes a grade.' }), appearance, layoutCard, prog, notify, edu, checkin, passwordCard(), data);
   }
   draw(); loadRest();
   return root;

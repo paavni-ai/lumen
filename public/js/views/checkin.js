@@ -8,7 +8,7 @@ export const blankAnswers = () => ({ likert: {}, choices: {}, methods: [], text:
 export function checkinIntro() {
   return h('div', { class: 'banner', style: { background: 'var(--accent-soft)', color: 'var(--ink)' } }, icon('user', 20),
     h('div', null, h('b', null, 'This is not a test and there are no right answers. '),
-      'Your answers let Lumen set a gentler tone and pace for suggestions. They are private to you, every question is optional, and you can change them any time. This is not a medical or psychological assessment.'));
+      'A private moment to notice how studying feels. Your answers are only for you, every question is optional, and you can change them any time. This is not a medical or psychological assessment.'));
 }
 
 // a is mutated in place. defs comes from GET /api/checkin.
@@ -42,7 +42,7 @@ export function checkinForm(defs, a) {
   return nodes;
 }
 export const supportNote = (summary) => summary && summary.needs_support
-  ? h('div', { class: 'banner', style: { background: 'var(--pink)', color: 'var(--ink)' } }, icon('user', 20), h('div', null, h('b', null, 'Thank you for being honest. '), 'Lots of students feel this much pressure. Lumen will keep suggestions gentle and in small steps. If it ever feels like too much, please talk to someone you trust, like a parent, a teacher or your school or university counsellor. You do not have to carry it alone.'))
+  ? h('div', { class: 'banner', style: { background: 'var(--pink)', color: 'var(--ink)' } }, icon('user', 20), h('div', null, h('b', null, 'Thank you for being honest. '), 'Lots of students feel this much pressure. Small, regular steps help, and rest days are built into Lumen for a reason. If it ever feels like too much, please talk to someone you trust, like a parent, a teacher or your school or university counsellor. You do not have to carry it alone.'))
   : null;
 
 export async function checkinView() {

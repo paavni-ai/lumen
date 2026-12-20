@@ -6,7 +6,7 @@ BRD v2.1 says every requirement addition, scope change or material clarification
 
 | # | Clarifies | Decision taken in the build | Where |
 |---|---|---|---|
-| 1 | OD-12 AI activation | AI is off unless the operator sets `AI_ENABLED=1`. With the flag off, no provider is contacted even if a key is present. The legacy AI features (tutor, diagnostic, card generation, scan reading) remain behind the flag. | `server/ai.js`, `test/aiflag.test.js` |
+| 1 | OD-12 AI activation | No feature uses AI (see #19). The dormant provider layer stays off unless `AI_ENABLED=1`, and even then nothing calls it. | `server/ai.js`, `test/aiflag.test.js` |
 | 2 | OD-07 spaced repetition | SM-2 variant with ratings 0 Again, 1 Hard, 2 Good, 3 Easy. A card is "new" until it has been reviewed once (`last_reviewed`), and a card answered Again counts as due, not new. | `server/srs.js`, `test/forecast.test.js` |
 | 3 | OD-08 exam timing | Timestamp-based timer. At the deadline, saved answers are submitted and late edits are rejected. Written answers stay pending until self-marked, and marks are capped at the maximum. | `server/exams.js`, `test/exams.test.js` |
 | 4 | OD-13 gamification balance | XP per action: note 10, card review 3, mistake review 5, task 15, practice 20, focus 10, topic 10, first resource 5, weekly goal 30. Daily caps are 30/45/30/75/60/30/50/5/30. Levels: Explorer 0, Builder 100, Pathfinder 250, Scholar 500, Luminary 900, Sage 1500, Polymath 2400, Visionary 3800. | `server/game.js` RULES, LEVELS |
@@ -30,9 +30,15 @@ BRD v2.1 says every requirement addition, scope change or material clarification
 | 16 | NFR-01/03/11 (from the independent security review) | Login is limited per account (10 per 15 min) and per address (30 per 15 min). Changing a password signs out every other session. Uploads accept at most 10 files, 10 short text fields and 20 parts. Office files (.docx/.pptx) are refused if any part expands past 30 MB or the whole past 120 MB. A document interrupted mid-processing is marked failed at boot, not retried. Restores refuse backups containing symbolic links. |
 | 17 | GAM-15 (from the independent correctness review) | Reopening a completed task or topic undoes its credit everywhere: XP, quest and badge progress, streak days and Study DNA use net completions (completions minus reversals). Complete/reopen cycles cannot farm progress. |
 
+## Product decisions taken on 20 Dec 2026 (owner)
+
+| # | Decision | Effect in the build |
+|---|---|---|
+| 18 | Keep the wellbeing check-in | Add as a requirement: an optional, private self-report (11 questions plus free text) under Personalisation. It never affects grades or progression and can be cleared at any time. |
+| 19 | Remove the old AI features | Removed: the AI tutor (chat and threads), the diagnostic, AI flashcard generation, AI topic analysis of uploads, and AI reading of images and scans. Uploaded text is still extracted and searchable, and images and scans are stored but not searchable. The provider layer (`server/ai.js`, `server/providers/`) stays dormant for a future OD-12 decision. |
+| 20 | Adopt the launch policy (OD-05) | See `docs/launch-policy.md`. It is a draft for legal review before public release. |
+
 ## Needs a product decision (not decided in the build)
 
-- **Wellbeing check-in:** it still exists under Personalisation but is not in BRD v2.1. Keep it (and add a requirement) or remove it.
-- **Legacy AI features:** the tutor, diagnostic and AI card generation stay in the code behind the flag. Keep them for a later AI decision (OD-12), or remove them to reduce maintenance.
-- **Launch policy:** minimum age, consent and retention policy (OD-05) are still open and block a public release.
+- **Launch policy legal review:** the adopted draft (`docs/launch-policy.md`) needs review by someone qualified in the launch market's privacy law before public release.
 - **Performance and recovery targets:** item 7 above needs agreement.

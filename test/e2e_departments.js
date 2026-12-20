@@ -332,9 +332,7 @@ run('suiteA', async (t) => {
     const sub = (await API(page, 'POST', '/api/subjects', { name: 'Physics' })).body.subject;
     const me = (await API(page, 'GET', '/api/me')).body;
     t.eq([me.ai.enabled, me.ai.configured], [false, false], 'T-12 server reports AI disabled and unconfigured');
-    t.eq((await API(page, 'POST', '/api/subjects/' + sub.id + '/chat', { message: 'hello' })).status, 503, 'T-12 the tutor refuses with 503');
-    t.eq((await API(page, 'POST', '/api/subjects/' + sub.id + '/diagnostics')).status, 503, 'T-12 the diagnostic refuses with 503');
-    t.eq((await API(page, 'POST', '/api/subjects/' + sub.id + '/flashcards/generate', {})).status, 503, 'T-12 AI card generation refuses with 503');
+    for (const u of ['/chat', '/diagnostics', '/flashcards/generate']) t.eq((await API(page, 'POST', '/api/subjects/' + sub.id + u, {})).status, 404, 'T-12 the removed AI feature ' + u + ' does not exist');
     const external = [];
     page.on('request', (r) => { const u = new URL(r.url()); if (!/^(127\.0\.0\.1|localhost)$/.test(u.hostname)) external.push(r.url()); });
     for (const [r] of DEPT_ROUTES) await t.go(page, r);

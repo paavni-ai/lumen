@@ -8,7 +8,7 @@
     "test": "node --test --test-concurrency=1 test/*.test.js",
     "test:e2e": "node test/e2e_departments.js && node test/e2e_flows_b.js",
     "a11y": "node scripts/a11y-scan.js",
-    "test:groq": "TEST_PROVIDER=groq node --test --test-concurrency=1 test/api.test.js test/learning.test.js",
+    "test:groq": "TEST_PROVIDER=groq node --test --test-concurrency=1 test/providers.test.js test/aiflag.test.js",
     "create-admin": "node scripts/create-admin.js",
     "backup": "node scripts/backup.js",
     "restore": "node scripts/restore.js"

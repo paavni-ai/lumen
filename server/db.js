@@ -361,6 +361,10 @@ CREATE INDEX idx_themed_user ON themed_events(user_id, state);
 ALTER TABLE themed_events ADD COLUMN ledger_until INTEGER;
 ALTER TABLE themed_events ADD COLUMN closed_ms INTEGER;
 `,
+`
+-- the old AI features were removed (owner decision, 20 Dec 2026): documents that were waiting for AI are stored, viewable, not searchable
+UPDATE documents SET status='ready', status_detail='No selectable text was found. It is stored and can be opened, but its text is not searchable.' WHERE status='needs_ai';
+`,
 ];
 
 const current = db.prepare('PRAGMA user_version').get().user_version;

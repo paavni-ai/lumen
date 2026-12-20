@@ -7,16 +7,15 @@ let env, a;
 before(async () => { env = await boot({ ai: true }); process.env.AI_ENABLED = ''; a = client(env.base); });   // key present, mock provider listening, flag OFF
 after(() => { process.env.AI_ENABLED = ''; env.close(); });
 
-test('flag off: every AI route refuses clearly and no provider request is ever made', async () => {
+test('the old AI features are removed and no provider request is ever made', async () => {
   await a.post('/api/auth/register', { name: 'Fo', email: 'fo@example.com', password: 'password123' });
   const s = (await a.post('/api/subjects', { name: 'Physics' })).body.subject;
   const before = env.mock.calls.length;
   const up = await a.upload('/api/subjects/' + s.id + '/documents', [['n.txt', 'Newton second law: F = ma.', 'text/plain'], ['scan.png', Buffer.from('89504e470d0a1a0a0000', 'hex'), 'image/png']]);
   assert.equal(up.status, 201);
   await new Promise((r) => setTimeout(r, 600));
-  for (const [m, u, b] of [['post', '/api/subjects/' + s.id + '/chat', { message: 'hi' }], ['post', '/api/subjects/' + s.id + '/diagnostics'], ['post', '/api/subjects/' + s.id + '/flashcards/generate', {}]]) {
-    const r = await a[m](u, b); assert.equal(r.status, 503, u);
-    assert.match(r.body.error, /switched off/);
+  for (const u of ['/api/subjects/' + s.id + '/chat', '/api/subjects/' + s.id + '/diagnostics', '/api/subjects/' + s.id + '/flashcards/generate']) {
+    assert.equal((await a.post(u, {})).status, 404, 'the old AI feature is removed: ' + u);
   }
   const me = (await a.get('/api/me')).body;
   assert.equal(me.ai.configured, false); assert.equal(me.ai.enabled, false);
@@ -45,10 +44,26 @@ test('flag on: the same server reaches the provider again', async () => {
 });
 
 test('flag on but no key: still refuses, with the setup instruction', async () => {
-  const keep = process.env.ANTHROPIC_API_KEY; process.env.AI_ENABLED = '1'; process.env.ANTHROPIC_API_KEY = '';
+  const keep = { a: process.env.ANTHROPIC_API_KEY, g: process.env.GROQ_API_KEY };
+  process.env.AI_ENABLED = '1'; process.env.ANTHROPIC_API_KEY = ''; process.env.GROQ_API_KEY = '';
   try {
-    const ai = require('../server/ai');
-    assert.equal(ai.configured(), false); assert.match(ai.notConfiguredMessage('X'), /ANTHROPIC_API_KEY/);
+    const ai = require('../server/ai'), want = (process.env.AI_PROVIDER || 'anthropic') === 'groq' ? /GROQ_API_KEY/ : /ANTHROPIC_API_KEY/;
+    assert.equal(ai.configured(), false); assert.match(ai.notConfiguredMessage('X'), want, 'names the key for the selected provider');
     await assert.rejects(() => ai.complete({ system: 's', messages: [] }), (e) => e.code === 'ai_not_configured');
-  } finally { process.env.AI_ENABLED = ''; process.env.ANTHROPIC_API_KEY = keep; }
+  } finally { process.env.AI_ENABLED = ''; process.env.ANTHROPIC_API_KEY = keep.a; process.env.GROQ_API_KEY = keep.g; }
+});
+
+test('even with the flag ON and a key present, no Lumen feature contacts a provider (the layer is unused)', async () => {
+  process.env.AI_ENABLED = '1';
+  try {
+    const c = require('./helpers').client(env.base);
+    await c.post('/api/auth/register', { name: 'On', email: 'on@example.com', password: 'password123' });
+    const s = (await c.post('/api/subjects', { name: 'Bio' })).body.subject;
+    const before = env.mock.calls.length;
+    await c.upload('/api/subjects/' + s.id + '/documents', [['n.txt', 'Mitochondria make ATP.', 'text/plain'], ['p.png', Buffer.from('89504e470d0a1a0a0000', 'hex'), 'image/png']]);
+    await new Promise((r) => setTimeout(r, 600));
+    const cd = (await c.post('/api/subjects/' + s.id + '/flashcards', { front: 'f', back: 'b' })).body.card; await c.post('/api/flashcards/' + cd.id + '/review', { rating: 2 });
+    await c.get('/api/home'); await c.get('/api/performance'); await c.get('/api/subjects/' + s.id + '/twin');
+    assert.equal(env.mock.calls.length, before);
+  } finally { process.env.AI_ENABLED = ''; }
 });

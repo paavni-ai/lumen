@@ -17,10 +17,10 @@ export async function adminView() {
       aiPanel(),
       h('div', { class: 'card', style: { overflowX: 'auto' } },
         h('table', { style: { width: '100%', borderCollapse: 'collapse', minWidth: '720px' } },
-          h('tr', null, ['User', 'Joined', 'Subjects', 'Documents', 'Storage', 'Tutor msgs', ''].map((t) => h('th', { style: { textAlign: 'left', padding: '8px', fontSize: '.8rem', color: 'var(--muted)' } }, t))),
+          h('tr', null, ['User', 'Joined', 'Subjects', 'Documents', 'Storage', ''].map((t) => h('th', { style: { textAlign: 'left', padding: '8px', fontSize: '.8rem', color: 'var(--muted)' } }, t))),
           users.map((u) => h('tr', { style: { borderTop: '1px solid var(--line)' } },
             h('td', { style: { padding: '10px 8px' } }, h('b', null, u.name), ' ', u.role === 'admin' ? h('span', { class: 'tag' }, 'admin') : null, u.disabled ? h('span', { class: 'pill bad' }, 'disabled') : null, h('div', { class: 'muted small' }, u.email)),
-            h('td', { style: { padding: '8px' } }, fmtDate(u.created_at)), h('td', { style: { padding: '8px' } }, u.subjects), h('td', { style: { padding: '8px' } }, u.documents), h('td', { style: { padding: '8px' } }, fmtSize(u.storage_bytes)), h('td', { style: { padding: '8px' } }, u.tutor_messages),
+            h('td', { style: { padding: '8px' } }, fmtDate(u.created_at)), h('td', { style: { padding: '8px' } }, u.subjects), h('td', { style: { padding: '8px' } }, u.documents), h('td', { style: { padding: '8px' } }, fmtSize(u.storage_bytes)),
             h('td', { style: { padding: '8px', textAlign: 'right', whiteSpace: 'nowrap' } }, u.id === S.user.id ? h('span', { class: 'muted small' }, 'you') : [
               h('button', { class: 'btn ghost sm', onclick: async () => { try { await api.post('/api/admin/users/' + u.id + (u.disabled ? '/enable' : '/disable')); toast(u.disabled ? 'Account enabled.' : 'Account disabled and signed out.'); load(); } catch (e) { toast(e.message, true); } } }, u.disabled ? 'Enable' : 'Disable'), ' ',
               h('button', { class: 'btn ghost sm', onclick: () => resetModal(u) }, 'Reset password'), ' ',

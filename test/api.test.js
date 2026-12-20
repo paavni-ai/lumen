@@ -66,7 +66,8 @@ test('goals: stats are computed from real values; validation', async () => {
 });
 
 let doc;
-test('upload: txt/docx/pptx/pdf extracted with pages, AI analysis fills topics', async () => {
+test('upload: txt/docx/pptx/pdf extracted with pages and searchable; no AI is ever called', async () => {
+  const callsBefore = env.mock ? env.mock.calls.length : 0;
   const docx = await makeDocx(['Photosynthesis is how plants make food.', 'It happens in chloroplasts.']);
   const pptx = await makePptx(['Cell respiration overview', 'Mitochondria produce ATP']);
   const pdf = require('fs').readFileSync(require('path').join(__dirname, 'fixtures/two-page.pdf'));
@@ -81,13 +82,12 @@ test('upload: txt/docx/pptx/pdf extracted with pages, AI analysis fills topics',
   const byName = Object.fromEntries(docs.map((d) => [d.filename, d]));
   assert.equal(byName['slides.pptx'].unit_label, 'slide'); assert.equal(byName['slides.pptx'].unit_count, 2);
   assert.equal(byName['paper.pdf'].unit_label, 'page'); assert.equal(byName['paper.pdf'].unit_count, 2);
-  assert.ok(docs.every((d) => d.ai_analysed));
+  assert.ok(docs.every((d) => /searchable/.test(d.status_detail)), 'every document says its text is searchable');
   doc = byName['paper.pdf'];
   const full = await a.get('/api/documents/' + doc.id);
   assert.match(full.body.text[1].text, /DNA replication/); assert.equal(full.body.text[1].unit, 2);
-  const topics = await a.get('/api/subjects/' + subj.id + '/topics');
-  assert.equal(topics.body.topics.length, 1); assert.equal(topics.body.topics[0].name, 'Photosynthesis'); assert.ok(topics.body.topics[0].concept_count >= 2);
-  const t = await a.get('/api/topics/' + topics.body.topics[0].id); assert.ok(t.body.concepts.some((c) => c.kind === 'formula'));
+  assert.equal((await a.get('/api/subjects/' + subj.id + '/topics')).body.topics.length, 0, 'no topics are invented from uploads');
+  assert.equal(env.mock ? env.mock.calls.length : 0, callsBefore, 'no AI provider was contacted, even with a key and a provider available');
   assert.equal(ids.length, 4);
 });
 
@@ -97,51 +97,29 @@ test('upload: invalid files are rejected with clear errors', async () => {
   assert.ok(r.body.results.every((x) => x.error)); assert.match(r.body.results[0].error, /Unsupported/); assert.match(r.body.results[1].error, /valid PDF/);
 });
 
-test('upload: image and scanned input is transcribed via AI vision', async () => {
+test('upload: images and scans are stored and viewable, and honestly not searchable', async () => {
   const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR4nGNgYGD4DwABBAEAHzFmEQAAAABJRU5ErkJggg==', 'base64');
   const r = await a.upload('/api/subjects/' + subj.id + '/documents', [['scan.png', png, 'image/png']]);
   const id = r.body.results[0].document.id;
   const d = await waitFor(async () => { const x = (await a.get('/api/documents/' + id)).body; return x.document.status === 'ready' ? x : null; });
-  assert.match(d.text[0].text, /mitosis/); assert.match(d.document.status_detail, /vision/i);
-});
-
-test('tutor: grounded reply with sources, thread persistence', async () => {
-  const r = await a.post('/api/subjects/' + subj.id + '/chat', { message: 'Explain photosynthesis and chlorophyll', settings: { persona: 'socratic' } });
-  assert.equal(r.status, 200); assert.ok(r.body.reply.length > 0);
-  assert.ok(r.body.sources.length > 0); assert.match(r.body.sources[0].excerpt, /hotosynthesis|hlorophyll/);
-  const last = env.mock.calls.at(-1).body;
-  assert.match(last.system, /Socratic/); assert.match(last.system, /\[S1\]/); assert.match(last.system, /HSC/);
-  const hd = env.mock.calls.at(-1).headers; assert.equal(process.env.AI_PROVIDER === 'groq' ? hd.authorization : hd['x-api-key'], process.env.AI_PROVIDER === 'groq' ? 'Bearer test-groq-key' : 'test-key');   // key is sent only server-side, in the provider's own header
-  const r2 = await a.post('/api/subjects/' + subj.id + '/chat', { thread_id: r.body.thread_id, message: 'Why red and blue?' });
-  const th = await a.get('/api/threads/' + r.body.thread_id);
-  assert.equal(th.body.messages.length, 4);
-  assert.equal(env.mock.calls.at(-1).body.messages.length, 3);
-  assert.equal((await a.post('/api/subjects/' + subj.id + '/chat', { message: '   ' })).status, 400);
-});
-
-test('dashboard: only real data', async () => {
-  const d = (await a.get('/api/dashboard')).body;
-  assert.equal(d.subjects.length, 1); assert.equal(d.subjects[0].documents, 5);
-  assert.equal(d.goals.length, 1); assert.equal(d.exams[0].name, 'Biology');
-  assert.equal(d.tutor_activity.reduce((n, x) => n + x.tutor_messages, 0), 2);
+  assert.deepEqual(d.text, []); assert.match(d.document.status_detail, /not searchable/);
+  assert.equal((await a.get('/api/documents/' + id + '/file')).status, 200, 'the image can still be opened');
 });
 
 test('isolation: another student cannot see or touch private data', async () => {
   assert.equal((await b.post('/api/auth/register', { name: 'Ben', email: 'ben@example.com', password: 'another pass' })).status, 201);
   const s = '/api/subjects/' + subj.id;
-  for (const url of [s, s + '/documents', s + '/topics', s + '/threads', '/api/documents/' + doc.id, '/api/documents/' + doc.id + '/file']) assert.equal((await b.get(url)).status, 404, url);
+  for (const url of [s, s + '/documents', s + '/topics', '/api/documents/' + doc.id, '/api/documents/' + doc.id + '/file']) assert.equal((await b.get(url)).status, 404, url);
   assert.equal((await b.del('/api/documents/' + doc.id)).status, 404);
   assert.equal((await b.del(s)).status, 404);
-  assert.equal((await b.post(s + '/chat', { message: 'photosynthesis' })).status, 404);
   assert.equal((await b.post('/api/goals', { title: 'x', target_value: 5, subject_id: subj.id })).status, 400);
   assert.equal((await b.post(s + '/documents', {})).status, 404);
   const bs = (await b.post('/api/subjects', { name: 'Chemistry' })).body.subject;
-  const bc = await b.post('/api/subjects/' + bs.id + '/chat', { message: 'photosynthesis chlorophyll', all_subjects: true });
-  assert.equal(bc.status, 200); assert.equal(bc.body.sources.length, 0);
-  assert.equal((await b.get('/api/dashboard')).body.recent_documents.length, 0);
+  assert.equal((await b.get('/api/subjects/' + bs.id + '/documents')).body.documents.length, 0);
+  assert.equal((await b.get('/api/library?q=photosynthesis')).body.documents.length, 0, 'library search never returns another student\'s files');
 });
 
-test('check-in: validates, saves privately, informs tutor, reports support need', async () => {
+test('check-in: validates, saves privately, reports support need', async () => {
   const g = await a.get('/api/checkin'); assert.equal(g.body.defs.likert.length, 11); assert.equal(g.body.answers, null);
   assert.equal((await a.put('/api/checkin', {})).status, 400);
   assert.equal((await a.put('/api/checkin', { likert: { anxiety: 9 } })).status, 400);
@@ -149,31 +127,7 @@ test('check-in: validates, saves privately, informs tutor, reports support need'
   const p = await a.put('/api/checkin', { likert: { anxiety: 5, blank: 5, growth: 2 }, choices: { support_style: 'Gentle encouragement' }, methods: ['Flashcards', 'Bogus'], text: { tell_us: 'I freeze in maths exams' } });
   assert.equal(p.status, 200); assert.equal(p.body.summary.needs_support, true); assert.equal(p.body.summary.scores.exam, 5);
   assert.deepEqual((await a.get('/api/checkin')).body.answers.methods, ['Flashcards']);
-  await a.post('/api/subjects/' + subj.id + '/chat', { message: 'photosynthesis' });
-  const sys = env.mock.calls.at(-1).body.system;
-  assert.match(sys, /Gets anxious around tests/); assert.match(sys, /freeze in maths exams/); assert.doesNotMatch(sys, /needs_support|"anxiety"/);
   assert.equal((await b.get('/api/checkin')).body.answers, null);
-});
-
-test('diagnostic: generated, keys hidden, marked with real arithmetic, confidence vs ability, private', async () => {
-  const g = await a.post('/api/subjects/' + subj.id + '/diagnostics');
-  assert.equal(g.status, 201); const d = g.body.diagnostic;
-  assert.equal(d.questions.length, 7);
-  assert.equal(JSON.stringify(d).includes('answer_index'), false); assert.equal(JSON.stringify(d).includes('model_answer'), false);
-  assert.equal((await a.post('/api/subjects/' + subj.id + '/diagnostics')).body.diagnostic.id, d.id);
-  assert.equal((await b.post('/api/diagnostics/' + d.id + '/submit', { answers: {} })).status, 404);
-  assert.equal((await b.get('/api/subjects/' + subj.id + '/diagnostics')).status, 404);
-  const ans = { 1: { answer: 1, confidence: 5 }, 2: { answer: 'a long enough answer here', confidence: 3 }, 3: { answer: 0, confidence: 5 }, 4: { answer: 'another long answer text' }, 5: { answer: 1 }, 6: { answer: '' }, 7: { answer: 2 } };
-  const s = await a.post('/api/diagnostics/' + d.id + '/submit', { answers: ans });
-  assert.equal(s.status, 200); const r = s.body.diagnostic.result;
-  assert.equal(r.total, 10); assert.equal(r.awarded, 6); assert.equal(r.percent, 60);
-  assert.deepEqual(r.overconfident, [3]);
-  assert.equal(r.per_question.find((q) => q.id === 4).uncertain, true);
-  assert.equal(r.per_question.find((q) => q.id === 6).awarded, 0);
-  assert.equal(r.levels.application.awarded, 0); assert.ok(r.gaps.length);
-  assert.equal((await a.post('/api/diagnostics/' + d.id + '/submit', { answers: ans })).status, 409);
-  await a.post('/api/subjects/' + subj.id + '/chat', { message: 'photosynthesis' });
-  assert.match(env.mock.calls.at(-1).body.system, /Diagnostic score: 6\/10/);
 });
 
 test('admin: role-gated, manages accounts, cannot read student content', async () => {

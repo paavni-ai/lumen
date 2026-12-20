@@ -2,7 +2,7 @@ import { h, icon, api, S, live, pageHead, section, tile, badge, niceDay, formMod
 import { onLeave, colorOf, reloadSubjects } from '../state.js';
 import { fmtSize } from '../ui.js';
 
-const STATUS = { ready: ['good', 'Ready'], failed: ['bad', 'Failed'], needs_ai: ['warn', 'Needs AI'], queued: ['info', 'Queued'], extracting: ['info', 'Reading file...'], analysing: ['info', 'Analysing...'] };
+const STATUS = { ready: ['good', 'Ready'], failed: ['bad', 'Failed'], needs_ai: ['', 'Not searchable'], queued: ['info', 'Queued'], extracting: ['info', 'Reading file...'], analysing: ['info', 'Analysing...'] };
 const BUSY = ['queued', 'extracting', 'analysing'];
 const FT = { pdf: 'PDF', docx: 'DOC', pptx: 'PPT', text: 'TXT', image: 'IMG' };
 
@@ -71,7 +71,7 @@ function uploader(done) {
   const status = h('div', { class: 'stack', style: { gap: '6px' } });
   // the drop zone is a plain container (mouse click or drag); keyboard and screen-reader users get a real button inside it
   const box = h('div', { class: 'drop', onclick: (e) => { if (e.target.closest('select,button')) return; input.click(); } },
-    h('div', { class: 'ico' }, icon('upload', 24)), h('b', null, 'Drop files here, or'), h('div', null, h('button', { type: 'button', class: 'btn soft sm', onclick: () => input.click() }, 'Choose files')), h('p', { class: 'muted small' }, 'PDF, Word, PowerPoint, text and images - up to 25 MB each. Scans and handwriting need the optional AI to read.'),
+    h('div', { class: 'ico' }, icon('upload', 24)), h('b', null, 'Drop files here, or'), h('div', null, h('button', { type: 'button', class: 'btn soft sm', onclick: () => input.click() }, 'Choose files')), h('p', { class: 'muted small' }, 'PDF, Word, PowerPoint, text and images - up to 25 MB each. Scans and images are stored and can be opened, but their text is not searchable.'),
     h('div', { class: 'row', style: { justifyContent: 'center' }, onclick: (e) => e.stopPropagation() }, h('span', { class: 'small' }, 'Add to:'), subj), status);
   if (!S.subjects.some((s) => !s.archived)) return h('div', { class: 'card' }, emptyState('layers', 'Add a subject first', 'Every file belongs to a subject.', h('a', { class: 'btn', href: '#/academics' }, 'Add a subject')));
   async function send(files) {

@@ -10,10 +10,8 @@ const auth = require('./auth');
 const ai = require('./ai');
 const ex = require('./extract');
 const ingest = require('./ingest');
-const tutor = require('./tutor');
 const { goalStats } = require('./goals');
 const checkin = require('./checkin');
-const diagnostic = require('./diagnostic');
 const T = require('./twin');
 
 const app = express();
@@ -315,39 +313,6 @@ api.get('/topics/:id', (req, res) => {
   res.json({ topic: { ...t, subtopics: parse(t.subtopics, []) }, concepts });
 });
 
-// ---------- tutor ----------
-api.get('/subjects/:id/threads', (req, res) => {
-  const s = ownSubject(req, res); if (!s) return;
-  res.json({ threads: all('SELECT id, title, created_at FROM threads WHERE subject_id=? AND user_id=? ORDER BY id DESC', s.id, req.user.id) });
-});
-api.get('/threads/:id', (req, res) => {
-  const t = get('SELECT * FROM threads WHERE id=? AND user_id=?', Number(req.params.id), req.user.id); if (!t) return bad(res, 'Conversation not found.', 404);
-  res.json({ thread: t, messages: all('SELECT id, role, content, sources, created_at FROM messages WHERE thread_id=? AND user_id=? ORDER BY id', t.id, req.user.id).map((m) => ({ ...m, sources: parse(m.sources, []) })) });
-});
-api.delete('/threads/:id', (req, res) => {
-  const r = run('DELETE FROM threads WHERE id=? AND user_id=?', Number(req.params.id), req.user.id);
-  if (!r.changes) return bad(res, 'Conversation not found.', 404);
-  res.json({ ok: true });
-});
-api.post('/subjects/:id/chat', wrap(async (req, res) => {
-  const s = ownSubject(req, res); if (!s) return;
-  const message = str(req.body.message, 4000); if (!message) return bad(res, 'Type a message first.');
-  if (!ai.configured()) return bad(res, ai.notConfiguredMessage('The AI tutor'), 503);
-  let thread;
-  if (req.body.thread_id) { thread = get('SELECT * FROM threads WHERE id=? AND user_id=? AND subject_id=?', Number(req.body.thread_id), req.user.id, s.id); if (!thread) return bad(res, 'Conversation not found.', 404); }
-  const history = thread ? all('SELECT role, content FROM messages WHERE thread_id=? ORDER BY id', thread.id) : [];
-  const profile = profileOf(req.user.id);
-  const override = req.body.settings && typeof req.body.settings === 'object' ? req.body.settings : {};
-  const prefs = { ...profile.tutor }; for (const k of ['persona', 'length', 'speed', 'difficulty', 'examples', 'visual']) if (typeof override[k] === 'string') prefs[k] = override[k].slice(0, 40);
-  const out = await tutor.reply({ extraNotes: [checkin.tutorNotes(parse(get('SELECT checkin FROM profiles WHERE user_id=?', req.user.id).checkin, null)), diagnostic.tutorNotes(req.user.id, s.id)], user: req.user, profile, subject: s, tutorPrefs: prefs, history, message, crossSubject: !!req.body.all_subjects });
-  const tid = tx(() => {
-    const id = thread ? thread.id : Number(run('INSERT INTO threads (user_id, subject_id, title) VALUES (?,?,?)', req.user.id, s.id, message.slice(0, 60)).lastInsertRowid);
-    run("INSERT INTO messages (thread_id, user_id, role, content) VALUES (?,?,'user',?)", id, req.user.id, message);
-    run("INSERT INTO messages (thread_id, user_id, role, content, sources) VALUES (?,?,'assistant',?,?)", id, req.user.id, out.text, JSON.stringify(out.sources));
-    return id;
-  });
-  res.json({ thread_id: tid, reply: out.text, sources: out.sources });
-}));
 
 // ---------- check-in ----------
 api.get('/checkin', (req, res) => {
@@ -362,35 +327,6 @@ api.put('/checkin', (req, res) => {
 });
 api.delete('/checkin', (req, res) => { run('UPDATE profiles SET checkin=NULL, checkin_at=NULL WHERE user_id=?', req.user.id); res.json({ ok: true }); });
 
-// ---------- diagnostics ----------
-const diagOut = (d) => { const marked = d.status === 'marked'; const qs = parse(d.questions, []);
-  return { id: d.id, subject_id: d.subject_id, status: d.status, created_at: d.created_at, marked_at: d.marked_at, questions: marked ? qs : diagnostic.strip(qs), answers: parse(d.answers, null), result: parse(d.result, null), level_labels: diagnostic.LEVEL_LABEL }; };
-api.get('/subjects/:id/diagnostics', (req, res) => {
-  const s = ownSubject(req, res); if (!s) return;
-  res.json({ diagnostics: all('SELECT * FROM diagnostics WHERE subject_id=? AND user_id=? ORDER BY id DESC LIMIT 10', s.id, req.user.id).map(diagOut), level_labels: diagnostic.LEVEL_LABEL });
-});
-api.post('/subjects/:id/diagnostics', wrap(async (req, res) => {
-  const s = ownSubject(req, res); if (!s) return;
-  const open = get("SELECT * FROM diagnostics WHERE subject_id=? AND user_id=? AND status='open' ORDER BY id DESC", s.id, req.user.id);
-  if (open) return res.json({ diagnostic: diagOut(open) });
-  if (!ai.configured()) return bad(res, ai.notConfiguredMessage('The diagnostic'), 503);
-  const qs = await diagnostic.generate(req.user, profileOf(req.user.id), s);
-  const r = run('INSERT INTO diagnostics (user_id, subject_id, questions) VALUES (?,?,?)', req.user.id, s.id, JSON.stringify(qs));
-  res.status(201).json({ diagnostic: diagOut(get('SELECT * FROM diagnostics WHERE id=?', r.lastInsertRowid)) });
-}));
-api.post('/diagnostics/:id/submit', wrap(async (req, res) => {
-  const d = get('SELECT * FROM diagnostics WHERE id=? AND user_id=?', Number(req.params.id), req.user.id); if (!d) return bad(res, 'Diagnostic not found.', 404);
-  if (d.status !== 'open') return bad(res, 'This diagnostic has already been submitted.', 409);
-  const answers = req.body && typeof req.body.answers === 'object' && req.body.answers ? req.body.answers : null; if (!answers) return bad(res, 'No answers received.');
-  const s = get('SELECT * FROM subjects WHERE id=?', d.subject_id);
-  const result = await diagnostic.mark(req.user, s, parse(d.questions, []), answers);
-  run("UPDATE diagnostics SET status='marked', answers=?, result=?, marked_at=datetime('now') WHERE id=? AND status='open'", JSON.stringify(answers).slice(0, 60000), JSON.stringify(result), d.id);
-  res.json({ diagnostic: diagOut(get('SELECT * FROM diagnostics WHERE id=?', d.id)) });
-}));
-api.delete('/diagnostics/:id', (req, res) => {
-  const r = run('DELETE FROM diagnostics WHERE id=? AND user_id=?', Number(req.params.id), req.user.id);
-  if (!r.changes) return bad(res, 'Diagnostic not found.', 404); res.json({ ok: true });
-});
 
 // ---------- account ----------
 api.put('/account/password', wrap(async (req, res) => {
@@ -416,8 +352,7 @@ admin.get('/users', (req, res) => {
   const users = all(`SELECT u.id, u.email, u.name, u.role, u.disabled, u.created_at,
     (SELECT COUNT(*) FROM subjects WHERE user_id=u.id) subjects,
     (SELECT COUNT(*) FROM documents WHERE user_id=u.id) documents,
-    (SELECT IFNULL(SUM(size),0) FROM documents WHERE user_id=u.id) storage_bytes,
-    (SELECT COUNT(*) FROM messages WHERE user_id=u.id AND role='user') tutor_messages
+    (SELECT IFNULL(SUM(size),0) FROM documents WHERE user_id=u.id) storage_bytes
     FROM users u ORDER BY u.id`);
   res.json({ users: users.map((u) => ({ ...u, disabled: !!u.disabled })), ai: ai.publicStatus() });
 });
@@ -444,30 +379,6 @@ admin.delete('/users/:id', (req, res) => {
   res.json({ ok: true });
 });
 
-// ---------- dashboard ----------
-api.get('/dashboard', (req, res) => {
-  const uid = req.user.id;
-  const subjects = all('SELECT * FROM subjects WHERE user_id=?', uid).map(subjectSummary);
-  const goals = all('SELECT * FROM goals WHERE user_id=? ORDER BY created_at DESC', uid).map(withStats);
-  const today = new Date().toISOString().slice(0, 10);
-  const exams = subjects.filter((s) => s.exam_date && s.exam_date >= today).sort((a, b) => a.exam_date.localeCompare(b.exam_date))
-    .map((s) => ({ subject_id: s.id, name: s.name, date: s.exam_date, days: Math.ceil((new Date(s.exam_date + 'T00:00:00') - new Date(today + 'T00:00:00')) / 864e5) }));
-  const recent = all('SELECT * FROM documents WHERE user_id=? ORDER BY id DESC LIMIT 5', uid).map(docOut);
-  const activity = all("SELECT date(created_at) day, COUNT(*) n FROM messages WHERE user_id=? AND role='user' AND created_at >= date('now','-6 days') GROUP BY day", uid);
-  const byDay = Object.fromEntries(activity.map((a) => [a.day, a.n]));
-  const week = [...Array(7)].map((_, i) => { const d = new Date(Date.now() - (6 - i) * 864e5).toISOString().slice(0, 10); return { day: d, tutor_messages: byDay[d] || 0 }; });
-  const noBaseline = subjects.find((s) => !s.baseline.updated);
-  const emptySubj = subjects.find((s) => s.documents === 0);
-  const needsAi = all("SELECT d.id, d.filename FROM documents d WHERE user_id=? AND (status='needs_ai' OR (status='ready' AND ai_analysed=0)) LIMIT 1", uid)[0];
-  let next;
-  if (!subjects.length) next = { text: 'Add your first subject to get started.', action: 'subjects' };
-  else if (!goals.length) next = { text: 'Set an academic goal so every recommendation can be tied to it.', action: 'goal' };
-  else if (noBaseline) next = { text: 'Tell us where you stand in ' + noBaseline.name + ' - it takes two minutes.', action: 'subject', subject_id: noBaseline.id, tab: 'baseline' };
-  else if (emptySubj) next = { text: 'Upload your first materials for ' + emptySubj.name + ' so the tutor can teach from them.', action: 'subject', subject_id: emptySubj.id, tab: 'library' };
-  else if (needsAi && !ai.configured()) next = { text: 'Some documents are waiting for the AI service. ' + ai.notConfiguredMessage('Topic analysis'), action: 'settings' };
-  else next = { text: 'Ask your tutor to teach you a topic from your materials.', action: 'subject', subject_id: subjects[0].id, tab: 'tutor' };
-  res.json({ checkin_done: !!get('SELECT checkin_at FROM profiles WHERE user_id=?', uid).checkin_at, subjects, goals, exams, recent_documents: recent, tutor_activity: week, next, ai: ai.publicStatus() });
-});
 
 // ---------- static ----------
 app.use(express.static(path.join(config.root, 'public'), { extensions: ['html'] }));

@@ -74,7 +74,7 @@ const VIEWS = {
   goals: ['academics', () => import('./views/goals.js').then((m) => m.goalsView())],
   checkin: ['personal', () => import('./views/checkin.js').then((m) => m.checkinView())],
   admin: ['admin', () => import('./views/admin.js').then((m) => m.adminView())],
-  subject: ['academics', (p) => import('./views/subject.js').then((m) => m.subjectView(Number(p[0]), p[1]))],
+  subject: ['academics', (p) => { location.hash = '#/academics/' + Number(p[0]); return import('./views/academics.js').then((m) => m.academicsView([String(Number(p[0]))])); }],   // old links
 };
 
 async function route() {
