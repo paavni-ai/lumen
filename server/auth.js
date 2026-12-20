@@ -69,4 +69,6 @@ function rateLimit(key, max, windowMs) {
   if (arr.length >= max) { hits.set(key, arr); return false; }
   arr.push(now); hits.set(key, arr); return true;
 }
-module.exports = { requireAdmin, hashPassword, verifyPassword, startSession, endSession, loadUser, requireAuth, csrfGuard, rateLimit };
+// Test harness only: lets an in-process test create many accounts. Production code never calls it.
+const resetRateLimits = () => hits.clear();
+module.exports = { resetRateLimits, requireAdmin, hashPassword, verifyPassword, startSession, endSession, loadUser, requireAuth, csrfGuard, rateLimit };

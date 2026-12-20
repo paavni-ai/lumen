@@ -1,0 +1,348 @@
+// Real-Chrome tests for the nine departments (BRD section 14). Suite A: T-01, T-09, T-10, T-11, T-12, T-13..T-20.
+// Suite B (test/e2e_flows_b.js) covers T-02..T-08. Run: node test/e2e_departments.js
+const { run } = require('./e2e_lib');
+
+run('suiteA', async (t) => {
+  // ---------------------------------------------------------------- T-01
+  // Register through the real form, create a subject through the real modal, open Home, reload; no fake academic stats.
+  {
+    const page = await t.page();
+    await page.goto(t.env.base + '/');
+    await page.click('text=Create an account');
+    await page.fill('input[type=text]', 'Tess Tester');
+    await page.fill('input[type=email]', 't01@example.com');
+    await page.fill('input[type=password]', 'password123');
+    await page.click('button:has-text("Create")');
+    await page.waitForSelector('text=Step 1 of');
+    t.check(true, 'T-01 register through the form lands in onboarding');
+    await page.click('text=Skip setup');
+    await page.waitForSelector('main#main');
+    let home = await t.text(page, 'main');
+    t.check(/empty on purpose/i.test(home), 'T-01 new account Home says the space is empty on purpose (first-use state)');
+    t.check(!/\b[1-9]\d*\s*(XP|days?)\b/.test(home.replace(/Level 1/, '')) , 'T-01 new account shows no earned XP or streak days');
+    const d0 = (await t.api(page, 'GET', '/api/home')).body;
+    t.eq([d0.counts.subjects, d0.game.xp, d0.game.streak.current], [0, 0, 0], 'T-01 API agrees: zero subjects, zero XP, zero streak');
+    await t.go(page, 'academics');
+    await page.click('button:has-text("Add subject")');
+    await page.waitForSelector('.modal');
+    t.check(await page.evaluate(() => !!document.activeElement.closest('.modal')), 'T-01 subject modal takes focus');
+    await page.fill('.modal input[placeholder="e.g. Biology"]', 'Biology');
+    await page.click('.modal button:has-text("Add subject")');
+    await page.waitForSelector('text=Subject added', { timeout: 5000 });
+    await page.reload(); await page.waitForSelector('main#main');
+    t.check(/Biology/.test(await t.text(page, 'main')), 'T-01 subject persists after reload');
+    await t.go(page, '');
+    home = await t.text(page, 'main');
+    t.check(!/empty on purpose/i.test(home), 'T-01 Home leaves the first-use state once a subject exists');
+    t.eq(t.errors(page), [], 'T-01 no console errors or 5xx');
+  }
+
+  const API = (page, m, u, b) => t.api(page, m, u, b);
+  const mkTask = async (page, title = 'Task', extra = {}) => (await API(page, 'POST', '/api/tasks', { title, due_date: new Date().toISOString().slice(0, 10), ...extra })).body.task;
+  const done = (page, id) => API(page, 'POST', '/api/tasks/' + id + '/status', { status: 'done' });
+  const summary = async (page) => (await API(page, 'GET', '/api/game/summary')).body;
+  const ledger = async (page) => (await API(page, 'GET', '/api/game/ledger')).body;
+
+  // ---------------------------------------------------------------- T-13 first eligible action, fixed rule, replay
+  {
+    const page = await t.page(); await t.signup(page, 't13@example.com');
+    const task = await mkTask(page, 'First real task');
+    t.eq((await ledger(page)).total, 0, 'T-13 creating a task earns nothing');
+    t.eq((await done(page, task.id)).status, 200, 'T-13 completing the task succeeds');
+    let l = await ledger(page);
+    t.eq([l.total, l.rows.length, l.rows[0] && l.rows[0].kind, l.rows[0] && l.rows[0].xp], [15, 1, 'task', 15], 'T-13 exactly one ledger row, rule value 15 XP');
+    t.check(l.rows[0] && l.rows[0].rule_version && l.rows[0].source_type && l.rows[0].source_id, 'T-13 ledger row carries rule version and source provenance');
+    for (let i = 0; i < 4; i++) await done(page, task.id);
+    l = await ledger(page);
+    t.eq([l.total, l.rows.length], [15, 1], 'T-13 replaying the same completion four times credits nothing more');
+    const sm = await summary(page);
+    t.eq([sm.xp, sm.level.n, sm.level.into], [15, 1, 15], 'T-13 level maths: 15 XP is level 1, 15 into the span of 100');
+    await t.go(page, 'quests');
+    t.check(/Explorer/.test(await t.text(page, 'main')) && /\b15\b/.test(await t.text(page, 'main')), 'T-13 quests hub shows Explorer and the real XP');
+    t.eq(t.errors(page), [], 'T-13 no console errors');
+  }
+
+  // ---------------------------------------------------------------- T-14 quests, duplicates, challenge validation
+  {
+    const page = await t.page(); await t.signup(page, 't14@example.com');
+    const locked = await API(page, 'POST', '/api/game/quests', { template: 'nonsense' });
+    t.eq(locked.status, 400, 'T-14 unknown quest is rejected');
+    const task = await mkTask(page, 'Quest task');
+    const q = await API(page, 'POST', '/api/game/quests', { template: 'task1' });
+    t.eq(q.status, 201, 'T-14 accept the daily "complete a task" quest');
+    t.eq((await API(page, 'POST', '/api/game/quests', { template: 'task1' })).status, 409, 'T-14 picking the same quest twice in a period is refused');
+    await done(page, task.id);
+    const sm = await summary(page);
+    const qs = sm.quests.concat((await API(page, 'GET', '/api/game/history')).body.quests);
+    const mine = qs.find((x) => x.template === 'task1' || x.title === 'Complete a task');
+    t.check(mine && (mine.state === 'done'), 'T-14 real task completion completes the quest');
+    const l = await ledger(page);
+    t.eq(l.rows.map((r) => r.kind).sort(), ['quest', 'task'].sort(), 'T-14 task XP and quest bonus are two separate ledger rows, one each');
+    t.eq(l.total, 30, 'T-14 total is 15 task + 15 quest, once');
+    await done(page, task.id);
+    t.eq((await ledger(page)).total, 30, 'T-14 repeat completion cannot pay the quest again');
+    t.eq((await API(page, 'POST', '/api/game/challenges', { metric: 'task', target: 1, days: 3 })).status, 400, 'T-14 challenge target below the minimum is refused');
+    t.eq((await API(page, 'POST', '/api/game/challenges', { metric: 'task', target: 3, days: 200 })).status, 400, 'T-14 challenge window over 90 days is refused');
+    const ch = await API(page, 'POST', '/api/game/challenges', { metric: 'task', target: 3, days: 7, difficulty: 'easy' });
+    t.eq(ch.status, 201, 'T-14 a valid personal challenge is created');
+    t.eq((await API(page, 'POST', '/api/game/quests/' + ch.body.quest.id + '/skip')).status, 200, 'T-14 a challenge can be skipped at no cost');
+    t.eq((await ledger(page)).total, 30, 'T-14 skipping costs nothing and earns nothing');
+  }
+
+  // ---------------------------------------------------------------- T-15 streaks and rest
+  {
+    const page = await t.page(); await t.signup(page, 't15@example.com');
+    await t.go(page, ''); await t.go(page, 'planner'); await t.go(page, 'quests');
+    t.eq((await summary(page)).streak.current, 0, 'T-15 opening pages (login alone) never counts as study');
+    const task = await mkTask(page, 'Streak task'); await done(page, task.id);
+    let sm = await summary(page);
+    t.eq([sm.streak.current, sm.streak.activeToday], [1, true], 'T-15 a completed task makes today count once');
+    const t2 = await mkTask(page, 'Second task'); await done(page, t2.id);
+    t.eq((await summary(page)).streak.current, 1, 'T-15 a second task the same day does not add a second streak day');
+    const xpBefore = (await summary(page)).xp;
+    t.eq((await API(page, 'POST', '/api/game/rest', { days: 0 })).status, 400, 'T-15 rest needs 1 to 60 days');
+    t.eq((await API(page, 'POST', '/api/game/rest', { days: 3 })).status, 200, 'T-15 schedule 3 rest days');
+    t.eq((await API(page, 'GET', '/api/game/rest')).body.days.length, 3, 'T-15 three rest days are stored');
+    sm = await summary(page);
+    t.eq([sm.xp, sm.streak.current, sm.streak.restToday], [xpBefore, 1, true], 'T-15 resting keeps XP and streak, and today is a rest day');
+    await API(page, 'POST', '/api/game/rest', { clear: true });
+    t.eq((await API(page, 'GET', '/api/game/rest')).body.days.length, 0, 'T-15 resuming clears future rest days');
+    t.eq((await API(page, 'PUT', '/api/game/prefs', { rest_weekdays: [0, 1, 2, 3, 4, 5] })).status, 400, 'T-15 at most five weekly rest days');
+  }
+
+  // ---------------------------------------------------------------- T-16 tiers, cosmetics, equip, quiet + reduced motion
+  {
+    const page = await t.page(); await t.signup(page, 't16@example.com');
+    const task = await mkTask(page, 'Badge task'); await done(page, task.id);
+    const ach = (await API(page, 'GET', '/api/performance/achievements')).body.earned;
+    t.check(ach.length >= 1 && ach.every((a) => a.earned_at), 'T-16 the first real task unlocks an earned badge with a date');
+    const locked = await API(page, 'POST', '/api/game/rewards/emblem_chart/equip');
+    t.eq(locked.status, 403, 'T-16 a locked cosmetic cannot be equipped');
+    const eq = await API(page, 'POST', '/api/game/rewards/emblem_spark/equip');
+    t.eq(eq.status, 200, 'T-16 an unlocked emblem can be equipped');
+    await page.reload(); await page.waitForSelector('main#main');
+    const sm = await summary(page);
+    t.check(JSON.stringify(sm).includes('emblem_spark'), 'T-16 the equipped emblem is still there after reload');
+    // Positive control: with defaults, completing a task in the real planner UI celebrates (+15 XP toast).
+    const ui1 = await mkTask(page, 'UI task one'); const ui2 = await mkTask(page, 'UI task two');
+    await t.go(page, 'planner', 'text=UI task one');
+    await page.click('[aria-label="Mark done: UI task one"]');
+    await page.waitForSelector('.toast.cele', { timeout: 4000 });
+    t.check(/\+15 XP/.test(await page.innerText('.toast.cele')), 'T-16 control: completing a task in the UI celebrates the real award (+15 XP)');
+    // Now the real Personalisation switches: Quiet mode and Reduce motion.
+    await t.go(page, 'settings', 'text=Quiet mode');
+    await page.check('label:has-text("Quiet mode") input'); await page.waitForTimeout(300);
+    await page.check('label:has-text("Reduce motion") input'); await page.waitForTimeout(300);
+    t.eq(await page.evaluate(() => document.documentElement.getAttribute('data-motion')), 'reduced', 'T-16 Reduce motion switch applies immediately');
+    await page.reload(); await page.waitForSelector('main#main');
+    t.eq(await page.evaluate(() => document.documentElement.getAttribute('data-motion')), 'reduced', 'T-16 reduce-motion setting survives reload');
+    t.eq(await page.evaluate(() => document.getAnimations().filter((a) => a.playState === 'running').length), 0, 'T-16 no animation is running with reduce-motion on');
+    await page.evaluate(() => { document.getElementById('toasts').innerHTML = ''; });
+    await t.go(page, 'planner', 'text=UI task two');
+    await page.click('[aria-label="Mark done: UI task two"]');
+    for (let i = 0; i < 20; i++) { if ((await ledger(page)).rows.filter((r) => r.kind === 'task').length >= 3) break; await page.waitForTimeout(150); }
+    await page.waitForTimeout(600);
+    t.eq(await page.locator('.toast.cele').count(), 0, 'T-16 quiet mode: the same UI action shows no celebration');
+    t.eq((await ledger(page)).rows.filter((r) => r.kind === 'task').length, 3, 'T-16 quiet mode still records the real XP (3 tasks credited)');
+    // keyboard: first Tab stop is the skip link and it moves focus into main
+    await t.go(page, 'quests');
+    await page.keyboard.press('Tab'); await page.keyboard.press('Enter');
+    t.check(await page.evaluate(() => document.activeElement && document.activeElement.id === 'main'), 'T-16 keyboard skip link lands in main');
+    t.eq(t.errors(page), [], 'T-16 no console errors');
+  }
+
+  // ---------------------------------------------------------------- T-17 XP never touches grades; focus never replaces marks
+  {
+    const page = await t.page(); await t.signup(page, 't17@example.com');
+    const sub = (await API(page, 'POST', '/api/subjects', { name: 'Maths' })).body.subject;
+    await API(page, 'POST', '/api/subjects/' + sub.id + '/marks', { name: 'Test 1', score: 80, max: 100, weight: 40, date: '2026-03-01' });
+    const snap = async () => { const p = (await API(page, 'GET', '/api/performance')).body; return JSON.stringify({ s: p.subjects.map((x) => [x.name, x.grade, x.mastery && x.mastery.overall]), gpa: p.gpa }); };
+    const before = await snap();
+    t.check(/80/.test(before), 'T-17 the recorded 80/100 shows in Performance before any XP event');
+    for (let i = 0; i < 4; i++) { const k = await mkTask(page, 'xp ' + i, { subject_id: sub.id }); await done(page, k.id); }
+    t.check((await summary(page)).xp >= 60, 'T-17 XP rose from real task completions');
+    t.eq(await snap(), before, 'T-17 grades, GPA and mastery are byte-identical after the XP rose');
+    await t.go(page, 'performance');
+    const txt = await t.text(page, 'main');
+    t.check(/measured|calculated|estimated/i.test(txt), 'T-17 Performance labels provenance (measured / calculated / estimated)');
+    t.eq(t.errors(page), [], 'T-17 no console errors');
+  }
+
+  // ---------------------------------------------------------------- T-18 forged and cross-account events, export, delete, opt-out
+  {
+    const a = await t.page(); const b = await t.page();
+    await t.signup(a, 't18a@example.com'); await t.signup(b, 't18b@example.com');
+    const ta = await mkTask(a, 'A task'); await done(a, ta.id);
+    t.eq((await done(b, ta.id)).status, 404, 'T-18 B cannot complete A\'s task');
+    const ca = await API(a, 'POST', '/api/game/challenges', { metric: 'task', target: 3, days: 7 });
+    t.eq((await API(b, 'POST', '/api/game/quests/' + ca.body.quest.id + '/skip')).status, 404, 'T-18 B cannot touch A\'s quest');
+    t.eq((await ledger(b)).total, 0, 'T-18 A\'s activity never appears in B\'s ledger');
+    t.eq((await API(b, 'POST', '/api/game/quests', { template: 'task1', subject_id: 1 })).status, 404, 'T-18 a forged subject id is refused');
+    // opt-out never blocks study
+    await API(a, 'PUT', '/api/game/prefs', { enabled: false });
+    const t2 = await mkTask(a, 'Study with rewards hidden');
+    t.eq((await done(a, t2.id)).status, 200, 'T-18 with gamification off, the academic action still works');
+    t.eq((await API(a, 'PUT', '/api/game/prefs', { enabled: true })).status, 200, 'T-18 opt back in');
+    // export contains only A's gamification data
+    const ex = (await a.evaluate(async () => (await fetch('/api/account/export', { headers: { 'X-Requested-With': 'lumen' } })).json()));
+    t.check(ex.account.email === 't18a@example.com' && Array.isArray(ex.xp_ledger) && ex.xp_ledger.length >= 1, 'T-18 export has A\'s account and ledger');
+    t.check(!JSON.stringify(ex).includes('t18b@example.com'), 'T-18 export has no data from B');
+    // deletion needs password + DELETE
+    t.eq((await API(a, 'DELETE', '/api/account', { password: 'wrong-password', confirm: 'DELETE' })).status, 403, 'T-18 delete with wrong password refused');
+    t.eq((await API(a, 'DELETE', '/api/account', { password: 'password123', confirm: 'nope' })).status, 400, 'T-18 delete without the DELETE confirmation refused');
+    t.eq((await API(a, 'DELETE', '/api/account', { password: 'password123', confirm: 'DELETE' })).status, 200, 'T-18 delete with password + confirmation succeeds');
+    t.eq((await API(a, 'GET', '/api/game/summary')).status, 401, 'T-18 the deleted account\'s session no longer works');
+    const re = await API(a, 'POST', '/api/auth/register', { name: 'A2', email: 't18a@example.com', password: 'password123' });
+    t.eq(re.status, 201, 'T-18 the email can be registered again, so the old row is gone');
+    t.eq((await ledger(a)).total, 0, 'T-18 the re-registered account starts at zero: gamification data was deleted');
+  }
+
+  // ---------------------------------------------------------------- T-19 all nine departments, new account, no fabricated progress, no AI
+  const DEPT_ROUTES = [['', 'Home'], ['academics', 'My Academics'], ['studio', 'Study Studio'], ['exams', 'Exam Centre'], ['planner', 'Academic Planner'], ['performance', 'Performance Lab'], ['library', 'Resource Library'], ['focus', 'Focus Room'], ['settings', 'Personalisation']];
+  {
+    const page = await t.page(); await t.signup(page, 't19@example.com');
+    for (const [r, label] of DEPT_ROUTES) {
+      await t.go(page, r);
+      const txt = await t.text(page, 'main');
+      t.check(txt.length > 40, 'T-19 ' + label + ' renders content for a new account');
+      t.check(!/\b[1-9]\d* XP earned|badges? earned: [1-9]/i.test(txt), 'T-19 ' + label + ' claims no earned XP or badges');
+      t.check(!(await page.$('main :text("undefined"), main :text("NaN"), main :text("[object Object]")')), 'T-19 ' + label + ' shows no undefined / NaN / [object Object]');
+    }
+    const sm = await summary(page);
+    t.eq([sm.xp, sm.streak.current, sm.level.n], [0, 0, 1], 'T-19 new account: 0 XP, 0 streak, level 1');
+    t.eq((await API(page, 'GET', '/api/performance/achievements')).body.earned.length, 0, 'T-19 new account has no earned achievements');
+    t.check(sm.suggestions.length >= 5 && sm.quests.length === 0, 'T-19 starter quests are offered as suggestions; none is active, earned or pre-completed');
+    const me = (await API(page, 'GET', '/api/me')).body;
+    t.eq([me.ai.enabled, me.ai.configured], [false, false], 'T-19 non-AI operation: the server reports AI off');
+    t.eq(t.errors(page), [], 'T-19 no console errors across all nine departments');
+  }
+
+  // ---------------------------------------------------------------- T-09 themes, accent, preferences persist; export/delete (delete is exercised in T-18)
+  {
+    const page = await t.page(); await t.signup(page, 't09@example.com');
+    await t.go(page, 'settings', 'text=Theme');
+    await page.click('.swatch[aria-label="Mint"]'); await page.waitForTimeout(300);
+    t.eq(await page.evaluate(() => document.documentElement.getAttribute('data-theme')), 'mint', 'T-09 clicking the Mint swatch switches the theme live');
+    t.eq(await page.getAttribute('.swatch[aria-label="Mint"]', 'aria-pressed'), 'true', 'T-09 the selected theme swatch reports aria-pressed');
+    const accents = await page.$$('.swatch[aria-label^="Accent"]');
+    await accents[1].click(); await page.waitForTimeout(300);
+    const want = (await accents[1].getAttribute('aria-label')).replace('Accent ', '').toLowerCase();
+    await page.reload(); await page.waitForSelector('main#main');
+    t.eq(await page.evaluate(() => document.documentElement.getAttribute('data-theme')), 'mint', 'T-09 theme survives reload');
+    const me = (await API(page, 'GET', '/api/me')).body;
+    t.eq(String(me.profile.accent || '').toLowerCase(), want, 'T-09 chosen accent is stored and survives reload');
+    t.eq((await API(page, 'PUT', '/api/prefs', { accent: 'red' })).status, 400, 'T-09 an invalid accent is rejected');
+    t.eq((await API(page, 'PUT', '/api/prefs', { notify: false, lead_days: 3 })).status, 200, 'T-09 notification preferences save');
+    t.eq((await API(page, 'PUT', '/api/prefs', { lead_days: 99 })).status, 400, 'T-09 an out-of-range reminder lead time is rejected');
+    t.eq((await API(page, 'PUT', '/api/game/prefs', { weekly_goal_min: 5 })).status, 400, 'T-09 a weekly goal under 15 minutes is rejected');
+    t.eq((await API(page, 'PUT', '/api/game/prefs', { weekly_goal_min: 300 })).status, 200, 'T-09 a weekly study goal saves');
+    await t.go(page, '');
+    t.check(/5h|300/.test(await t.text(page, 'main')), 'T-09 the weekly goal shows on Home');
+    const dl = await page.evaluate(async () => { const r = await fetch('/api/account/export', { headers: { 'X-Requested-With': 'lumen' } }); return { cd: r.headers.get('content-disposition'), j: await r.json() }; });
+    t.check(/attachment/.test(dl.cd || '') && dl.j.format === 'lumen-export-v1' && dl.j.account.email === 't09@example.com', 'T-09 export downloads as a documented JSON file with the account');
+    t.check(!('password_hash' in dl.j.account), 'T-09 the export never includes the password hash');
+    t.eq(t.errors(page), [], 'T-09 no console errors');
+  }
+
+  // ---------------------------------------------------------------- T-10 states: new, active, section-empty, failure, narrow, keyboard
+  {
+    const page = await t.page({ width: 390, height: 800 }); await t.signup(page, 't10@example.com');
+    for (const [r, label] of DEPT_ROUTES) {
+      await t.go(page, r);
+      const w = await page.evaluate(() => ({ sw: document.documentElement.scrollWidth, iw: window.innerWidth }));
+      t.check(w.sw <= w.iw + 1, 'T-10 ' + label + ' has no horizontal scroll at 390px (' + w.sw + ' <= ' + w.iw + ')');
+    }
+    await t.go(page, '');
+    t.check(await page.isVisible('.tabbar'), 'T-10 the mobile tab bar is visible at 390px');
+    await page.click('.tabmore'); await page.waitForSelector('.modal');
+    t.eq(await page.locator('.modal a.more-i').count() >= 9, true, 'T-10 the More sheet lists every department');
+    t.eq(await page.getAttribute('.tabbar a.on', 'aria-current'), 'page', 'T-10 the current mobile tab reports aria-current');
+    await page.keyboard.press('Escape');
+    t.check(await page.evaluate(() => document.activeElement.classList.contains('tabmore')), 'T-10 closing the sheet returns focus to the More button');
+    // section-empty states are honest sentences, not blank panels
+    await page.setViewportSize({ width: 1280, height: 900 });
+    await t.go(page, 'library');
+    t.check(/no (files|resources|documents)|nothing (here )?yet|upload/i.test(await t.text(page, 'main')), 'T-10 empty Library explains how to start');
+    await t.go(page, 'exams');
+    t.check(/question bank|first bank|no banks|start/i.test(await t.text(page, 'main')), 'T-10 empty Exam Centre explains how to start');
+    // failure state: a 500 from the API shows a message, never a blank page or a spinner forever
+    await page.route('**/api/home', (r) => r.fulfill({ status: 500, contentType: 'application/json', body: JSON.stringify({ error: 'Simulated outage.' }) }));
+    await page.goto(t.env.base + '/#/'); await page.reload(); await page.waitForSelector('main#main');
+    await page.waitForTimeout(600);
+    const failTxt = await t.text(page, 'main');
+    t.check(/Simulated outage|went wrong|try again|could not/i.test(failTxt), 'T-10 an API failure on Home shows a readable error (got: ' + failTxt.slice(0, 80) + ')');
+    t.eq(await page.getAttribute('main#main', 'aria-busy'), null, 'T-10 the page is no longer marked busy after a failure');
+    await page.unroute('**/api/home');
+    // active state: with real data the same pages list it
+    const sub = (await API(page, 'POST', '/api/subjects', { name: 'Chemistry' })).body.subject;
+    await mkTask(page, 'Lab report', { subject_id: sub.id });
+    await page.reload(); await page.waitForSelector('main#main'); await page.waitForTimeout(500);
+    t.check(/Lab report/.test(await t.text(page, 'main')) || /Chemistry/.test(await t.text(page, 'main')), 'T-10 Home lists the real task/subject once they exist');
+    // keyboard-only path to a primary action
+    await t.go(page, 'academics');
+    await page.keyboard.press('Tab'); await page.keyboard.press('Enter');
+    let reached = false;
+    for (let i = 0; i < 30 && !reached; i++) { await page.keyboard.press('Tab'); reached = await page.evaluate(() => /Add subject/.test(document.activeElement.textContent || '')); }
+    t.check(reached, 'T-10 keyboard alone reaches "Add subject" within 30 Tab stops of the skip link');
+    await page.keyboard.press('Enter'); await page.waitForSelector('.modal');
+    t.check(await page.evaluate(() => !!document.activeElement.closest('.modal')), 'T-10 pressing Enter on it opens the dialog with focus inside');
+  }
+
+  // ---------------------------------------------------------------- T-11 two accounts, direct access
+  {
+    const a = await t.page(); const b = await t.page();
+    await t.signup(a, 't11a@example.com'); await t.signup(b, 't11b@example.com');
+    const sub = (await API(a, 'POST', '/api/subjects', { name: 'Private subject' })).body.subject;
+    const task = await mkTask(a, 'Private task', { subject_id: sub.id });
+    const mark = (await API(a, 'POST', '/api/subjects/' + sub.id + '/marks', { name: 'Secret test', score: 71, max: 100, weight: 50, date: '2026-03-01' })).body;
+    const markId = ((mark.list || []).find((m) => m.name === 'Secret test') || {}).id;
+    const note = (await API(a, 'POST', '/api/notes', { title: 'Private note', body: '<p>Secret text about quasars and more words to make it substantive enough for a reward.</p>', subject_id: sub.id })).body.note;
+    const up = await a.evaluate(async (sid) => { const fd = new FormData(); fd.append('files', new Blob(['top secret file content'], { type: 'text/plain' }), 'secret.txt'); const r = await fetch('/api/subjects/' + sid + '/documents', { method: 'POST', headers: { 'X-Requested-With': 'lumen' }, body: fd }); return { status: r.status, body: await r.json() }; }, sub.id);
+    const docId = up.body.results[0].document.id;
+    t.eq([up.status, !!markId], [201, true], 'T-11 fixtures created for account A (subject, task, grade, note, file)');
+    const probe = async (m, u, body) => { const r = await API(b, m, u, body); return r.status; };
+    t.eq(await probe('GET', '/api/subjects/' + sub.id + '/marks'), 404, 'T-11 B cannot read A\'s grades');
+    t.eq(await probe('PUT', '/api/marks/' + markId, { score: 100 }), 404, 'T-11 B cannot change A\'s grade');
+    t.eq(await probe('POST', '/api/tasks/' + task.id + '/status', { status: 'done' }), 404, 'T-11 B cannot change A\'s task');
+    t.eq(await probe('GET', '/api/notes/' + note.id), 404, 'T-11 B cannot read A\'s note');
+    t.eq(await probe('PUT', '/api/notes/' + note.id, { title: 'pwned' }), 404, 'T-11 B cannot edit A\'s note');
+    t.eq(await probe('GET', '/api/documents/' + docId), 404, 'T-11 B cannot open A\'s file record');
+    const fileResp = await b.evaluate(async (id) => { const r = await fetch('/api/documents/' + id + '/file'); return { status: r.status, text: (await r.text()).slice(0, 80) }; }, docId);
+    t.check(fileResp.status === 404 && !/top secret/.test(fileResp.text), 'T-11 B cannot download A\'s file by URL');
+    t.eq(await probe('GET', '/api/documents/' + docId + '/preview'), 404, 'T-11 B cannot preview A\'s file');
+    const lib = (await API(b, 'GET', '/api/library?q=secret')).body;
+    t.check(JSON.stringify(lib).indexOf('secret.txt') < 0, 'T-11 B\'s library search never returns A\'s file');
+    const perfB = JSON.stringify((await API(b, 'GET', '/api/performance')).body);
+    t.check(!/Private subject|Secret test/.test(perfB), 'T-11 A\'s subject and grades never appear in B\'s Performance Lab');
+    t.eq(await probe('GET', '/api/subjects/' + sub.id + '/performance'), 404, 'T-11 B cannot open A\'s subject performance');
+    const unauth = await t.page();
+    await unauth.goto(t.env.base + '/');
+    t.eq((await API(unauth, 'GET', '/api/documents/' + docId + '/file')).status, 401, 'T-11 an anonymous visitor gets 401 for the file URL');
+    t.eq((await API(unauth, 'GET', '/api/home')).status, 401, 'T-11 an anonymous visitor gets 401 for Home data');
+    // the file is still intact for its owner
+    const own = await a.evaluate(async (id) => (await fetch('/api/documents/' + id + '/file')).text(), docId);
+    t.eq(own, 'top secret file content', 'T-11 the owner still downloads the exact original bytes');
+  }
+
+  // ---------------------------------------------------------------- T-12 no AI credentials: core works, AI routes refuse, nothing leaves the box
+  {
+    const page = await t.page(); await t.signup(page, 't12@example.com');
+    const sub = (await API(page, 'POST', '/api/subjects', { name: 'Physics' })).body.subject;
+    const me = (await API(page, 'GET', '/api/me')).body;
+    t.eq([me.ai.enabled, me.ai.configured], [false, false], 'T-12 server reports AI disabled and unconfigured');
+    t.eq((await API(page, 'POST', '/api/subjects/' + sub.id + '/chat', { message: 'hello' })).status, 503, 'T-12 the tutor refuses with 503');
+    t.eq((await API(page, 'POST', '/api/subjects/' + sub.id + '/diagnostics')).status, 503, 'T-12 the diagnostic refuses with 503');
+    t.eq((await API(page, 'POST', '/api/subjects/' + sub.id + '/flashcards/generate', {})).status, 503, 'T-12 AI card generation refuses with 503');
+    const external = [];
+    page.on('request', (r) => { const u = new URL(r.url()); if (!/^(127\.0\.0\.1|localhost)$/.test(u.hostname)) external.push(r.url()); });
+    for (const [r] of DEPT_ROUTES) await t.go(page, r);
+    t.eq(external, [], 'T-12 loading all nine departments makes no request to any outside host');
+    t.check(!/tutor|AI assistant/i.test(await t.text(page, '.nav')), 'T-12 the navigation offers no AI tutor');
+    t.eq(t.errors(page), [], 'T-12 no console errors with AI off');
+  }
+
+  // ---------------------------------------------------------------- Not built yet: recorded, never counted as passing
+  console.log('TODO  T-20 optional themed challenge (GAM-20) is a W8 feature and is not built');
+  console.log('TODO  FR-HOME-06 / FR-PREF-04 dashboard widget arrange/hide/reset: server stores widgets, no UI yet');
+  console.log('TODO  T-12 backup + restore drill and measured performance targets are operational, not browser tests');
+});

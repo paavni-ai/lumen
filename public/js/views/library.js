@@ -15,7 +15,7 @@ export function libraryView() {
   const params = () => Object.entries(f).filter(([, v]) => v).map(([k, v]) => k + '=' + encodeURIComponent(v)).join('&');
   const upBtn = h('button', { class: 'btn', onclick: () => document.getElementById('libfile').click() }, icon('upload', 16), 'Upload');
   root.append(pageHead({ dept: 'library', title: 'Resource Library', sub: 'Upload PDFs, Word files, slides, text and images. Organise them in folders and tags, search inside them, and link them to notes and past papers.', actions: [upBtn] }));
-  root.append(uploader(() => load()), h('div', { class: 'split', style: { gridTemplateColumns: 'minmax(0,220px) minmax(0,1fr)' } }, sideBox, listBox));
+  root.append(uploader(() => load()), h('div', { class: 'split libsplit' }, sideBox, listBox));
 
   async function load() {
     clearTimeout(poll);
