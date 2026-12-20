@@ -73,6 +73,15 @@ module.exports = function mount(api, H) {
   api.get('/subjects/:id/performance', (req, res) => { const s = H.ownSubject(req, res); if (!s) return; const lab = subjectLab(req.user.id, get('SELECT * FROM subjects WHERE id=?', s.id), tz(req)); delete lab.bands; res.json({ subject: lab }); });
 
   // Weekly recap and personal bests: only from the learner's own saved events; never compared with other people.
+  // Study DNA: descriptive patterns (see studydna.js)
+  api.get('/performance/dna', (req, res) => {
+    const uid = req.user.id, D = require('./studydna');
+    const since = Date.now() - D.RULES.days * 864e5, sinceSql = new Date(since).toISOString().slice(0, 19).replace('T', ' ');
+    const sessions = all('SELECT f.status, f.credited_sec, f.started_ms, f.subject_id, s.name AS subject FROM focus_sessions f LEFT JOIN subjects s ON s.id=f.subject_id WHERE f.user_id=? AND f.started_ms>=?', uid, since);
+    const events = all("SELECT kind, at, subject_id FROM xp_ledger WHERE user_id=? AND at>=? AND kind IN ('note','card_review','mistake_review','task','practice','focus','topic_done')", uid, sinceSql);
+    const recalls = all("SELECT awarded, max, at FROM evidence WHERE user_id=? AND source='flashcard' AND at>=?", uid, sinceSql);
+    res.json(D.buildDNA({ sessions, events, recalls }, { tz: req.tz || 0 }));
+  });
   api.get('/performance/recap', (req, res) => {
     const uid = req.user.id, t = T.today(tz(req)), ws = G.weekStart(t), pw = T.addDays(ws, -7);
     const count = (kind, a, b) => get('SELECT COUNT(*) AS n FROM xp_ledger WHERE user_id=? AND kind=? AND day>=? AND day<=? AND xp>=0', uid, kind, a, b).n;

@@ -2,18 +2,18 @@ import { h, icon, api, S, live, pageHead, section, tile, badge, niceDay, formMod
 import { colorOf } from '../state.js';
 import { ring, bar, lineChart, statusPill, skillStrip, colorFor, pct, STATUS } from '../charts.js';
 
-const TABS = [['overview', 'Overview'], ['grades', 'Grades and what-if'], ['mastery', 'Mastery and readiness'], ['progress', 'Progress over time']];
+const TABS = [['overview', 'Overview'], ['grades', 'Grades and what-if'], ['mastery', 'Mastery and readiness'], ['progress', 'Progress over time'], ['dna', 'Study DNA']];
 const num = (v, d = 1) => (v === null || v === undefined ? '-' : String(Math.round(v * 10 ** d) / 10 ** d));
 const subj = () => { const q = query(); return q.subject ? Number(q.subject) : (S.subjects.find((s) => !s.archived) || {}).id || null; };
 
 export function performanceView(parts) {
   const tab = TABS.some((t) => t[0] === parts[0]) ? parts[0] : 'overview';
   const subject = subj();
-  const needs = tab !== 'overview';
+  const needs = tab !== 'overview' && tab !== 'dna';
   const filter = needs ? h('select', { 'aria-label': 'Subject', style: { width: 'auto' }, onchange: (e) => setQuery('#/performance/' + tab, { subject: e.target.value }) }, ...subjectOptions(S.subjects).map(([v, l]) => h('option', { value: v, selected: Number(v) === subject }, l))) : null;
   const root = h('div', { class: 'view stack', style: { gap: '18px' } }, pageHead({ dept: 'performance', title: 'Performance Lab', sub: 'Everything here is calculated from marks and answers you recorded. Where there is not enough data, it says so.', actions: [filter] }), tabsBar(TABS, tab, '#/performance'));
   if (!S.subjects.some((s) => !s.archived)) { root.append(emptyState('chart', 'Nothing to measure yet', 'Add a subject, record a mark or finish some practice, and your results appear here.', h('a', { class: 'btn', href: '#/academics' }, 'Add a subject'))); return root; }
-  root.append(tab === 'overview' ? overview() : tab === 'grades' ? grades(subject) : tab === 'mastery' ? mastery(subject) : progress(subject));
+  root.append(tab === 'overview' ? overview() : tab === 'grades' ? grades(subject) : tab === 'mastery' ? mastery(subject) : tab === 'dna' ? dnaView() : progress(subject));
   return root;
 }
 
@@ -112,5 +112,55 @@ function progress(subject) {
       h('div', { class: 'tiles' }, tile('Mastery then', d.overall_before === null ? '-' : pct(d.overall_before), 'on ' + d.from), tile('Mastery now', d.overall_after === null ? '-' : pct(d.overall_after), 'on ' + d.to), tile('Mistakes fixed', String(d.mistakes.resolved_in_period), d.mistakes.new_in_period + ' new, ' + d.mistakes.open_now + ' open'), tile('Study logged', fmtMin(d.minutes) === '-' ? '0m' : fmtMin(d.minutes), 'in this window')),
       section('Mastery over time', h('div', { class: 'stack' }, lineChart(pts), h('p', { class: 'muted small' }, 'Each point is recalculated from the answers you had recorded by that date. Records start on ' + d.earliest + '.'), provenance('calculated'))),
       section('What changed', changed.length ? h('div', { class: 'list' }, changed.map((r) => h('div', { class: 'li' }, h('div', { class: 'grow' }, h('b', null, r.topic), h('span', { class: 'muted small' }, pct(r.before) + ' to ' + pct(r.after))), badge((r.delta >= 0 ? '+' : '') + Math.round(r.delta * 100) + ' pts', r.delta >= 0.05 ? 'good' : r.delta <= -0.05 ? 'bad' : '')))) : h('p', { class: 'muted' }, d.rows.length ? 'No topic has two measured points in this window yet. Keep practising and compare again in a week or two.' : 'No topic evidence in this window.')));
+  });
+}
+
+/* ---------- Study DNA (W8): descriptive patterns from your own records. Not causal, not a score. ---------- */
+function dnaView() {
+  return live(() => api.get('/api/performance/dna'), (d) => {
+    if (d.empty) return emptyState('chart', 'No patterns yet', 'Study DNA describes when and how you study, from focus sessions, reviews and tasks over the last ' + d.window_days + ' days. Once you have some, they appear here.', h('a', { class: 'btn', href: '#/focus' }, 'Start a focus session'));
+    const f = d.focus, a = d.activity, R = d.rules;
+    const hr = (n) => (n === 0 ? '12am' : n < 12 ? n + 'am' : n === 12 ? '12pm' : n - 12 + 'pm');
+    const rowBar = (label, value, max, text) => h('div', { class: 'dnarow' }, h('span', null, label),
+      h('div', { class: 'bar', 'aria-hidden': 'true' }, h('i', { style: { width: (max ? (value / max) * 100 : 0) + '%' } })), h('span', { class: 'small' }, text));
+    const listOf = (xs) => (xs.length <= 1 ? xs.join('') : xs.slice(0, -1).join(', ') + ' and ' + xs[xs.length - 1]);
+    const notEnough = (what, have, need) => h('p', { class: 'muted small', style: { margin: 0 } }, 'Not enough ' + what + ' to describe a pattern yet (' + have + ' of ' + need + '). The raw numbers are still shown.');
+
+    const tiles = h('div', { class: 'tiles' },
+      tile('Focus time', fmtMin(f.total_minutes) === '-' ? '0m' : fmtMin(f.total_minutes), 'last ' + d.window_days + ' days'),
+      tile('Sessions finished', String(f.sessions_completed), f.completion_rate === null ? '' : f.completion_rate + '% of those you closed'),
+      tile('Typical session', f.median_minutes === null ? '-' : f.median_minutes + ' min', 'median length'),
+      tile('Active days', String(a.active_days), 'days with any study activity'));
+
+    // when: 24-hour bars (SVG, labelled) + weekday rows
+    const W = 720, Hh = 150, pad = { l: 6, r: 6, t: 16, b: 26 }, iw = W - pad.l - pad.r, ih = Hh - pad.t - pad.b, mx = Math.max(1, ...f.by_hour), bw = iw / 24;
+    const ns = 'http://www.w3.org/2000/svg', el = (tag, at, txt) => { const e = document.createElementNS(ns, tag); for (const [k, v] of Object.entries(at)) e.setAttribute(k, v); if (txt !== undefined) e.textContent = txt; return e; };
+    const busiest = f.by_hour.map((m, i) => [m, i]).filter(([m]) => m > 0).sort((x, y) => y[0] - x[0]).slice(0, 3).map(([m, i]) => hr(i) + ' (' + m + ' min)');
+    const svg = el('svg', { viewBox: '0 0 ' + W + ' ' + Hh, class: 'linechart', role: 'img', 'aria-label': 'Focus minutes by hour of day. ' + (busiest.length ? 'Most minutes: ' + busiest.join(', ') + '.' : 'No completed sessions.') });
+    svg.append(el('line', { x1: pad.l, x2: W - pad.r, y1: pad.t + ih, y2: pad.t + ih, stroke: 'var(--line)' }));
+    f.by_hour.forEach((m, i) => { const hh = (m / mx) * ih; if (m) svg.append(el('rect', { x: pad.l + i * bw + bw * 0.15, y: pad.t + ih - hh, width: bw * 0.7, height: hh, rx: 2, fill: 'var(--accent)' })); if (i % 3 === 0) svg.append(el('text', { x: pad.l + i * bw + bw / 2, y: Hh - 8, 'text-anchor': 'middle', 'font-size': 10, fill: 'var(--muted)' }, hr(i))); });
+    const dowMax = Math.max(1, ...f.by_weekday.map((x) => x.minutes));
+    const when = section('When you focus', h('div', { class: 'stack', style: { gap: '12px' } },
+      f.enough ? h('p', { style: { margin: 0 } }, 'Most of your focus time has been on ', h('b', null, listOf(f.most_focused_days.map((x) => x + 's'))), f.most_focused_days.length > 1 ? ' (tied)' : '', ', and the ' + (f.most_focused_hours.length > 1 ? 'hours' : 'hour') + ' with the most minutes ' + (f.most_focused_hours.length > 1 ? 'are ' : 'is '), h('b', null, listOf(f.most_focused_hours.map((x) => hr(x) + ' to ' + hr((x + 1) % 24)))), f.most_focused_hours.length > 1 ? ' (tied)' : '', '.') : notEnough('finished focus sessions', f.sessions_completed, R.min_sessions),
+      svg, h('div', { class: 'stack', style: { gap: '6px' } }, f.by_weekday.map((x) => rowBar(x.day, x.minutes, dowMax, x.minutes + ' min')))));
+
+    const mixMax = Math.max(1, ...a.mix.map((x) => x.count));
+    const what = section('What you do', h('div', { class: 'stack', style: { gap: '8px' } },
+      a.enough ? null : notEnough('study activity', a.events, R.min_events),
+      a.mix.length ? a.mix.map((x) => rowBar(x.label, x.count, mixMax, x.count + ' (' + x.share + '%)')) : h('p', { class: 'muted' }, 'No recorded study actions in this window.'),
+      h('p', { class: 'muted small', style: { margin: 0 } }, 'Counted once per real action, the same way progression counts them (a card reviewed twice in a day counts once).')));
+
+    const subMax = Math.max(1, ...d.subjects.map((x) => x.minutes));
+    const where = section('Where your focus time goes', d.subjects.length ? h('div', { class: 'stack', style: { gap: '8px' } }, d.subjects.map((x) => rowBar(x.subject, x.minutes, subMax, x.minutes + ' min, ' + x.sessions + ' session' + (x.sessions === 1 ? '' : 's'))))
+      : h('p', { class: 'muted' }, 'No finished focus sessions yet.'));
+
+    const recall = section('Flashcard recall by time of day', h('div', { class: 'stack', style: { gap: '8px' } },
+      h('p', { class: 'muted small', style: { margin: 0 } }, 'How often you recalled a card (Good or Easy count fully, Hard counts half), grouped by when you reviewed it. A time of day needs ' + R.min_recalls_per_part + '+ reviews before a percentage is shown.'),
+      d.recall.map((x) => rowBar(x.label, x.accuracy || 0, 100, x.accuracy === null ? (x.reviews ? x.reviews + ' reviews, too few' : 'no reviews') : x.accuracy + '% of ' + x.reviews)),
+      h('div', null, provenance('calculated'))));
+
+    return h('div', { class: 'stack', style: { gap: '18px' } },
+      h('div', { class: 'banner' }, icon('alert', 20), h('div', null, h('b', null, 'Descriptive only. '), d.caveat)),
+      tiles, h('div', { class: 'split' }, h('div', { class: 'stack', style: { gap: '18px' } }, when, where), h('div', { class: 'stack', style: { gap: '18px' } }, what, recall)));
   });
 }

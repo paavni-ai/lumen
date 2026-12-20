@@ -206,7 +206,9 @@ run('suiteA', async (t) => {
       const txt = await t.text(page, 'main');
       t.check(txt.length > 40, 'T-19 ' + label + ' renders content for a new account');
       t.check(!/\b[1-9]\d* XP earned|badges? earned: [1-9]/i.test(txt), 'T-19 ' + label + ' claims no earned XP or badges');
-      t.check(!(await page.$('main :text("undefined"), main :text("NaN"), main :text("[object Object]")')), 'T-19 ' + label + ' shows no undefined / NaN / [object Object]');
+      // case-sensitive whole words on the rendered text (a substring match falsely hits e.g. "Study DNA" + "Nothing")
+      const bad = (await page.innerText('main')).match(/\bundefined\b|\bNaN\b|\[object Object\]|\bnull\b/);
+      t.check(!bad, 'T-19 ' + label + ' shows no undefined / NaN / null / [object Object]' + (bad ? ' (found "' + bad[0] + '")' : ''));
     }
     const sm = await summary(page);
     t.eq([sm.xp, sm.streak.current, sm.level.n], [0, 0, 1], 'T-19 new account: 0 XP, 0 streak, level 1');
@@ -587,6 +589,37 @@ run('suiteA', async (t) => {
     const w = await page.evaluate(() => ({ sw: document.documentElement.scrollWidth, iw: window.innerWidth }));
     t.check(w.sw <= w.iw + 1, 'FORECAST no horizontal scroll at 390px');
     t.eq(t.errors(page), [], 'FORECAST no console errors');
+  }
+
+  // ---------------------------------------------------------------- Study DNA (W8)
+  {
+    const page = await t.page(); await t.signup(page, 'dna@example.com');
+    await API(page, 'POST', '/api/subjects', { name: 'Maths' });
+    await page.reload(); await page.waitForSelector('main#main');
+    await t.go(page, 'performance/dna', 'text=No patterns yet');
+    t.check(true, 'DNA empty account: honest empty state');
+    // seed six finished focus sessions straight into the throwaway database (in-process harness): 3 days ago and 10 days ago at 09:15 local
+    const db = require('../server/db');
+    const uid = db.get("SELECT id FROM users WHERE email='dna@example.com'").id, sid = db.get('SELECT id FROM subjects WHERE user_id=?', uid).id;
+    const starts = await page.evaluate(() => [3, 3, 10, 10, 17, 24].map((ago) => { const d = new Date(); d.setDate(d.getDate() - ago); d.setHours(9, 15, 0, 0); return d.getTime(); }));
+    for (const ms of starts) db.run("INSERT INTO focus_sessions (user_id, subject_id, planned_sec, credited_sec, status, started_ms, ended_ms, day) VALUES (?,?,1500,1500,'done',?,?,?)", uid, sid, ms, ms + 1500e3, new Date(ms).toISOString().slice(0, 10));
+    db.run("INSERT INTO focus_sessions (user_id, planned_sec, credited_sec, status, started_ms, ended_ms, day) VALUES (?,1500,0,'cancelled',?,?,?)", uid, starts[0] + 3600e3, starts[0] + 3700e3, new Date(starts[0]).toISOString().slice(0, 10));
+    const expectDay = await page.evaluate((ms) => ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'][new Date(ms).getDay()], starts[0]);
+    await page.reload(); await page.waitForSelector('text=When you focus');
+    const txt = await t.text(page, 'main');
+    t.check(/Descriptive only/.test(txt) && /not why/.test(txt), 'DNA states it is descriptive, not causal');
+    t.check(new RegExp('Most of your focus time has been on ' + expectDay + 's').test(txt), 'DNA names the real busiest weekday in local time (' + expectDay + ')');
+    t.check(/9am to 10am/.test(txt), 'DNA names the real busiest hour in local time (9am)');
+    t.check(/Focus time 2h 30m/i.test(txt) || /Focus time 150/i.test(txt), 'DNA totals 6 x 25 min = 2h 30m (' + (txt.match(/Focus time [^A-Z]*/i) || [''])[0] + ')');
+    t.check(/86% of those you closed/.test(txt), 'DNA completion rate is 6 of 7 closed sessions = 86%');
+    t.check(/Not enough study activity/.test(txt), 'DNA withholds activity patterns with too few events');
+    t.check(/Morning no reviews|Morning.*no reviews/.test(txt), 'DNA recall by time of day shows "no reviews" rather than a percentage');
+    t.check(/9am \(150 min\)/.test(await page.getAttribute('svg[role=img][aria-label^="Focus minutes by hour"]', 'aria-label')), 'DNA chart label carries the real busiest hour and minutes');
+    t.eq(await page.locator('main select[aria-label="Subject"]').count(), 0, 'DNA is account-wide: no subject filter');
+    await page.setViewportSize({ width: 390, height: 800 }); await page.waitForTimeout(200);
+    const w = await page.evaluate(() => ({ sw: document.documentElement.scrollWidth, iw: window.innerWidth }));
+    t.check(w.sw <= w.iw + 1, 'DNA no horizontal scroll at 390px');
+    t.eq(t.errors(page), [], 'DNA no console errors');
   }
 
   // ---------------------------------------------------------------- Not built yet: recorded, never counted as passing
