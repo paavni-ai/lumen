@@ -421,8 +421,9 @@ kbd{font:inherit;font-size:.74rem;padding:1px 6px;border-radius:6px;background:v
 .navsep{height:1px;background:var(--line);margin:8px 10px}
 
 /* ===== Lumi, the companion (public/js/companion.js) ===== */
-.companion{display:block;width:100%;margin:0 0 10px;padding:0;border:0;background:none;cursor:pointer;position:relative;font:inherit;text-align:left}
-.companion:focus-visible{outline:3px solid var(--accent);outline-offset:3px;border-radius:20px}
+.companion{display:block;width:100%;margin:0 0 10px;position:relative}
+.comp-btn{display:block;width:100%;padding:0;border:0;background:none;cursor:pointer;position:relative;font:inherit;text-align:left;border-radius:20px}
+.comp-btn:focus-visible{outline:3px solid var(--accent);outline-offset:3px}
 .comp-screen{position:relative;height:118px;border-radius:18px;overflow:hidden;border:3px solid #fff;box-shadow:0 6px 18px rgba(124,92,255,.22),inset 0 0 0 2px #e9ddff;
   background:linear-gradient(180deg,#d9ccff 0%,#ffd6ea 62%,#ffe9d6 100%)}
 .comp-screen::after{content:"";position:absolute;inset:0;background:repeating-linear-gradient(0deg,rgba(255,255,255,.08) 0 2px,transparent 2px 4px);pointer-events:none}
@@ -476,7 +477,7 @@ kbd{font:inherit;font-size:.74rem;padding:1px 6px;border-radius:6px;background:v
 .companion[data-mood=sleepy] .l-body{animation-duration:5s}
 .companion[data-mood=sleepy] .l-zz text{animation:lumiZ 2.4s ease-in-out infinite;animation-delay:var(--d,0s)}
 .companion[data-mood=focus] .l-body{animation:none}
-.companion:hover .l-body{animation-duration:1.6s}
+.comp-btn:hover .l-body{animation-duration:1.6s}
 /* static fallbacks so moods still read without motion */
 .companion[data-mood=celebrate] .l-spark{opacity:1}
 .companion[data-mood=sleepy] .l-zz text{opacity:.8}
@@ -563,3 +564,26 @@ kbd{font:inherit;font-size:.74rem;padding:1px 6px;border-radius:6px;background:v
 .hearts{display:flex;gap:4px;font-size:1.3rem;color:#e0446d}.heart.lost{color:var(--line)}
 @media (prefers-reduced-motion:reduce){.quiz *,.fx-layer,.fx-float{animation:none!important;transition:none!important}}
 [data-motion=reduced] .quiz *,[data-motion=reduced] .fx-layer,[data-motion=reduced] .fx-float{animation:none!important;transition:none!important}
+
+/* ===== app-wide motion polish (all of it is removed by the reduced-motion rules) ===== */
+.btn{transition:transform .12s ease,box-shadow .15s ease,background .15s ease,filter .15s ease}
+.btn:hover:not(:disabled){transform:translateY(-1px);filter:brightness(1.04)}
+.btn:active:not(:disabled){transform:translateY(0) scale(.96)}
+.subcard,.tile,.badge,.emblem,.bgpick,.quest{transition:transform .18s ease,box-shadow .18s ease}
+a.subcard:hover,.badge:hover,.emblem:hover:not(.lock),.bgpick:hover:not(.lock){transform:translateY(-3px);box-shadow:0 10px 24px rgba(60,40,90,.12)}
+.tile:hover{transform:translateY(-2px)}
+.nav a .ni svg{transition:transform .25s cubic-bezier(.3,1.6,.5,1)}
+.nav a:hover .ni svg{transform:rotate(-10deg) scale(1.12)}
+@keyframes barFill{from{transform:scaleX(0)}to{transform:scaleX(1)}}
+.bar>i,.q-progress>i,.boss-hp>i{transform-origin:left center;animation:barFill .7s cubic-bezier(.2,.8,.3,1) both}
+@keyframes xpPulse{0%{box-shadow:0 0 0 0 rgba(124,92,255,.55)}70%{box-shadow:0 0 0 12px rgba(124,92,255,0)}100%{box-shadow:0 0 0 0 rgba(124,92,255,0)}}
+.xpc.xp-pulse{animation:xpPulse 1s ease-out 2;border-radius:18px}
+.toast.cele{animation:celeIn .45s cubic-bezier(.2,1.4,.4,1)}
+@keyframes celeIn{from{opacity:0;transform:translateY(16px) scale(.9)}to{opacity:1;transform:none}}
+.levelup{position:fixed;left:50%;top:22%;transform:translateX(-50%);z-index:150;display:grid;justify-items:center;gap:6px;padding:26px 34px;border-radius:26px;
+  background:linear-gradient(160deg,#fff,#f3ecff);color:var(--ink);box-shadow:0 30px 70px rgba(80,50,160,.3);border:3px solid #e9ddff;animation:luIn .55s cubic-bezier(.2,1.5,.4,1)}
+[data-theme=dark] .levelup{background:linear-gradient(160deg,#2a2440,#1f1a33);border-color:#4a3f78}
+.lu-burst{display:grid;place-items:center;width:74px;height:74px;border-radius:50%;background:radial-gradient(circle,#ffe27a,#ffb84d);color:#7a4a00;box-shadow:0 0 0 8px rgba(255,210,90,.25);animation:luSpin 1.4s ease-out}
+.lu-title{font-family:var(--serif);font-size:2rem}.lu-sub{font-weight:700;color:var(--accent-deep)}
+@keyframes luIn{from{opacity:0;transform:translateX(-50%) scale(.6)}to{opacity:1;transform:translateX(-50%) scale(1)}}
+@keyframes luSpin{from{transform:rotate(-180deg) scale(.4)}to{transform:none}}

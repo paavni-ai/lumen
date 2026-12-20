@@ -81,3 +81,8 @@ Proposed targets for sign-off (OD-11), measured the same way: p95 under 200 ms f
 
 ## Launch policy
 Sign-up requires confirming the learner is 13 or older and has read the privacy notice (`/privacy.html`); the accepted version and time are stored. See `docs/launch-policy.md` (adopted draft, needs legal review before public launch) for age, consent, data, retention and breach decisions.
+
+## Play, Lumi and effects
+- **Play** (`#/play`): gamified quizzes built from your own flashcards and multiple-choice questions (Quick, Speed, Boss battle against Grumble the Gloomcloud), and three break games (Bubble Pop, Memory Match, Breathing Buddy). Quizzes give a small capped XP award; games give none.
+- **Lumi**: an optional companion on a mini screen in the sidebar that reacts to your real progress. Turn it off in Personalisation.
+- **Effects**: confetti, count-ups, a level-up moment and gentle hover/press motion. All of it switches off with Reduce motion (OS or Personalisation); Quiet mode removes celebrations.

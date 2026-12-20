@@ -726,7 +726,7 @@ run('suiteA', async (t) => {
     const page = await t.page(); await t.signup(page, 'lumi@example.com');
     await page.waitForSelector('.side .companion');
     t.check(await page.evaluate(() => !!document.querySelector('#compslot .companion')), 'LUMI sits in the sidebar mini screen on desktop');
-    t.check(/Lumi/.test(await page.getAttribute('.companion', 'aria-label')), 'LUMI is a labelled button');
+    t.check(/Lumi/.test(await page.getAttribute('.companion .comp-btn', 'aria-label')), 'LUMI is a labelled button (and its chatter is not part of the button)');
     t.eq(await page.getAttribute('.companion svg', 'aria-hidden'), 'true', 'LUMI the drawing itself is decorative for screen readers');
     // reacts to a REAL reward from the UI (completing a task)
     await API(page, 'POST', '/api/tasks', { title: 'Lumi task', due_date: new Date().toISOString().slice(0, 10) });
@@ -738,7 +738,7 @@ run('suiteA', async (t) => {
     await t.go(page, 'studio'); await t.go(page, '');
     t.eq(await page.locator('.companion').count(), 1, 'LUMI exactly one companion after several page changes');
     // keyboard: press to say hi
-    await page.focus('.companion'); await page.keyboard.press('Enter');
+    await page.focus('.companion .comp-btn'); await page.keyboard.press('Enter');
     t.eq(await page.getAttribute('.companion', 'data-mood'), 'happy', 'LUMI responds to keyboard activation');
     // quiet mode: no reaction to a reward
     await API(page, 'PUT', '/api/game/prefs', { quiet: true });
@@ -824,6 +824,38 @@ run('suiteA', async (t) => {
     await page.setViewportSize({ width: 390, height: 800 }); await page.waitForTimeout(200);
     const w = await page.evaluate(() => ({ sw: document.documentElement.scrollWidth, iw: window.innerWidth }));
     t.check(w.sw <= w.iw + 1, 'QUIZ no horizontal scroll at 390px');
+  }
+
+  // ---------------------------------------------------------------- App-wide effects (confetti, XP pulse, level-up moment)
+  {
+    const page = await t.page(); await t.signup(page, 'fx@example.com');
+    const db = require('../server/db'), uid = db.get("SELECT id FROM users WHERE email='fx@example.com'").id;
+    const seed = (n) => db.run("INSERT INTO xp_ledger (user_id, event_key, kind, xp, rule_version, label, day) VALUES (?,?,?,?,1,'seed',?)", uid, 'seed:' + Date.now() + ':' + n, 'note', n, new Date().toISOString().slice(0, 10));
+    seed(90);   // 90 XP: the next task (+15) crosses level 2 at 100
+    for (const title of ['Level task', 'Quiet task FX', 'Calm task FX']) await API(page, 'POST', '/api/tasks', { title, due_date: new Date().toISOString().slice(0, 10) });
+    await page.reload(); await t.go(page, 'planner', 'text=Level task');
+    await page.click('[aria-label="Mark done: Level task"]');
+    await page.waitForSelector('.levelup');
+    t.check(/Level up!/.test(await page.textContent('.levelup')) && /Level 2 - Builder/.test(await page.textContent('.levelup')), 'FX crossing 100 XP shows a level-up moment naming the new level');
+    t.eq(await page.getAttribute('.levelup', 'role'), 'status', 'FX the level-up is announced without stealing focus');
+    t.check(await page.evaluate(() => !document.activeElement.closest('.levelup')), 'FX focus stays where it was');
+    t.check((await page.locator('.fx-confetti').count()) > 10, 'FX the level-up throws confetti');
+    t.check(await page.evaluate(() => !!document.querySelector('#xpchip .xpc.xp-pulse')), 'FX the XP chip pulses when XP goes up');
+    await page.click('.levelup button'); await page.waitForSelector('.levelup', { state: 'detached' });
+    t.check(true, 'FX the level-up can be dismissed');
+    // quiet mode: no confetti, no level-up card, no toast
+    await API(page, 'PUT', '/api/game/prefs', { quiet: true }); await page.reload(); await t.go(page, 'planner', 'text=Quiet task FX');
+    await page.click('[aria-label="Mark done: Quiet task FX"]'); await page.waitForTimeout(700);
+    t.eq([await page.locator('.fx-confetti').count(), await page.locator('.toast.cele').count()], [0, 0], 'FX quiet mode: no confetti and no celebration toast');
+    // reduced motion (OS level): a celebration still appears as text, but nothing moves
+    await API(page, 'PUT', '/api/game/prefs', { quiet: false });
+    const calm = await t.page(undefined, { reducedMotion: 'reduce' });
+    await calm.goto(t.env.base + '/');
+    await t.api(calm, 'POST', '/api/auth/login', { email: 'fx@example.com', password: 'password123' });
+    await calm.goto(t.env.base + '/#/planner'); await calm.reload(); await calm.waitForSelector('text=Calm task FX');
+    await calm.click('[aria-label="Mark done: Calm task FX"]'); await calm.waitForSelector('.toast.cele');
+    t.eq([await calm.locator('.fx-confetti').count(), await calm.evaluate(() => document.getAnimations().filter((a) => a.playState === 'running').length)], [0, 0], 'FX reduced motion: the reward is shown as text, with no confetti and no running animation');
+    t.eq(t.errors(page).concat(t.errors(calm)), [], 'FX no console errors');
   }
 
   // ---------------------------------------------------------------- Not built yet: recorded, never counted as passing

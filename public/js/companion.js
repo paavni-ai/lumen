@@ -86,10 +86,14 @@ export function companionNode() {
   screen.append(...['s1', 's2', 's3', 's4'].map((c) => { const i = document.createElement('i'); i.className = 'comp-twinkle ' + c; return i; }), drawLumi());
   const name = document.createElement('span'); name.className = 'comp-name'; name.textContent = 'Lumi';
   const bubble = document.createElement('div'); bubble.className = 'comp-say';
-  root = document.createElement('button');
-  root.type = 'button'; root.className = 'companion'; root.setAttribute('aria-label', 'Lumi, your study companion. Press to say hi.');
-  root.append(screen, name, bubble);
-  root.addEventListener('click', () => { setMood('happy', 2200); say(pick(['Hi hi!', 'You are doing great.', 'Want a quiz? Try Play!', 'Remember to stretch!'])); });
+  // container (not a button) so the speech bubble is never part of a control's name; the screen itself is the button
+  const btn = document.createElement('button');
+  btn.type = 'button'; btn.className = 'comp-btn'; btn.setAttribute('aria-label', 'Lumi, your study companion. Press to say hi.');
+  btn.append(screen, name);
+  bubble.setAttribute('aria-hidden', 'true');   // decorative chatter; rewards are already announced by the celebration toast
+  root = document.createElement('div'); root.className = 'companion';
+  root.append(btn, bubble);
+  btn.addEventListener('click', () => { setMood('happy', 2200); say(pick(['Hi hi!', 'You are doing great.', 'Want a quiz? Try Play!', 'Remember to stretch!'])); });
   window.addEventListener('lumen:reward', (e) => react(e.detail || {}));
   window.addEventListener('lumen:cheer', () => { if (!prefs().quiet) setMood('happy', 1200); });   // e.g. a right quiz answer: a smile, no speech
   setInterval(refreshBase, 5 * 60e3);

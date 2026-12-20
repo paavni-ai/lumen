@@ -24,6 +24,7 @@ async function start(name, opts = {}) {
   t.page = async (viewport = { width: 1280, height: 900 }, ctxOpts = {}) => {
     const ctx = await browser.newContext({ viewport, ...ctxOpts });
     const page = await ctx.newPage();
+    (t.pages = t.pages || []).push(page);
     page.__errs = [];
     page.on('pageerror', (e) => page.__errs.push('pageerror: ' + e.message));
     page.on('console', (m) => { if (m.type() === 'error' && !/status of (401|403|404|409|400|422|503)/.test(m.text())) page.__errs.push('console: ' + m.text().slice(0, 200)); });
@@ -61,7 +62,11 @@ async function start(name, opts = {}) {
 // Wrap a suite: any thrown error is a failure, never a silent pass.
 async function run(name, fn) {
   const t = await start(name);
-  try { await fn(t); } catch (e) { t.check(false, 'suite crashed: ' + (e.stack || e.message).split('\n').slice(0, 4).join(' | ')); }
+  try { await fn(t); } catch (e) {
+    t.check(false, 'suite crashed: ' + (e.stack || e.message).split('\n').slice(0, 4).join(' | '));
+    // leave evidence: a screenshot of every open page at the moment of the crash
+    for (const [i, p] of (t.pages || []).entries()) { try { if (!p.isClosed()) { await p.screenshot({ path: path.join(SHOTS, name + '-crash-' + i + '.png') }); console.log('  screenshot: ' + path.join(SHOTS, name + '-crash-' + i + '.png') + ' (' + p.url() + ')'); } } catch {} }
+  }
   await t.finish();
 }
 

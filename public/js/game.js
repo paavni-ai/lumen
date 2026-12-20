@@ -2,6 +2,8 @@
 import { h, icon, toast } from './ui.js';
 import { api } from './api.js';
 import { S } from './state.js';
+import { confetti } from './fx.js';
+let lastXp = null;   // to pulse the XP chip when XP goes up
 
 export const G = { summary: null, listeners: new Set() };
 const reduced = () => (S.gam && S.gam.reduced_motion) || window.matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -17,7 +19,8 @@ export function paintChip() {
   if (!s || !s.prefs.enabled) { el.classList.add('hidden'); return; }
   el.classList.remove('hidden');
   const l = s.level;
-  el.append(h('a', { href: '#/quests', class: 'xpc', title: 'Level ' + l.n + ' - ' + l.name + '. ' + s.xp + ' XP. Open your quests and progress.' },
+  const up = lastXp !== null && s.xp > lastXp; lastXp = s.xp;
+  el.append(h('a', { href: '#/quests', class: 'xpc' + (up ? ' xp-pulse' : ''), title: 'Level ' + l.n + ' - ' + l.name + '. ' + s.xp + ' XP. Open your quests and progress.' },
     h('div', { class: 'xp-top' }, h('b', null, 'Lv ' + l.n), h('span', null, l.name), s.streak.current > 0 ? h('em', { class: 'xp-fl' }, icon('flame', 14), String(s.streak.current)) : null),
     h('div', { class: 'bar xp-bar' }, h('i', { style: { width: l.pct + '%' } })),
     h('span', { class: 'xp-sub' }, l.next ? (l.next.min - s.xp) + ' XP to ' + l.next.name : 'Top level reached')));
@@ -35,6 +38,20 @@ export function celebrate(game) {
   if (!parts.length || prefs.enabled === false || prefs.celebrate === false || prefs.quiet) return;
   const t = h('div', { class: 'toast cele' + (reduced() ? ' still' : ''), role: 'status' }, h('span', { class: 'cele-ico' }, icon(game.leveledUp ? 'spark' : 'check', 16)), h('div', null, parts.map((p) => h('div', null, p))));
   document.getElementById('toasts').append(t); setTimeout(() => t.remove(), 4200);
+  const big = game.leveledUp || (game.quests || []).length || (game.achievements || []).length;
+  confetti(t, { count: big ? 34 : 10 });   // no-op under reduced motion
+  if (game.leveledUp && game.level) levelUp(game.level);
+}
+// A proper moment for a level-up: a centred card that does not steal focus and goes away by itself.
+function levelUp(level) {
+  document.querySelector('.levelup')?.remove();
+  const close = () => card.remove();
+  const card = h('div', { class: 'levelup', role: 'status' },
+    h('div', { class: 'lu-burst', 'aria-hidden': 'true' }, icon('spark', 40)),
+    h('b', { class: 'lu-title' }, 'Level up!'), h('span', { class: 'lu-sub' }, 'Level ' + level.n + ' - ' + level.name),
+    h('button', { class: 'btn sm', type: 'button', onclick: close }, 'Yay!'));
+  document.body.append(card); confetti(card, { count: 46, spread: 300 });
+  setTimeout(close, 4200);
 }
 export function installApiHook(apiObj) {
   for (const m of ['post', 'put', 'del']) {

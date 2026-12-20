@@ -38,6 +38,16 @@ BRD v2.1 says every requirement addition, scope change or material clarification
 | 19 | Remove the old AI features | Removed: the AI tutor (chat and threads), the diagnostic, AI flashcard generation, AI topic analysis of uploads, and AI reading of images and scans. Uploaded text is still extracted and searchable, and images and scans are stored but not searchable. The provider layer (`server/ai.js`, `server/providers/`) stays dormant for a future OD-12 decision. |
 | 20 | Adopt the launch policy (OD-05) | See `docs/launch-policy.md`. It is a draft for legal review before public release. |
 
+## Scope additions requested by the owner on 20 Dec 2026 (to number in v2.2)
+
+| # | Addition | Rules it follows | Where |
+|---|---|---|---|
+| 21 | **Lumi**, an original anime-style companion on a mini screen in the sidebar (a top-bar avatar on phones) | Decorative and optional (Personalisation > Show Lumi). Reacts only to real events (rewards, pages, time of day), speaks on at most every other page change, never nags. Quiet mode stops reactions; reduced motion stops all animation. | `public/js/companion.js` |
+| 22 | **Play hub** next to Quests (not a tenth department): Quiz and Games tabs | Part of the shared gamification layer; optional and private; nothing changes grades, mastery or SRS. | `#/play`, `public/js/views/play.js` |
+| 23 | **Gamified quizzes** from the learner's own flashcards and multiple-choice questions: Quick, Speed (opt-in timer), Boss battle | Checked on the server (answers never sent early). XP: 10 per finished quiz with 5+ answers, capped at 30/day, once per quiz (GAM-15). Losing a boss costs nothing (GAM-17). A quiz counts as a study day. | `server/quiz.js`, `public/js/views/quiz.js` |
+| 24 | **Break games** to blow off steam: Bubble Pop, Memory Match, Breathing Buddy | No XP, no network, no timers that reward, no chance-based rewards. Only an optional personal best kept in the browser. | `public/js/views/games.js` |
+| 25 | **App-wide motion polish**: transitions, hover lift, press bounce, confetti on rewards, XP pulse, level-up moment | Every effect is off under reduced motion (OS or in-app), and never carries information not also shown as text. Quiet mode removes celebrations. | `public/js/fx.js`, `public/styles.css` |
+
 ## Needs a product decision (not decided in the build)
 
 - **Launch policy legal review:** the adopted draft (`docs/launch-policy.md`) needs review by someone qualified in the launch market's privacy law before public release.
