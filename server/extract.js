@@ -40,7 +40,27 @@ async function extractPdf(buf) {
   return pages.map((t, i) => ({ unit: i + 1, text: t.trim() }));
 }
 
+// Zip-bomb guard for .docx/.pptx (both are zip files). Headers can lie about sizes, so every entry is actually
+// inflated with a hard output cap; the real total is bounded too. Throws a user-facing error when exceeded.
+const LIMITS = { entries: 2000, perEntry: 30 * 1024 * 1024, total: 120 * 1024 * 1024 };
+async function zipGuard(buf) {
+  const zlib = require('zlib');
+  let z; try { z = await JSZip.loadAsync(buf); } catch { throw Object.assign(new Error('This file is damaged or is not a real Office document.'), { userFacing: true }); }
+  const files = Object.values(z.files).filter((f) => !f.dir);
+  if (files.length > LIMITS.entries) throw Object.assign(new Error('This file has too many internal parts to be a normal document.'), { userFacing: true });
+  let total = 0;
+  for (const f of files) {
+    const d = f._data, raw = d && d.compressedContent;
+    if (!raw) continue;
+    let size;
+    if (d.compression && d.compression.magic === '\x00\x00') size = raw.length;                     // stored, not compressed
+    else { try { size = zlib.inflateRawSync(Buffer.from(raw), { maxOutputLength: LIMITS.perEntry }).length; } catch { throw Object.assign(new Error('This file expands to more than ' + (LIMITS.perEntry >> 20) + ' MB when opened, which is too large to read safely.'), { userFacing: true }); } }
+    total += size;
+    if (total > LIMITS.total) throw Object.assign(new Error('This file expands to more than ' + (LIMITS.total >> 20) + ' MB when opened, which is too large to read safely.'), { userFacing: true });
+  }
+}
 async function extractDocx(buf) {
+  await zipGuard(buf);
   const mammoth = require('mammoth');
   const { value } = await mammoth.extractRawText({ buffer: buf });
   // DOCX has no fixed pages; split into ~3000-char sections so citations are still useful.
@@ -52,6 +72,7 @@ async function extractDocx(buf) {
 }
 
 async function extractPptx(buf) {
+  await zipGuard(buf);
   const zip = await JSZip.loadAsync(buf);
   const num = (n) => Number(n.match(/(\d+)\.xml$/)[1]);
   const names = Object.keys(zip.files).filter((n) => /^ppt\/slides\/slide\d+\.xml$/.test(n)).sort((a, b) => num(a) - num(b));
@@ -130,4 +151,4 @@ function chunkUnits(units, max = 1200) {
   }
   return out;
 }
-module.exports = { sniff, extract, transcribeWithVision, chunkUnits, ALLOWED };
+module.exports = { zipGuard, sniff, extract, transcribeWithVision, chunkUnits, ALLOWED };

@@ -120,6 +120,9 @@ JSON schema:
 
 // On boot, resume anything interrupted.
 function resumePending() {
-  for (const d of all("SELECT id FROM documents WHERE status IN ('queued','extracting','analysing')")) enqueue(d.id);
+  // A document that was being processed when the server stopped may be what stopped it: never retry it automatically
+  // (that would crash-loop). Mark it failed with a clear note; the learner can press Reprocess. Only 'queued' resumes.
+  run("UPDATE documents SET status='failed', status_detail='Processing was interrupted. Press Reprocess to try again.' WHERE status IN ('extracting','analysing')");
+  for (const d of all("SELECT id FROM documents WHERE status='queued'")) enqueue(d.id);
 }
 module.exports = { enqueue, resumePending, processDocument };

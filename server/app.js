@@ -46,8 +46,10 @@ app.post('/api/auth/register', wrap(async (req, res) => {
   if (pw.length > 200) return bad(res, 'Password is too long.');
   if (!auth.rateLimit('reg:' + req.ip, 10, 3600e3)) return bad(res, 'Too many sign-ups from this address. Try again later.', 429);
   if (get('SELECT id FROM users WHERE email=?', email)) return bad(res, 'An account with this email already exists.', 409);
+  const hash = await auth.hashPasswordAsync(pw);
+  if (get('SELECT id FROM users WHERE email=?', email)) return bad(res, 'An account with this email already exists.', 409);   // re-check after the await
   const id = tx(() => {
-    const r = run('INSERT INTO users (email, name, password_hash) VALUES (?,?,?)', email, name, auth.hashPassword(pw));
+    const r = run('INSERT INTO users (email, name, password_hash) VALUES (?,?,?)', email, name, hash);
     run('INSERT INTO profiles (user_id) VALUES (?)', r.lastInsertRowid);
     return Number(r.lastInsertRowid);
   });
@@ -56,9 +58,10 @@ app.post('/api/auth/register', wrap(async (req, res) => {
 }));
 app.post('/api/auth/login', wrap(async (req, res) => {
   const email = str(req.body.email, 200).toLowerCase(), pw = typeof req.body.password === 'string' ? req.body.password : '';
-  if (!auth.rateLimit('login:' + req.ip + email, 10, 15 * 60e3)) return bad(res, 'Too many attempts. Please wait a few minutes.', 429);
+  // per account AND per address: spraying many emails from one address is limited too
+  if (!auth.rateLimit('login:' + req.ip + email, 10, 15 * 60e3) || !auth.rateLimit('loginip:' + req.ip, 30, 15 * 60e3)) return bad(res, 'Too many attempts. Please wait a few minutes.', 429);
   const u = get('SELECT * FROM users WHERE email=?', email);
-  const ok = u ? auth.verifyPassword(pw, u.password_hash) : (auth.verifyPassword(pw, 'aa:bb'), false);
+  const ok = u ? await auth.verifyPasswordAsync(pw, u.password_hash) : (await auth.verifyPasswordAsync(pw, 'x'), false);
   if (!ok) return bad(res, 'Incorrect email or password.', 401);
   if (u.disabled) return bad(res, 'This account has been disabled. Contact your administrator.', 403);
   auth.startSession(req, res, u.id);
@@ -132,7 +135,8 @@ api.put('/profile', (req, res) => {
   if (hours !== null && (hours < 0 || hours > 100)) return bad(res, 'Weekly study hours must be between 0 and 100.');
   const prefs = 'learning_prefs' in b && typeof b.learning_prefs === 'object' ? b.learning_prefs : cur.learning_prefs;
   const tut = 'tutor' in b && typeof b.tutor === 'object' ? b.tutor : cur.tutor;
-  for (const k of Object.keys(tut)) if (typeof tut[k] !== 'string' || tut[k].length > 40) return bad(res, 'Invalid tutor setting.');
+  if (!tut || typeof tut !== 'object' || Array.isArray(tut) || Object.keys(tut).length > 10) return bad(res, 'Invalid tutor setting.');   // bounded: at most 10 short keys
+  for (const k of Object.keys(tut)) if (k.length > 40 || typeof tut[k] !== 'string' || tut[k].length > 40) return bad(res, 'Invalid tutor setting.');
   run(`UPDATE profiles SET country=?, region=?, institution=?, board=?, curriculum=?, level=?, exam_system=?, grading_system=?, language=?,
     learning_prefs=?, weekly_hours=?, theme=?, tutor=?, onboarded=? WHERE user_id=?`,
     f('country', 80), f('region', 80), f('institution', 150), f('board', 120), f('curriculum', 150), f('level', 80), f('exam_system', 200), f('grading_system', 200), f('language', 40) || 'English',
@@ -236,7 +240,8 @@ const upload = multer({
     destination: (req, f, cb) => cb(null, uploadDir(req.user.id)),
     filename: (req, f, cb) => cb(null, crypto.randomUUID()),
   }),
-  limits: { fileSize: config.maxUploadBytes, files: 10 },
+  // fields/parts are capped too: text fields are buffered in memory (an unlimited count can exhaust the heap)
+  limits: { fileSize: config.maxUploadBytes, files: 10, fields: 10, fieldSize: 10 * 1024, parts: 20 },
 });
 const docOut = (d) => ({ id: d.id, subject_id: d.subject_id, filename: d.filename, size: d.size, status: d.status, status_detail: d.status_detail, unit_label: d.unit_label, unit_count: d.unit_count, doc_type: d.doc_type, summary: d.summary, ai_analysed: !!d.ai_analysed, analysis: parse(d.analysis, null), created_at: d.created_at });
 
@@ -246,8 +251,10 @@ api.get('/subjects/:id/documents', (req, res) => {
 });
 api.post('/subjects/:id/documents', (req, res, next) => {
   const s = ownSubject(req, res); if (!s) return;
-  upload.array('files', 10)(req, res, (err) => {
-    if (err) return bad(res, err.code === 'LIMIT_FILE_SIZE' ? 'File is too large (max 25 MB).' : err.code === 'LIMIT_FILE_COUNT' ? 'Upload at most 10 files at once.' : 'Upload failed: ' + err.message);
+  upload.array('files', 10)(req, res, (err) => { try {   // this callback runs outside Express error handling: never let it throw
+    if (err) { deleteFiles((req.files || []).map((f) => f.path)); return bad(res, err.code === 'LIMIT_FILE_SIZE' ? 'File is too large (max 25 MB).' : err.code === 'LIMIT_FILE_COUNT' ? 'Upload at most 10 files at once.' : /LIMIT_(FIELD|PART)/.test(err.code || '') ? 'Too many form fields in the upload.' : 'Upload failed: ' + err.message); }
+    // the subject may have been deleted while the upload was streaming
+    if (!get('SELECT 1 AS x FROM subjects WHERE id=? AND user_id=?', s.id, req.user.id)) { deleteFiles((req.files || []).map((f) => f.path)); return bad(res, 'That subject no longer exists.', 404); }
     const results = [];
     for (const f of req.files || []) {
       const name = path.basename(f.originalname || 'file').slice(0, 200);
@@ -260,7 +267,7 @@ api.post('/subjects/:id/documents', (req, res, next) => {
     }
     if (!results.length) return bad(res, 'No files received.');
     res.status(results.some((r) => r.document) ? 201 : 400).json({ results });
-  });
+  } catch (e) { deleteFiles((req.files || []).map((f) => f.path)); next(e); } });
 });
 function ownDoc(req, res) {
   const d = get('SELECT * FROM documents WHERE id=? AND user_id=?', Number(req.params.id), req.user.id);
@@ -278,7 +285,7 @@ api.get('/documents/:id/file', (req, res) => {
   res.set('Content-Disposition', 'attachment; filename*=UTF-8\'\'' + encodeURIComponent(d.filename));
   res.type('application/octet-stream');
   const fp = storedPath(d.storage_path); if (!fp) return bad(res, 'File is missing.', 404);
-  res.sendFile(fp, (e) => { if (e && !res.headersSent) bad(res, 'File is missing.', 404); });
+  res.sendFile(fp, { dotfiles: 'allow' }, (e) => { if (e && !res.headersSent) bad(res, 'File is missing.', 404); });
 });
 api.post('/documents/:id/reprocess', (req, res) => {
   const d = ownDoc(req, res); if (!d) return;
@@ -386,14 +393,18 @@ api.delete('/diagnostics/:id', (req, res) => {
 });
 
 // ---------- account ----------
-api.put('/account/password', (req, res) => {
+api.put('/account/password', wrap(async (req, res) => {
   const { current, next } = req.body || {};
   if (typeof next !== 'string' || next.length < 8 || next.length > 200) return bad(res, 'New password must be at least 8 characters.');
+  if (!auth.rateLimit('pw:' + req.user.id, 10, 3600e3)) return bad(res, 'Too many attempts. Try again later.', 429);
   const u = get('SELECT password_hash FROM users WHERE id=?', req.user.id);
-  if (!auth.verifyPassword(String(current || ''), u.password_hash)) return bad(res, 'Your current password is incorrect.', 403);
-  run('UPDATE users SET password_hash=? WHERE id=?', auth.hashPassword(next), req.user.id);
-  res.json({ ok: true });
-});
+  if (!(await auth.verifyPasswordAsync(String(current || ''), u.password_hash))) return bad(res, 'Your current password is incorrect.', 403);
+  const hash = await auth.hashPasswordAsync(next);
+  // a password change signs out every other session; this browser gets a fresh one
+  tx(() => { run('UPDATE users SET password_hash=? WHERE id=?', hash, req.user.id); run('DELETE FROM sessions WHERE user_id=?', req.user.id); });
+  auth.startSession(req, res, req.user.id);
+  res.json({ ok: true, other_sessions_signed_out: true });
+}));
 
 // ---------- admin (account management only; no access to student content) ----------
 const admin = express.Router();
@@ -422,8 +433,7 @@ admin.post('/users/:id/reset-password', (req, res) => {
   const u = targetUser(req, res); if (!u) return;
   const pw = typeof req.body.password === 'string' ? req.body.password : '';
   if (pw.length < 8 || pw.length > 200) return bad(res, 'Temporary password must be at least 8 characters.');
-  run('UPDATE users SET password_hash=? WHERE id=?', auth.hashPassword(pw), u.id); run('DELETE FROM sessions WHERE user_id=?', u.id);
-  res.json({ ok: true });
+  auth.hashPasswordAsync(pw).then((h) => { run('UPDATE users SET password_hash=? WHERE id=?', h, u.id); run('DELETE FROM sessions WHERE user_id=?', u.id); res.json({ ok: true }); }, () => bad(res, 'Could not reset the password.', 500));
 });
 admin.delete('/users/:id', (req, res) => {
   const u = targetUser(req, res); if (!u) return;

@@ -28,7 +28,11 @@ function storedPath(p) {
   if (!path.isAbsolute(p)) abs = path.resolve(config.dataDir, p);
   else if (path.resolve(p).startsWith(root + path.sep)) abs = path.resolve(p);   // already inside the current uploads folder
   else { const m = p.match(/^.*[\\/]uploads[\\/](.+)$/); abs = m ? path.resolve(root, m[1]) : path.resolve(p); }   // legacy: re-base on the LAST 'uploads'
-  return abs.startsWith(root + path.sep) ? abs : null;
+  if (!abs.startsWith(root + path.sep)) return null;
+  // the text check is not enough if a symlink inside uploads points elsewhere: compare the real locations
+  const fs = require('fs');
+  if (fs.existsSync(abs)) { try { const real = fs.realpathSync(abs), realRoot = fs.realpathSync(root); if (!real.startsWith(realRoot + path.sep) || !fs.lstatSync(abs).isFile()) return null; } catch { return null; } }
+  return abs;
 }
 const toStored = (abs) => { const config = require('./config'); const rel = path.relative(path.resolve(config.dataDir), path.resolve(abs)); return rel.startsWith('..') || path.isAbsolute(rel) ? abs : rel.split(path.sep).join('/'); };
 module.exports = { storedPath, toStored, isDate, isTime, isColor, COLORS, linkSubject, own, wordCount };

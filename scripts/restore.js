@@ -98,6 +98,12 @@ try {
   }
   if (populated && fs.existsSync(path.join(dataDir, 'lumen.db-wal'))) console.warn('WARNING: ' + dataDir + ' has a lumen.db-wal file: make sure the server is stopped.');
 
+  // ---- 2b. a backup must contain only plain files and folders: a symlink could expose any file on this machine ----
+  const walk = (p) => { const st = fs.lstatSync(p); if (st.isSymbolicLink()) throw new Error('Refusing to restore: the backup contains a symbolic link (' + path.relative(backupDir, p) + ').');
+    if (st.isDirectory()) for (const e of fs.readdirSync(p)) walk(path.join(p, e)); else if (!st.isFile()) throw new Error('Refusing to restore: unexpected special file in the backup (' + path.relative(backupDir, p) + ').'); };
+  walk(bDb); if (fs.existsSync(bUploads)) walk(bUploads);
+  console.log('Verified  backup contains only regular files');
+
   // ---- 3. stage a copy next to the target and check it ----
   fs.mkdirSync(path.dirname(dataDir), { recursive: true });
   stage = dataDir + '.restoring-' + process.pid;

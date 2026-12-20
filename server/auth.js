@@ -16,6 +16,16 @@ function verifyPassword(pw, stored) {
   const want = Buffer.from(h, 'hex');
   return want.length === hash.length && crypto.timingSafeEqual(hash, want);
 }
+// Async versions for request handlers: scrypt runs on the libuv pool instead of blocking the event loop (~50 ms each).
+const SCRYPT = { N: 16384, r: 8, p: 1 };
+const scryptAsync = (pw, salt) => new Promise((ok, no) => crypto.scrypt(pw, salt, 64, SCRYPT, (e, k) => (e ? no(e) : ok(k))));
+async function hashPasswordAsync(pw) { const salt = crypto.randomBytes(16); return salt.toString('hex') + ':' + (await scryptAsync(pw, salt)).toString('hex'); }
+async function verifyPasswordAsync(pw, stored) {
+  const [s, h] = String(stored).split(':');
+  if (!s || !h) { await scryptAsync(String(pw), Buffer.alloc(16)); return false; }   // same cost either way (no user-enumeration timing)
+  const hash = await scryptAsync(pw, Buffer.from(s, 'hex')), want = Buffer.from(h, 'hex');
+  return want.length === hash.length && crypto.timingSafeEqual(hash, want);
+}
 function parseCookies(req) {
   const out = {};
   for (const part of (req.headers.cookie || '').split(';')) {
@@ -63,12 +73,14 @@ function csrfGuard(req, res, next) {
 }
 // Tiny in-memory limiter for credential endpoints.
 const hits = new Map();
+let calls = 0;
 function rateLimit(key, max, windowMs) {
   const now = Date.now();
+  if (++calls % 500 === 0) for (const [k, a] of hits) if (!a.length || now - a[a.length - 1] > 24 * 3600e3) hits.delete(k);   // prune stale keys
   const arr = (hits.get(key) || []).filter((t) => now - t < windowMs);
   if (arr.length >= max) { hits.set(key, arr); return false; }
   arr.push(now); hits.set(key, arr); return true;
 }
 // Test harness only: lets an in-process test create many accounts. Production code never calls it.
 const resetRateLimits = () => hits.clear();
-module.exports = { resetRateLimits, requireAdmin, hashPassword, verifyPassword, startSession, endSession, loadUser, requireAuth, csrfGuard, rateLimit };
+module.exports = { hashPasswordAsync, verifyPasswordAsync, resetRateLimits, requireAdmin, hashPassword, verifyPassword, startSession, endSession, loadUser, requireAuth, csrfGuard, rateLimit };

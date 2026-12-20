@@ -231,3 +231,17 @@ test('restore into a populated data dir needs --force, which moves the old dir a
   const rd = new DatabaseSync(path.join(target, 'lumen.db'), { readOnly: true });
   try { assert.equal(rd.prepare('SELECT COUNT(*) n FROM users').get().n, quietSnapshot.users.length); } finally { rd.close(); }
 });
+
+test('S5: a backup containing a symlink is refused (it could expose any file on the host)', async () => {
+  const nb = path.join(tmp('lumen-bk-'), 'evil'); cleanupDirs.push(path.dirname(nb));
+  fs.cpSync(quietBackup, nb, { recursive: true });
+  const up = path.join(nb, 'uploads'), uidDir = fs.readdirSync(up).find((d) => fs.statSync(path.join(up, d)).isDirectory());
+  const file = fs.readdirSync(path.join(up, uidDir))[0];
+  fs.rmSync(path.join(up, uidDir, file)); fs.symlinkSync('/etc/hosts', path.join(up, uidDir, file));
+  const m = JSON.parse(fs.readFileSync(path.join(nb, 'manifest.json'))); m.uploads.file_count = 0; m.uploads.total_bytes = 0;   // hide it from the count check
+  fs.writeFileSync(path.join(nb, 'manifest.json'), JSON.stringify(m));
+  const parent = tmp('lumen-rs-'); cleanupDirs.push(parent);
+  const r = await run('restore.js', [nb], path.join(parent, 'data'));
+  assert.notEqual(r.code, 0); assert.match(r.err, /symbolic link/);
+  assert.deepEqual(fs.readdirSync(parent), [], 'nothing was restored');
+});

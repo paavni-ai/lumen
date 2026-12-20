@@ -21,17 +21,17 @@ module.exports = function mount(api, H) {
     res.set({ 'Content-Type': 'application/json', 'Content-Disposition': 'attachment; filename="lumen-export.json"', 'Cache-Control': 'private, no-store' });
     res.send(JSON.stringify(out, null, 2));
   });
-  api.delete('/account', (req, res) => {
+  api.delete('/account', H.wrap(async (req, res) => {
     if (req.user.role === 'admin') return bad(res, 'Administrator accounts cannot be deleted from here.');
     const pw = typeof req.body?.password === 'string' ? req.body.password : '';
     const u = get('SELECT * FROM users WHERE id=?', req.user.id);
     if (!auth.rateLimit('del:' + req.user.id, 5, 3600e3)) return bad(res, 'Too many attempts. Try again later.', 429);
-    if (!pw || !auth.verifyPassword(pw, u.password_hash)) return bad(res, 'That password is not correct.', 403);
+    if (!pw || !(await auth.verifyPasswordAsync(pw, u.password_hash))) return bad(res, 'That password is not correct.', 403);
     if (req.body?.confirm !== 'DELETE') return bad(res, 'Type DELETE to confirm.');
     const files = all('SELECT storage_path FROM documents WHERE user_id=?', u.id).map((d) => require('./util').storedPath(d.storage_path)).filter(Boolean);
     run('DELETE FROM users WHERE id=?', u.id); // cascades every scoped record, including gamification
     for (const f of files) { try { fs.unlinkSync(f); } catch {} }
     auth.endSession(req, res);
     res.json({ ok: true });
-  });
+  }));
 };

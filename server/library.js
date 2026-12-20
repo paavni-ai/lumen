@@ -82,6 +82,6 @@ module.exports = function mount(api, H) {
     let mime = INLINE[d.ftype]; if (mime === 'image') mime = imageMime(require('./util').storedPath(d.storage_path) || '');
     if (!mime) return bad(res, 'This file type can only be downloaded.', 415);
     res.set({ 'Content-Type': mime, 'Content-Disposition': 'inline; filename*=UTF-8\'\'' + encodeURIComponent(d.filename), 'X-Content-Type-Options': 'nosniff', 'Content-Security-Policy': "sandbox; default-src 'none'; img-src 'self' data:; style-src 'unsafe-inline'", 'Cache-Control': 'private, no-store' });
-    const fp = require('./util').storedPath(d.storage_path); if (!fp) return bad(res, 'File is missing.', 404); res.sendFile(fp, (e) => { if (e && !res.headersSent) bad(res, 'File is missing.', 404); });
+    const fp = require('./util').storedPath(d.storage_path); if (!fp) return bad(res, 'File is missing.', 404); res.sendFile(fp, { dotfiles: 'allow' }, (e) => { if (e && !res.headersSent) bad(res, 'File is missing.', 404); });
   });
 };
