@@ -18,7 +18,7 @@ export function onboardingView() {
     if (step === 2) { title = 'How you like to study'; sub = 'You can change all of this later in Settings.'; body = [
       ...prefsFields(d),
       h('div', { class: 'stack', style: { gap: '8px' } }, h('b', { class: 'small' }, 'Colour theme'),
-        h('div', { class: 'row wrap' }, THEMES.map(([k, label, col]) => h('button', { type: 'button', class: 'swatch' + (d.theme === k ? ' on' : ''), title: label, 'aria-label': label, style: { background: col }, onclick: (e) => { d.theme = k; S.profile.theme = k; applyTheme(); draw(); } })))) ]; }
+        h('div', { class: 'row wrap' }, THEMES.map(([k, label, col]) => h('button', { type: 'button', 'aria-pressed': String(d.theme === k), class: 'swatch' + (d.theme === k ? ' on' : ''), title: label, 'aria-label': label, style: { background: col }, onclick: (e) => { d.theme = k; S.profile.theme = k; applyTheme(); draw(); } })))) ]; }
     if (step === 3) { title = 'Your subjects'; sub = 'Add the subjects or courses you are taking. You can add more later, or skip this and start from an empty space.'; body = subjectStep(err); }
     if (step === 4) { title = 'What do you want to achieve?'; sub = 'Optional. Lumen shows the gap and the pace you need - never a guaranteed grade.'; body = goalStep(); }
 
@@ -42,7 +42,7 @@ export function onboardingView() {
     const course = h('input', { type: 'text', placeholder: 'e.g. HSC Biology (optional)', maxlength: 150 });
     const exam = h('input', { type: 'date' });
     const list = h('div', { class: 'chips' });
-    const paint = () => list.replaceChildren(...subjects.map((s, i) => h('span', { class: 'chip on' }, s.name + (s.exam_date ? ' - exam ' + s.exam_date : ''), ' ', h('a', { href: '#', 'aria-label': 'Remove ' + s.name, style: { textDecoration: 'none' }, onclick: (e) => { e.preventDefault(); subjects.splice(i, 1); paint(); } }, 'x'))));
+    const paint = () => list.replaceChildren(...subjects.map((s, i) => h('span', { class: 'chip on' }, s.name + (s.exam_date ? ' - exam ' + s.exam_date : ''), ' ', h('button', { type: 'button', class: 'iconbtn', 'aria-label': 'Remove ' + s.name, style: { width: '22px', height: '22px' }, onclick: (e) => { subjects.splice(i, 1); paint(); } }, 'x'))));
     paint();
     return [list, h('div', { class: 'grid g3' }, field('Subject', name), field('Course / unit', course), field('Exam date', exam)),
       h('div', null, h('button', { class: 'btn soft', type: 'button', onclick: () => {

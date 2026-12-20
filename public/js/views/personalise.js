@@ -56,10 +56,10 @@ export function personaliseView() {
     } }, 'Save education settings');
 
     const appearance = section('Appearance', h('div', { class: 'stack' },
-      h('div', null, h('b', { class: 'small' }, 'Theme'), h('div', { class: 'row wrap', style: { marginTop: '8px' } }, THEMES.map(([k, label, col]) => h('button', { class: 'swatch' + (d.theme === k ? ' on' : ''), title: label, 'aria-label': label, style: { background: col }, onclick: async () => { d.theme = k; S.profile.theme = k; applyTheme(); try { await api.put('/api/profile', { theme: k }); } catch (e) { toast(e.message, true); } draw(); } })))),
+      h('div', null, h('b', { class: 'small' }, 'Theme'), h('div', { class: 'row wrap', style: { marginTop: '8px' } }, THEMES.map(([k, label, col]) => h('button', { 'aria-pressed': String(d.theme === k), class: 'swatch' + (d.theme === k ? ' on' : ''), title: label, 'aria-label': label, style: { background: col }, onclick: async () => { d.theme = k; S.profile.theme = k; applyTheme(); try { await api.put('/api/profile', { theme: k }); } catch (e) { toast(e.message, true); } draw(); } })))),
       h('div', null, h('b', { class: 'small' }, 'Accent colour'), h('div', { class: 'row wrap', style: { marginTop: '8px' } },
         h('button', { class: 'chip' + (!S.profile.accent ? ' on' : ''), onclick: async () => { await act(null, () => savePrefs({ accent: null }, 'Using the theme colour.')); draw(); } }, 'Theme default'),
-        ACCENTS.map((c) => h('button', { class: 'swatch' + (S.profile.accent === c ? ' on' : ''), style: { background: c, width: '34px', height: '34px' }, 'aria-label': 'Accent ' + c, onclick: async () => { await act(null, () => savePrefs({ accent: c }, 'Accent updated.')); draw(); } }))))));
+        ACCENTS.map((c) => h('button', { 'aria-pressed': String(S.profile.accent === c), class: 'swatch' + (S.profile.accent === c ? ' on' : ''), style: { background: c, width: '34px', height: '34px' }, 'aria-label': 'Accent ' + c, onclick: async () => { await act(null, () => savePrefs({ accent: c }, 'Accent updated.')); draw(); } }))))));
 
     const prog = section('Progression (XP, quests, badges)', h('div', { class: 'stack' },
       toggleRow('Show progression', 'XP, levels, quests, streaks and badges. Turn it off and they disappear everywhere. Your study records are never affected.', gp.enabled, (v) => saveGame({ enabled: v })),

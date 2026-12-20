@@ -40,11 +40,11 @@ export const section = (title, body, actions, cls) => h('section', { class: 'car
 export const tile = (label, value, sub, tone) => h('div', { class: 'tile' + (tone ? ' ' + tone : '') }, h('span', { class: 'tl' }, label), h('b', { class: 'tv' }, value), sub ? h('span', { class: 'ts' }, sub) : null);
 export const badge = (text, tone) => h('span', { class: 'pill' + (tone ? ' ' + tone : '') }, text);
 export const provenance = (kind) => h('span', { class: 'prov ' + kind, title: kind === 'measured' ? 'Recorded directly from your own answers or entries' : kind === 'calculated' ? 'Calculated from your records with a stated formula' : 'An estimate, not a measurement' }, kind);
-export function tabsBar(tabs, active, base) { return h('nav', { class: 'tabs', 'aria-label': 'Sections' }, tabs.map(([key, label, count]) => h('a', { href: base + '/' + key, class: key === active ? 'on' : '' }, label, count !== undefined && count !== null ? h('span', { class: 'cnt' }, String(count)) : null))); }
+export function tabsBar(tabs, active, base) { return h('nav', { class: 'tabs', 'aria-label': 'Sections' }, tabs.map(([key, label, count]) => h('a', { href: base + '/' + key, class: key === active ? 'on' : '', 'aria-current': key === active ? 'page' : null }, label, count !== undefined && count !== null ? h('span', { class: 'cnt' }, String(count)) : null))); }
 export function seg(options, value, onChange) {
-  const wrap = h('div', { class: 'seg', role: 'tablist' });
-  const paint = (v) => options.forEach(([k], i) => wrap.children[i].classList.toggle('on', k === v));
-  options.forEach(([k, l]) => wrap.append(h('button', { type: 'button', role: 'tab', class: 'segb', onclick: () => { paint(k); onChange(k); } }, l)));
+  const wrap = h('div', { class: 'seg', role: 'group' });
+  const paint = (v) => options.forEach(([k], i) => { wrap.children[i].classList.toggle('on', k === v); wrap.children[i].setAttribute('aria-pressed', String(k === v)); });
+  options.forEach(([k, l]) => wrap.append(h('button', { type: 'button', class: 'segb', onclick: () => { paint(k); onChange(k); } }, l)));
   paint(value); return wrap;
 }
 export const subjectOptions = (subjects, withNone) => [...(withNone ? [['', withNone]] : []), ...subjects.filter((s) => !s.archived).map((s) => [String(s.id), s.name])];

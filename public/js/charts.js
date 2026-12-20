@@ -25,7 +25,7 @@ export function lineChart(points, { w = 560, hgt = 170 } = {}) {
   const x = (i) => pad.l + (points.length === 1 ? iw / 2 : (i / (points.length - 1)) * iw), y = (v) => pad.t + (1 - v) * ih;
   const path = []; let pen = false;
   points.forEach((p, i) => { if (p.y === null || p.y === undefined) { pen = false; return; } path.push((pen ? 'L' : 'M') + x(i).toFixed(1) + ' ' + y(p.y).toFixed(1)); pen = true; });
-  return svg('svg', { viewBox: '0 0 ' + w + ' ' + hgt, class: 'linechart', role: 'img', 'aria-label': 'Line chart' },
+  return svg('svg', { viewBox: '0 0 ' + w + ' ' + hgt, class: 'linechart', role: 'img', 'aria-label': 'Line chart of ' + real.length + ' measured points, from ' + Math.round(real[0].y * 100) + '% to ' + Math.round(real[real.length - 1].y * 100) + '%' },
     [0, 0.25, 0.5, 0.75, 1].map((g) => svg('g', {}, svg('line', { x1: pad.l, x2: w - pad.r, y1: y(g), y2: y(g), stroke: 'var(--line)', 'stroke-width': 1 }), svg('text', { x: pad.l - 6, y: y(g) + 4, 'text-anchor': 'end', 'font-size': 10, fill: 'var(--muted)' }, Math.round(g * 100) + '%'))),
     svg('path', { d: path.join(' '), fill: 'none', stroke: 'var(--accent)', 'stroke-width': 2.6, 'stroke-linejoin': 'round', 'stroke-linecap': 'round' }),
     points.map((p, i) => p.y === null || p.y === undefined ? null : svg('g', {}, svg('circle', { cx: x(i), cy: y(p.y), r: 4, fill: 'var(--surface)', stroke: 'var(--accent)', 'stroke-width': 2.4 }, svg('title', {}, p.label + ': ' + pct(p.y))))),

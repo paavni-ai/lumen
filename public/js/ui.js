@@ -69,25 +69,49 @@ export function icon(name, size = 20) {
 export function toast(msg, bad = false) {
   const t = h('div', { class: 'toast' + (bad ? ' bad' : ''), role: bad ? 'alert' : 'status' }, msg);
   document.getElementById('toasts').append(t);
-  setTimeout(() => t.remove(), bad ? 6000 : 3200);
+  let timer, paused = false;
+  const arm = () => { clearTimeout(timer); timer = setTimeout(() => { if (!paused) t.remove(); else arm(); }, bad ? 10000 : 4500); };
+  t.addEventListener('mouseenter', () => { paused = true; }); t.addEventListener('mouseleave', () => { paused = false; arm(); });
+  arm();
 }
 
+const FOCUSABLE = 'a[href],button:not([disabled]),input:not([disabled]):not([type=hidden]),select:not([disabled]),textarea:not([disabled]),[tabindex]:not([tabindex="-1"])';
+let modalSeq = 0;
+// Accessible dialog (WCAG 2.4.3 / 2.1.2): focus moves in, Tab is trapped, Escape closes, focus returns to the opener.
 export function modal(title, body, { wide } = {}) {
-  const close = () => { scrim.remove(); document.removeEventListener('keydown', onKey); };
-  const onKey = (e) => { if (e.key === 'Escape') close(); };
-  const scrim = h('div', { class: 'scrim', onclick: (e) => { if (e.target === scrim) close(); } },
-    h('div', { class: 'modal', role: 'dialog', 'aria-modal': 'true', 'aria-label': title, style: wide ? { width: 'min(860px,100%)' } : null },
-      h('div', { class: 'row between', style: { marginBottom: '14px' } }, h('h2', null, title), h('button', { class: 'iconbtn', 'aria-label': 'Close', onclick: close }, icon('x'))),
-      body));
+  const opener = document.activeElement, titleId = 'mt' + (++modalSeq);
+  let closed = false;
+  const close = () => {
+    if (closed) return; closed = true;
+    scrim.remove(); document.removeEventListener('keydown', onKey);
+    if (opener && opener.isConnected && typeof opener.focus === 'function') opener.focus();
+  };
+  const items = () => [...dlg.querySelectorAll(FOCUSABLE)].filter((el) => el.offsetParent !== null || el === document.activeElement);
+  const onKey = (e) => {
+    if (e.key === 'Escape') { close(); return; }
+    if (e.key !== 'Tab') return;
+    const f = items(); if (!f.length) { e.preventDefault(); dlg.focus(); return; }
+    const first = f[0], last = f[f.length - 1];
+    if (!dlg.contains(document.activeElement)) { e.preventDefault(); first.focus(); }
+    else if (e.shiftKey && (document.activeElement === first || document.activeElement === dlg)) { e.preventDefault(); last.focus(); }
+    else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
+  };
+  const dlg = h('div', { class: 'modal', role: 'dialog', 'aria-modal': 'true', 'aria-labelledby': titleId, tabindex: '-1', style: wide ? { width: 'min(860px,100%)' } : null },
+    h('div', { class: 'row between', style: { marginBottom: '14px' } }, h('h2', { id: titleId }, title), h('button', { class: 'iconbtn', type: 'button', 'aria-label': 'Close', onclick: close }, icon('x'))),
+    body);
+  const scrim = h('div', { class: 'scrim', onclick: (e) => { if (e.target === scrim) close(); } }, dlg);
   document.addEventListener('keydown', onKey);
   document.body.append(scrim);
+  // first field in the body if there is one, otherwise the dialog itself (so screen readers announce its title)
+  const firstField = body && body.querySelector ? body.querySelector('input:not([type=hidden]),select,textarea') : null;
+  (firstField || dlg).focus();
   return close;
 }
 export function confirmDialog(title, message, confirmLabel = 'Delete') {
   return new Promise((resolve) => {
     const close = modal(title, h('div', { class: 'stack' }, h('p', { class: 'muted' }, message),
       h('div', { class: 'row', style: { justifyContent: 'flex-end' } },
-        h('button', { class: 'btn ghost', onclick: () => { close(); resolve(false); } }, 'Cancel'),
+        h('button', { class: 'btn ghost', type: 'button', onclick: () => { close(); resolve(false); } }, 'Cancel'),
         h('button', { class: 'btn danger', onclick: () => { close(); resolve(true); } }, confirmLabel))));
   });
 }

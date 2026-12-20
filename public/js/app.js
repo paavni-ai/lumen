@@ -36,7 +36,7 @@ async function updateBell() {
   try { const d = await api.get('/api/notifications'); document.querySelectorAll('.bell-n').forEach((b) => { b.textContent = d.unread > 9 ? '9+' : String(d.unread); b.classList.toggle('hidden', !d.unread); }); } catch {}
 }
 function moreSheet() {
-  const body = h('div', { class: 'moregrid' }, ORDER.map((k) => { const d = DEPTS[k]; return h('a', { href: d.href, class: 'more-i', style: { '--dept': d.color, '--dept-soft': d.soft }, onclick: () => close() }, h('span', { class: 'ni' }, icon(d.icon, 22)), d.label); }),
+  const body = h('div', { class: 'moregrid' }, ORDER.map((k) => { const d = DEPTS[k]; return h('a', { href: d.href, class: 'more-i', 'aria-current': location.hash.startsWith(d.href) && d.href !== '#/' || (d.href === '#/' && (location.hash === '' || location.hash === '#/')) ? 'page' : null, style: { '--dept': d.color, '--dept-soft': d.soft }, onclick: () => close() }, h('span', { class: 'ni' }, icon(d.icon, 22)), d.label); }),
     h('a', { href: '#/quests', class: 'more-i', style: { '--dept': '#7c5cff', '--dept-soft': '#ece8ff' }, onclick: () => close() }, h('span', { class: 'ni' }, icon('flame', 22)), 'Quests'),
     S.user.role === 'admin' ? h('a', { href: '#/admin', class: 'more-i', onclick: () => close() }, h('span', { class: 'ni' }, icon('user', 22)), 'Admin') : null);
   const close = modal('All departments', body);
@@ -54,9 +54,9 @@ function shell(active, content) {
           h('button', { class: 'iconbtn', 'aria-label': 'Sign out', title: 'Sign out', onclick: async () => { await api.post('/api/auth/logout'); S.user = null; G.summary = null; location.hash = '#/login'; location.reload(); } }, icon('logout', 18))))));
   const top = h('div', { class: 'topbar' }, h('a', { class: 'brand', href: '#/', style: { padding: 0, fontSize: '1.2rem' } }, h('div', { class: 'logo', style: { width: '30px', height: '30px' } }, icon('spark', 17)), 'Lumen'),
     h('div', { class: 'row' }, h('div', { id: 'xpchip-m' }), h('button', { class: 'iconbtn bellbtn', 'aria-label': 'Reminders', onclick: openNotifications }, icon('alert', 20), h('span', { class: 'bell-n hidden' }))));
-  const bar = h('nav', { class: 'tabbar', 'aria-label': 'Main' }, MOBILE.map((k) => { const x = DEPTS[k]; return h('a', { href: x.href, class: k === active ? 'on' : '', style: { '--dept': x.color, '--dept-soft': x.soft } }, icon(x.icon, 21), x.label.replace('Academic ', '').replace('Study ', 'Study').split(' ')[0]); }),
-    h('button', { class: 'tabmore', onclick: moreSheet, 'aria-label': 'More departments' }, icon('menu', 21), 'More'));
-  return h('div', { class: 'shell', style: { '--dept': d.color, '--dept-soft': d.soft } }, side, h('div', { class: 'content' }, top, h('main', { class: 'main', id: 'main' }, content)), bar);
+  const bar = h('nav', { class: 'tabbar', 'aria-label': 'Main' }, MOBILE.map((k) => { const x = DEPTS[k]; return h('a', { href: x.href, class: k === active ? 'on' : '', 'aria-current': k === active ? 'page' : null, style: { '--dept': x.color, '--dept-soft': x.soft } }, icon(x.icon, 21), x.label.replace('Academic ', '').replace('Study ', 'Study').split(' ')[0]); }),
+    h('button', { class: 'tabmore', type: 'button', 'aria-haspopup': 'dialog', onclick: moreSheet, 'aria-label': 'More departments' }, icon('menu', 21), 'More'));
+  return h('div', { class: 'shell', style: { '--dept': d.color, '--dept-soft': d.soft } }, h('a', { class: 'skip', href: '#main', onclick: (e) => { e.preventDefault(); const m = document.getElementById('main'); m.setAttribute('tabindex', '-1'); m.focus(); } }, 'Skip to content'), side, h('div', { class: 'content' }, top, h('main', { class: 'main', id: 'main' }, content)), bar);
 }
 
 // route table: first path segment -> department + lazy view loader
