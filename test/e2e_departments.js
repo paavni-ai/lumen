@@ -719,5 +719,5 @@ run('suiteA', async (t) => {
   }
 
   // ---------------------------------------------------------------- Not built yet: recorded, never counted as passing
-  console.log('TODO  NFR-08 performance targets are not yet agreed or measured (the NFR-09 backup/restore drill is covered by test/backup.test.js)');
+  console.log('TODO  NFR-08 targets are not yet agreed (baseline measured by scripts/perf-baseline.js; proposal in docs/BRD-v2.2-proposed-changes.md)');
 });
