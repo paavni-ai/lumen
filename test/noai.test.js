@@ -14,9 +14,9 @@ test('without an AI key: text is still extracted/searchable, honest status, tuto
   assert.equal(txt.status, 'ready'); assert.equal(txt.ai_analysed, false); assert.match(txt.status_detail, /AI key/);
   assert.equal(img.status, 'needs_ai');
   const chat = await a.post('/api/subjects/' + s.id + '/chat', { message: 'What is F=ma?' });
-  assert.equal(chat.status, 503); assert.match(chat.body.error, /not configured/);
+  assert.equal(chat.status, 503); assert.match(chat.body.error, /switched off/);
   assert.equal((await a.get('/api/me')).body.ai.configured, false);
-  const dg = await a.post('/api/subjects/' + s.id + '/diagnostics'); assert.equal(dg.status, 503); assert.match(dg.body.error, /not configured/);
+  const dg = await a.post('/api/subjects/' + s.id + '/diagnostics'); assert.equal(dg.status, 503); assert.match(dg.body.error, /switched off/);
   assert.equal((await a.put('/api/checkin', { likert: { focus: 3 } })).status, 200);
   assert.equal(r.status, 201);
 });

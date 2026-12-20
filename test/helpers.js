@@ -52,7 +52,7 @@ function startMockAI() {
 async function boot({ ai = true, provider = process.env.TEST_PROVIDER || 'anthropic' } = {}) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'lumen-test-'));
   process.env.LUMEN_DATA_DIR = dir;
-  process.env.ANTHROPIC_API_KEY = ''; process.env.GROQ_API_KEY = ''; process.env.AI_PROVIDER = provider;
+  process.env.ANTHROPIC_API_KEY = ''; process.env.GROQ_API_KEY = ''; process.env.AI_PROVIDER = provider; process.env.AI_ENABLED = ai ? '1' : '';
   let mock;
   if (ai) {
     mock = await startMockAI();

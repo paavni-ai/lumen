@@ -69,7 +69,7 @@ module.exports = function mount(api, H) {
 
   api.post('/subjects/:id/flashcards/generate', wrap(async (req, res) => {
     const s = ownSubject(req, res); if (!s) return;
-    if (!ai.configured()) return bad(res, 'Generating flashcards needs the AI service, which is not configured yet. You can still write cards by hand.', 503);
+    if (!ai.configured()) return bad(res, ai.notConfiguredMessage('Generating flashcards') + ' You can still write cards by hand.', 503);
     const topic = str(req.body.topic, 120), count = Math.max(3, Math.min(25, Number(req.body.count) || 10));
     const difficulty = ['easy', 'medium', 'hard', 'mixed'].includes(req.body.difficulty) ? req.body.difficulty : 'mixed';
     let src = topic ? search(req.user.id, topic, { subjectId: s.id, limit: 8 }) : all('SELECT c.id, c.document_id, c.unit, c.text, d.filename, d.unit_label FROM chunks c JOIN documents d ON d.id=c.document_id WHERE c.user_id=? AND c.subject_id=? ORDER BY RANDOM() LIMIT 8', req.user.id, s.id);

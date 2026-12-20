@@ -31,6 +31,8 @@ Passwords: scrypt. Sessions: random token, only its SHA-256 stored, HttpOnly Sam
 
 ## AI providers
 
+AI is **off by default** (BRD v2.1, OD-12). The whole core product runs without it. To allow the optional AI features (tutor, diagnostic, card generation, scan reading) set `AI_ENABLED=1` in `.env`, choose a provider and key below, and restart. With the flag off no provider is ever contacted, even if a key is present (tested in `test/aiflag.test.js`).
+
 All AI calls go through `server/ai.js`, which hands them to a provider adapter in `server/providers/`. Pick one with `AI_PROVIDER` in `.env` (default `anthropic`), then restart.
 
 | Provider | `AI_PROVIDER` | Key variable | Default model | Images | Scanned PDFs |

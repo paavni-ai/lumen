@@ -7,13 +7,17 @@ const FENCE = String.fromCharCode(96).repeat(3);
 
 const selectedId = () => (process.env.AI_PROVIDER || DEFAULT).trim().toLowerCase();
 const active = () => PROVIDERS[selectedId()] || null;
-const configured = () => { const p = active(); return Boolean(p && p.keyPresent()); };
+// Feature flag (BRD OD-12 / NFR-12): AI is OFF unless the operator sets AI_ENABLED=1. Read at call time so it can be tested.
+// With the flag off no provider is ever contacted, whatever keys are present, and the core product is unaffected.
+const enabled = () => /^(1|true|yes|on)$/i.test(String(process.env.AI_ENABLED || '').trim());
+const configured = () => { const p = active(); return Boolean(enabled() && p && p.keyPresent()); };
 
 // Evidence of a real round trip, per provider. "connected" is never claimed without one.
 const last = {};
 const record = (id, model, ok, ms, err, kind) => { last[id] = { ok, at: new Date().toISOString(), ms, model, error: ok ? null : err, kind }; };
 
 function notConfiguredMessage(what = 'This feature') {
+  if (!enabled()) return what + ' is an optional AI feature and AI is switched off on this server. Everything else in Lumen works without it.';
   const id = selectedId(), p = PROVIDERS[id];
   if (!p) return what + ' needs the AI service, but AI_PROVIDER="' + id + '" is not a known provider. Use one of: ' + Object.keys(PROVIDERS).join(', ') + '.';
   return what + ' needs the AI service, which is not configured. Set ' + p.keyVar + ' in the server .env file (provider: ' + p.label + ') and restart.';
@@ -29,6 +33,7 @@ async function runProvider(p, opts, kind) {
   } catch (e) { record(p.id, p.model(), false, Date.now() - t0, e.message, kind); throw e; }
 }
 async function complete(opts) {
+  if (!enabled()) throw new AIError(notConfiguredMessage(), 503, 'ai_disabled');
   const p = active();
   if (!p || !p.keyPresent()) throw new AIError(notConfiguredMessage(), 503, 'ai_not_configured');
   return runProvider(p, opts, 'request');
@@ -48,6 +53,7 @@ async function completeJSON(opts) {
 
 // Real connectivity check: one tiny request. Pass a provider id to test one that is not active (nothing is switched).
 async function test(id) {
+  if (!enabled()) return { ok: false, provider: id || selectedId(), error: 'AI is switched off (AI_ENABLED is not set). Nothing was sent.', made_request: false, code: 'ai_disabled' };
   const p = PROVIDERS[String(id || selectedId()).toLowerCase()];
   if (!p) return { ok: false, provider: id, error: 'Unknown provider.', made_request: false };
   if (!p.keyPresent()) return { ok: false, provider: p.id, label: p.label, error: 'No API key: set ' + p.keyVar + ' in the server .env file and restart. Nothing was sent.', made_request: false };
@@ -66,10 +72,10 @@ function describe(p) {
 }
 function status() {
   const p = active();
-  return { provider: selectedId(), valid: Boolean(p), configured: configured(), label: p ? p.label : null, model: p ? p.model() : null, setup: notConfiguredMessage('AI features'),
-    state: !p ? 'invalid_provider' : describe(p).state, providers: Object.values(PROVIDERS).map(describe), switch_help: 'Set AI_PROVIDER to ' + Object.keys(PROVIDERS).join(' or ') + ' in the server .env file and restart.' };
+  return { enabled: enabled(), provider: selectedId(), valid: Boolean(p), configured: configured(), label: p ? p.label : null, model: p ? p.model() : null, setup: notConfiguredMessage('AI features'),
+    state: !enabled() ? 'disabled' : !p ? 'invalid_provider' : describe(p).state, providers: Object.values(PROVIDERS).map(describe), switch_help: 'Set AI_PROVIDER to ' + Object.keys(PROVIDERS).join(' or ') + ' in the server .env file and restart.' };
 }
 // Safe subset for ordinary users: no keys, no URLs.
-const publicStatus = () => { const p = active(); return { configured: configured(), provider: selectedId(), label: p ? p.label : null, setup: notConfiguredMessage('This feature'), vision: supports('vision'), pdf: supports('pdf') }; };
+const publicStatus = () => { const p = active(); return { enabled: enabled(), configured: configured(), provider: selectedId(), label: p ? p.label : null, setup: notConfiguredMessage('This feature'), vision: supports('vision'), pdf: supports('pdf') }; };
 
-module.exports = { complete, completeJSON, configured, AIError, parseJSON, status, publicStatus, test, notConfiguredMessage, supports, PROVIDERS };
+module.exports = { enabled, complete, completeJSON, configured, AIError, parseJSON, status, publicStatus, test, notConfiguredMessage, supports, PROVIDERS };

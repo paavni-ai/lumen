@@ -38,7 +38,7 @@ export async function adminView() {
   return root;
 }
 
-const STATE = { connected: ['good', 'Connected - verified'], unverified: ['warn', 'Key present, not yet tested'], error: ['bad', 'Last request failed'], no_key: ['', 'No API key'], invalid_provider: ['bad', 'Unknown provider'] };
+const STATE = { connected: ['good', 'Connected - verified'], unverified: ['warn', 'Key present, not yet tested'], error: ['bad', 'Last request failed'], no_key: ['', 'No API key'], disabled: ['', 'AI switched off (AI_ENABLED not set)'], invalid_provider: ['bad', 'Unknown provider'] };
 function aiPanel() {
   const box = h('div', { class: 'card stack', style: { gap: '14px' } }, h('div', { class: 'spinner' }));
   async function paint() {
