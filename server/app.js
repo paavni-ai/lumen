@@ -33,7 +33,7 @@ const bad = (res, msg, code = 400) => res.status(code).json({ error: msg });
 const str = (v, max = 300) => (typeof v === 'string' ? v.trim().slice(0, max) : '');
 const num = (v) => (v === '' || v === null || v === undefined || isNaN(Number(v)) ? null : Number(v));
 const isDate = (v) => typeof v === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v) && !isNaN(Date.parse(v));
-const THEMES = ['lavender', 'pink', 'blue', 'mint', 'peach', 'butter', 'minimal', 'dark'];
+const THEMES = ['lavender', 'pink', 'blue', 'mint', 'peach', 'butter', 'minimal', 'dark', 'auto'];   // auto = follow the device (lavender / dark)
 const parse = (s, d) => { try { return JSON.parse(s); } catch { return d; } };
 
 // ---------- auth ----------
@@ -102,6 +102,7 @@ require('./session').mount(api, H);
 require('./search').mount(api, H);
 require('./calfeed').mount(api, H);
 require('./cardsio').mount(api, H);
+require('./countdown').mount(api, H);
 api.put('/prefs', (req, res) => {
   const cur = parse(get('SELECT prefs FROM profiles WHERE user_id=?', req.user.id)?.prefs, {}), b = req.body || {}, nx = { ...cur };
   if ('notify' in b) nx.notify = !!b.notify;

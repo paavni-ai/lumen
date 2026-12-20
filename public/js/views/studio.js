@@ -31,10 +31,14 @@ function notesTab(openId, sid) {
   async function loadList() {
     let r; try { r = await api.get('/api/notes?x=1' + (sid ? '&subject_id=' + sid : '') + (search ? '&q=' + encodeURIComponent(search) : '')); } catch (e) { listBox.replaceChildren(h('p', { class: 'err' }, e.message)); return; }
     const input = h('input', { type: 'text', placeholder: 'Search notes', value: search, 'aria-label': 'Search notes', onkeydown: (e) => { if (e.key === 'Enter') { search = e.target.value.trim(); loadList(); } } });
-    listBox.replaceChildren(h('div', { class: 'row' }, input, h('button', { class: 'btn', onclick: () => newNote() }, icon('plus', 16), 'New')),
+    listBox.replaceChildren(h('div', { class: 'row' }, input, h('button', { class: 'btn', onclick: () => newNote() }, icon('plus', 16), 'New'), h('button', { class: 'btn ghost', type: 'button', onclick: () => pickTemplate() }, 'From template')),
       h('div', { class: 'notelist' }, r.notes.length ? r.notes.map((n) => h('a', { class: 'noteitem' + (n.id === openId ? ' on' : ''), href: '#/studio/notes/' + n.id + (sid ? '?subject=' + sid : '') }, h('b', null, n.pinned ? '★ ' + n.title : n.title), h('small', null, [subjectName(n.subject_id), n.words + ' words', ago(n.updated_at)].filter(Boolean).join(' - ')))) : h('p', { class: 'muted small' }, search ? 'No notes match that search.' : 'No notes yet.')));
   }
-  async function newNote() { try { const subjectId = sid || (S.subjects.find((s) => !s.archived) || {}).id; const r = await api.post('/api/notes', { title: 'Untitled note', body: '', subject_id: subjectId }); location.hash = '#/studio/notes/' + r.note.id + (sid ? '?subject=' + sid : ''); } catch (e) { toast(e.message, true); } }
+  async function pickTemplate() {
+    const { TEMPLATES } = await import('../templates.js');
+    const close = modal('Start from a template', h('div', { class: 'tpl-grid' }, TEMPLATES.map((t) => h('button', { class: 'tpl card flat', type: 'button', onclick: () => { close(); newNote(t); } }, h('b', null, t.name), h('span', { class: 'small muted' }, t.desc)))), { wide: true });
+  }
+  async function newNote(tpl) { try { const subjectId = sid || (S.subjects.find((s) => !s.archived) || {}).id; const r = await api.post('/api/notes', { title: tpl ? tpl.title : 'Untitled note', body: tpl ? tpl.body : '', subject_id: subjectId }); location.hash = '#/studio/notes/' + r.note.id + (sid ? '?subject=' + sid : ''); } catch (e) { toast(e.message, true); } }
   async function openNote(id) {
     editBox.replaceChildren(h('div', { class: 'empty' }, h('div', { class: 'spinner', style: { margin: '0 auto' } })));
     try {

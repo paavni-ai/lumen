@@ -5,11 +5,14 @@ import { DEPTS } from './kit.js';
 import { installApiHook, refreshGame, paintChip, G } from './game.js';
 import { companionNode, companionRoute, companionEnabled } from './companion.js';
 import { openSearch, installSearchShortcut } from './search.js';
+import { installShortcuts, showShortcuts } from './shortcuts.js';
+import { installReminders } from './reminders.js';
 import { authView } from './views/auth.js';
 import { onboardingView } from './views/onboarding.js';
 
 installApiHook(api);
 installSearchShortcut();
+installShortcuts();
 const app = document.getElementById('app');
 let seq = 0;
 
@@ -55,6 +58,7 @@ function shell(active, content) {
     h('div', { class: 'foot' }, h('div', { id: 'compslot' }), h('div', { id: 'xpchip' }),
       h('div', { class: 'row between', style: { padding: '10px 6px 0' } }, h('span', { class: 'small', style: { fontWeight: 600, overflow: 'hidden', textOverflow: 'ellipsis' } }, S.user.name),
         h('div', { class: 'row', style: { gap: '2px' } },
+          h('button', { class: 'iconbtn', type: 'button', 'aria-label': 'Keyboard shortcuts', title: 'Keyboard shortcuts (?)', onclick: () => showShortcuts() }, h('span', { 'aria-hidden': 'true', style: { fontWeight: 800 } }, '?')),
           h('button', { class: 'iconbtn bellbtn', 'aria-label': 'Reminders', title: 'Reminders', onclick: openNotifications }, icon('alert', 18), h('span', { class: 'bell-n hidden' })),
           h('button', { class: 'iconbtn', 'aria-label': 'Sign out', title: 'Sign out', onclick: async () => { await api.post('/api/auth/logout'); S.user = null; G.summary = null; location.hash = '#/login'; location.reload(); } }, icon('logout', 18))))));
   const top = h('div', { class: 'topbar' }, h('a', { class: 'brand', href: '#/', style: { padding: 0, fontSize: '1.2rem' } }, h('div', { class: 'logo', style: { width: '30px', height: '30px' } }, icon('spark', 17)), 'Lumen'),
@@ -117,7 +121,7 @@ async function route() {
     placeCompanion(key || 'home');
     paintChip(); const chip = document.getElementById('xpchip'), chipM = document.getElementById('xpchip-m');
     if (chipM && G.summary && G.summary.prefs.enabled) chipM.append(h('a', { href: '#/quests', class: 'mchip' }, icon('flame', 14), G.summary.streak.current + ' | Lv ' + G.summary.level.n));
-    updateBell();
+    updateBell(); installReminders();
   } catch (e) {
     if (e.status === 404) return put(shell('home', h('div', { class: 'empty' }, h('h3', null, 'We could not find that'), h('p', null, e.message), h('a', { class: 'btn soft', href: '#/' }, 'Back to Home'))));
     put(h('div', { class: 'boot' }, h('div', { class: 'stack', style: { textAlign: 'center', alignItems: 'center' } }, h('h2', null, 'Something went wrong'), h('p', { class: 'muted' }, e.message), h('button', { class: 'btn', onclick: () => location.reload() }, 'Reload'))));

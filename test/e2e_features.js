@@ -157,4 +157,57 @@ run('features', async (t) => {
     t.eq(t.errors(page), [], 'MQUIZ no console errors');
   }
 
+  // ---------------------------------------------------------------- Extras
+  {
+    const page = await t.page(); await t.signup(page, 'extras@example.com');
+    const plus = (n) => { const d = new Date(); d.setDate(d.getDate() + n); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); };
+    const s = (await API(page, 'POST', '/api/subjects', { name: 'Physics' })).body.subject;
+    await API(page, 'PUT', '/api/subjects/' + s.id, { exam_date: plus(12) });
+    await API(page, 'POST', '/api/tasks', { title: 'Mock paper', due_date: plus(4), subject_id: s.id });
+    await page.reload(); await page.waitForSelector('main#main');
+    // note templates
+    await page.goto(t.env.base + '/#/studio/notes'); await page.waitForSelector('button:has-text("From template")');
+    await page.click('button:has-text("From template")'); await page.waitForSelector('.tpl');
+    t.eq(await page.$$eval('.tpl b', (x) => x.map((y) => y.textContent)), ['Blank', 'Cornell notes', 'Lecture notes', 'Essay plan', 'Lab report', 'Topic revision'], 'EXTRA six note templates to choose from');
+    await page.click('.tpl:has-text("Cornell notes")'); await page.waitForSelector('input[aria-label="Note title"]');
+    const notes = (await API(page, 'GET', '/api/notes')).body.notes;
+    t.check(notes.some((n) => n.title === 'Cornell notes'), 'EXTRA a Cornell note is created');
+    const full = (await API(page, 'GET', '/api/notes/' + notes.find((n) => n.title === 'Cornell notes').id)).body.note.body;
+    t.check(/<h2>Cues and questions<\/h2>/.test(full) && /<h2>Summary<\/h2>/.test(full), 'EXTRA the template structure survives the server sanitiser');
+    // shortcuts help + go-to keys
+    await page.click('main .ph-dept'); await page.keyboard.press('Shift+?'); await page.waitForSelector('.modal .shortcuts');
+    t.check(/Search everything/.test(await page.textContent('.modal .shortcuts')), 'EXTRA ? opens the keyboard shortcuts list');
+    await page.keyboard.press('Escape'); await page.waitForSelector('.modal', { state: 'detached' });
+    await page.keyboard.press('g'); await page.keyboard.press('t'); await page.waitForURL(/#\/session/);
+    t.check(true, 'EXTRA g then t goes to Today\'s session');
+    await page.goto(t.env.base + '/#/studio/notes'); await page.waitForSelector('button:has-text("From template")');
+    await page.click('button:has-text("New")'); await page.waitForSelector('input[aria-label="Note title"]');
+    await page.focus('input[aria-label="Note title"]'); await page.keyboard.type('?g');
+    t.check(!(await page.locator('.modal .shortcuts').count()) && /notes/.test(page.url()), 'EXTRA shortcuts never fire while typing');
+    // exam countdown
+    await page.goto(t.env.base + '/#/academics/' + s.id); await page.waitForSelector('a:has-text("Exam countdown")');
+    await page.click('a:has-text("Exam countdown")'); await page.waitForSelector('.countdown-hero');
+    t.check(/12 days to go/.test(await page.textContent('.countdown-hero')), 'EXTRA the countdown shows 12 days to go');
+    t.check(/Mock paper/.test(await t.text(page, 'main')), 'EXTRA it lists what is due before the exam');
+    // match my device: dark scheme on the device -> dark theme, light -> lavender, switching live
+    await API(page, 'PUT', '/api/profile', { theme: 'auto' });
+    await page.emulateMedia({ colorScheme: 'dark' }); await page.reload(); await page.waitForSelector('main#main');
+    const darkT = await page.getAttribute('html', 'data-theme');
+    await page.emulateMedia({ colorScheme: 'light' }); await page.waitForTimeout(200);
+    t.eq([darkT, await page.getAttribute('html', 'data-theme')], ['dark', 'lavender'], 'EXTRA "Match my device" follows the device and switches live');
+    await API(page, 'PUT', '/api/profile', { theme: 'lavender' });
+    // browser reminders: opt-in, granted -> a real Notification for a NEW reminder only, once
+    const ctx = page.context(); await ctx.grantPermissions(['notifications']);
+    await page.addInitScript(() => { window.__notes = []; const N = window.Notification; window.Notification = function (title, opts) { window.__notes.push(title); return { close() {} }; }; window.Notification.permission = 'granted'; window.Notification.requestPermission = async () => 'granted'; void N; });
+    await page.reload(); await page.goto(t.env.base + '/#/settings'); await page.waitForSelector('button:has-text("Turn on pop-ups")');
+    await page.click('button:has-text("Turn on pop-ups")'); await page.waitForSelector('button:has-text("Turn off pop-ups")');
+    const before = await page.evaluate(() => window.__notes.length);
+    await API(page, 'POST', '/api/tasks', { title: 'Essay due soon', due_date: plus(1), subject_id: s.id });
+    await page.evaluate(() => import('/js/reminders.js').then((m) => m.checkReminders()));
+    await page.evaluate(() => import('/js/reminders.js').then((m) => m.checkReminders()));
+    const shown = await page.evaluate(() => window.__notes);
+    t.check(before === 0 && shown.filter((x) => /Essay due soon/.test(x)).length === 1, 'EXTRA turning pop-ups on shows nothing old; a new reminder pops up exactly once (' + JSON.stringify(shown) + ')');
+    t.eq(t.errors(page), [], 'EXTRA no console errors');
+  }
+
 });

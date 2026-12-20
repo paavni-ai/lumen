@@ -6,7 +6,10 @@ export function runCleanups() { while (cleanups.length) { try { cleanups.pop()()
 export const go = (hash) => { if (location.hash === hash) window.dispatchEvent(new HashChangeEvent('hashchange')); else location.hash = hash; };
 export function applyTheme() {
   const r = document.documentElement;
-  r.dataset.theme = (S.profile && S.profile.theme) || 'lavender';
+  const chosen = (S.profile && S.profile.theme) || 'lavender';
+  const dark = window.matchMedia && matchMedia('(prefers-color-scheme: dark)').matches;
+  r.dataset.theme = chosen === 'auto' ? (dark ? 'dark' : 'lavender') : chosen;
+  r.dataset.themeChoice = chosen;
   const a = S.profile && S.profile.accent;
   if (a && /^#[0-9a-fA-F]{6}$/.test(a)) {
     r.style.setProperty('--accent', a); r.style.setProperty('--accent-soft', 'color-mix(in srgb, ' + a + ' 15%, var(--surface))');
@@ -24,3 +27,6 @@ export const DOTS = ['var(--lav)', 'var(--pink)', 'var(--blue)', 'var(--mint)', 
 export const dotFor = (id) => DOTS[id % DOTS.length];
 export const SUBJECT_COLORS = ['#7c5cff', '#ff5fa2', '#2f7bff', '#12b886', '#ff9a1f', '#f2b705', '#f0544f', '#6b7a99'];
 export const colorOf = (s) => (s && s.color) || SUBJECT_COLORS[((s && s.id) || 0) % SUBJECT_COLORS.length];
+
+// 'Match my device': switch live when the device switches between light and dark
+if (window.matchMedia) matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => { if (S.profile && S.profile.theme === 'auto') applyTheme(); });

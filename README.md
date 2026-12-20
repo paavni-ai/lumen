@@ -86,3 +86,13 @@ Sign-up requires confirming the learner is 13 or older and has read the privacy 
 - **Play** (`#/play`): gamified quizzes built from your own flashcards and multiple-choice questions (Quick, Speed, Boss battle against Grumble the Gloomcloud), and three break games (Bubble Pop, Memory Match, Breathing Buddy). Quizzes give a small capped XP award; games give none.
 - **Lumi**: an optional companion on a mini screen in the sidebar that reacts to your real progress. Turn it off in Personalisation.
 - **Effects**: confetti, count-ups, a level-up moment and gentle hover/press motion. All of it switches off with Reduce motion (OS or Personalisation); Quiet mode removes celebrations.
+
+## Study tools added in round 3
+- **Today's session** (`#/session`, card on Home): a short ordered plan from what is due - cards, mistakes, tasks, one weak topic - that ticks off from real activity.
+- **Search everything**: Ctrl/Cmd+K or `/` (also the sidebar Search button) across notes, cards, files, questions, tasks, mistakes and journal.
+- **Flashcards CSV**: Study Studio > Flashcards > Import CSV (with preview) and Export CSV.
+- **Calendar feed**: Personalisation > Calendar link - a private, revocable read-only subscription for Google, Apple or Outlook Calendar.
+- **Mistake quiz**: Play > Mistake quiz (or Museum > Quiz me on my mistakes); answers count toward resolving mistakes.
+- **Printable sheets**: formulas, a note, or a topic's cards as a print/PDF page (`#/print/...`).
+- **Extras**: note templates, a "Match my device" theme, `?` for keyboard shortcuts (and `g` then a letter to jump), a per-subject exam countdown, and opt-in browser pop-up reminders while Lumen is open.
+`npm run test:e2e` now runs all five browser suites.

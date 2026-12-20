@@ -8,7 +8,7 @@ let axePath = process.env.AXE_PATH;
 if (!axePath) { try { axePath = require.resolve('axe-core/axe.min.js'); } catch { console.error('axe-core not found. Run: npm i --no-save axe-core   (or set AXE_PATH)'); process.exit(2); } }
 const AXE = fs.readFileSync(axePath, 'utf8');
 const { run } = require(path.join(root, 'test/e2e_lib'));
-const ROUTES = ['', 'academics', 'studio', 'studio/cards', 'studio/mistakes', 'studio/museum', 'studio/journal', 'exams', 'planner', 'planner/week', 'planner/forecast', 'performance', 'performance/mastery', 'performance/dna', 'library', 'focus', 'settings', 'quests', 'play', 'play/games', 'play/games/memory', 'play/games/bubbles', 'play/games/breathe'];
+const ROUTES = ['', 'academics', 'studio', 'studio/cards', 'studio/mistakes', 'studio/museum', 'studio/journal', 'exams', 'planner', 'planner/week', 'planner/forecast', 'performance', 'performance/mastery', 'performance/dna', 'library', 'focus', 'settings', 'quests', 'play', 'play/games', 'play/games/memory', 'play/games/bubbles', 'play/games/breathe', 'session'];
 run('axescan', async (t) => {
   const page = await t.page({ width: 1280, height: 900 }, { bypassCSP: true });   // test browser only: lets the axe script run
   await t.signup(page, 'axe@example.com');
@@ -22,7 +22,7 @@ run('axescan', async (t) => {
   await t.api(page, 'POST', '/api/tasks', { title: 'Lab report', subject_id: s.id, due_date: new Date().toISOString().slice(0, 10) });
   await t.api(page, 'POST', '/api/journal', { body: 'Good session.' });
   await page.reload();
-  const routes = [...ROUTES, 'academics/' + s.id, 'academics/' + s.id + '/map', 'academics/' + s.id + '/vault'];
+  const routes = [...ROUTES, 'academics/' + s.id, 'academics/' + s.id + '/map', 'academics/' + s.id + '/vault', 'academics/' + s.id + '/countdown', 'print/reference/' + s.id, 'print/cards/' + s.id];
   const found = new Map();
   for (const theme of ['lavender', 'dark']) {
     await t.api(page, 'PUT', '/api/profile', { theme });

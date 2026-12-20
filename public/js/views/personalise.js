@@ -79,7 +79,8 @@ export function personaliseView() {
 
     const notify = section('Reminders', h('div', { class: 'stack' },
       toggleRow('In-app reminders', 'A reminder appears under the bell when a task, exam or event you added is coming up. They are generated from your own dates only.', prefs.notify !== false, async (v) => { await act(null, () => savePrefs({ notify: v }, v ? 'Reminders on.' : 'Reminders off.')); draw(); }),
-      field('How many days ahead', (() => { const s = h('select', null, [0, 1, 2, 3, 5, 7, 14].map((n) => h('option', { value: n, selected: (prefs.lead_days ?? 2) === n }, n === 0 ? 'On the day' : n + ' day' + (n === 1 ? '' : 's') + ' before'))); s.onchange = () => act(null, () => savePrefs({ lead_days: Number(s.value) }, 'Saved.')); return s; })())));
+      field('How many days ahead', (() => { const s = h('select', null, [0, 1, 2, 3, 5, 7, 14].map((n) => h('option', { value: n, selected: (prefs.lead_days ?? 2) === n }, n === 0 ? 'On the day' : n + ' day' + (n === 1 ? '' : 's') + ' before'))); s.onchange = () => act(null, () => savePrefs({ lead_days: Number(s.value) }, 'Saved.')); return s; })()),
+      browserReminders()));
 
     const edu = section('Your education', h('div', { class: 'stack' }, field('Display name', h('input', { type: 'text', value: name, maxlength: 80, oninput: (e) => (name = e.target.value) })), educationFields(d, draw), examFields(d), prefsFields(d),
       err, h('div', null, save)));
@@ -92,4 +93,21 @@ export function personaliseView() {
   }
   draw(); loadRest();
   return root;
+}
+
+// Browser pop-ups for the same reminders, opt-in and per browser (the permission belongs to this browser, not the account)
+function browserReminders() {
+  const box = h('div', { class: 'stack', style: { gap: '6px' } });
+  const paint = async () => {
+    const R = await import('../reminders.js');
+    const perm = R.permission(), on = R.enabled();
+    const msg = perm === 'unsupported' ? 'This browser cannot show pop-up notifications.' : perm === 'denied' ? 'Notifications are blocked for Lumen in this browser. Allow them in the browser\'s site settings, then come back.'
+      : on ? 'On in this browser. While Lumen is open, new reminders also pop up (at most three at a time).' : 'Off. Pop-ups only appear while Lumen is open in this browser; nothing is sent by email or to your phone.';
+    box.replaceChildren(h('b', { class: 'small' }, 'Pop-up reminders in this browser'), h('p', { class: 'muted small', style: { margin: 0 } }, msg),
+      perm === 'unsupported' || perm === 'denied' ? h('span') : h('div', null, on
+        ? h('button', { class: 'btn sm ghost', type: 'button', onclick: () => { R.disableReminders(); toast('Pop-ups off in this browser.'); paint(); } }, 'Turn off pop-ups')
+        : h('button', { class: 'btn sm soft', type: 'button', onclick: async () => { const p = await R.enableReminders(); toast(p === 'granted' ? 'Pop-ups on in this browser.' : 'Notifications were not allowed.', p !== 'granted'); paint(); } }, 'Turn on pop-ups')));
+  };
+  paint();
+  return box;
 }

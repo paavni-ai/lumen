@@ -27,7 +27,7 @@ export const COUNTRIES = {
 export const LEVELS = ['Year 7', 'Year 8', 'Year 9', 'Year 10', 'Year 11', 'Year 12', 'Year 13', 'University - 1st year', 'University - 2nd year', 'University - 3rd year', 'University - 4th year+', 'Postgraduate', 'Other'];
 export const THEMES = [
   ['lavender', 'Lavender', '#b9aefc'], ['pink', 'Pastel pink', '#f4b3cd'], ['blue', 'Baby blue', '#a9cdf5'], ['mint', 'Mint', '#a6e0c6'],
-  ['peach', 'Peach', '#f7bf9d'], ['butter', 'Butter yellow', '#f3e19a'], ['minimal', 'Neutral minimal', '#d8d6d2'], ['dark', 'Dark mode', '#2a2639'],
+  ['peach', 'Peach', '#f7bf9d'], ['butter', 'Butter yellow', '#f3e19a'], ['minimal', 'Neutral minimal', '#d8d6d2'], ['dark', 'Dark mode', '#2a2639'], ['auto', 'Match my device', 'linear-gradient(135deg,#b9aefc 50%,#2a2639 50%)'],
 ];
 export const PERSONAS = [
   ['friendly', 'Friendly and encouraging'], ['patient', 'Calm and patient'], ['strict', 'Strict academic coach'], ['fun', 'Fun and conversational'],
