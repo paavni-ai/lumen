@@ -3,6 +3,12 @@ const fs = require('fs');
 const path = require('path');
 const config = require('./config');
 
+// SAFETY: under the test runner (node --test sets NODE_TEST_CONTEXT) the database must live in a temp folder.
+// If a test loads a server module before test/helpers.js has redirected LUMEN_DATA_DIR, fail loudly instead of
+// silently writing to a real data folder.
+if (process.env.NODE_TEST_CONTEXT && !path.resolve(config.dataDir).startsWith(path.resolve(require('os').tmpdir()))) {
+  throw new Error('Refusing to open ' + config.dataDir + ' during tests. Require ./helpers before any server module.');
+}
 fs.mkdirSync(config.dataDir, { recursive: true });
 const db = new DatabaseSync(path.join(config.dataDir, 'lumen.db'));
 db.exec('PRAGMA journal_mode = WAL; PRAGMA foreign_keys = ON; PRAGMA busy_timeout = 5000;');

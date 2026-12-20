@@ -3,7 +3,7 @@ import { onLeave, colorOf } from '../state.js';
 
 const RATE = [[0, 'Again', 'Forgot it', 'bad'], [1, 'Hard', 'Barely', 'warn'], [2, 'Good', 'Remembered', 'good'], [3, 'Easy', 'Instantly', 'info']];
 const ERR = { concept: 'Concept gap', formula: 'Wrong formula', terminology: 'Terminology', calculation: 'Calculation', misread: 'Misread question', careless: 'Careless slip', application: 'Application', structure: 'Answer structure', other: 'Other', unclassified: 'Unclassified' };
-const TABS = [['notes', 'Notes'], ['cards', 'Flashcards'], ['reference', 'Formulas and guides'], ['revision', 'Revision lists'], ['mistakes', 'Mistake log']];
+const TABS = [['notes', 'Notes'], ['cards', 'Flashcards'], ['reference', 'Formulas and guides'], ['revision', 'Revision lists'], ['mistakes', 'Mistake log'], ['museum', 'Mistake Museum']];
 
 export function studioView(parts) {
   const tab = TABS.some((t) => t[0] === parts[0]) ? parts[0] : 'notes';
@@ -18,6 +18,7 @@ export function studioView(parts) {
   if (tab === 'reference') root.append(referenceTab(subject));
   if (tab === 'revision') root.append(revisionTab(sid));
   if (tab === 'mistakes') root.append(mistakesTab(sid));
+  if (tab === 'museum') root.append(museumTab(sid));
   return root;
 }
 
@@ -153,7 +154,7 @@ function revisionTab(sid) {
 
 /* ---------- Mistake log ---------- */
 function mistakesTab(sid) {
-  let status = 'open', type = '', search = '';
+  let status = 'open', type = '', search = query().q || '';
   return live(() => api.get('/api/mistakes?x=1' + (sid ? '&subject_id=' + sid : '') + (status ? '&status=' + status : '') + (type ? '&type=' + type : '') + (search ? '&q=' + encodeURIComponent(search) : '')), (d, reload) => {
     const form = (m) => formModal(m ? 'Edit mistake' : 'Log a mistake', [
       ...(m ? [] : [{ key: 'subject_id', label: 'Subject', type: 'select', value: sid || (S.subjects[0] || {}).id, options: subjectOptions(S.subjects), required: true }]),
@@ -169,5 +170,60 @@ function mistakesTab(sid) {
           h('div', { class: 'row', style: { gap: 0 } }, h('button', { class: 'iconbtn', 'aria-label': 'Edit', onclick: () => form(m) }, icon('edit', 16)), h('button', { class: 'iconbtn', 'aria-label': 'Delete', onclick: async () => { if (await confirmDialog('Delete this mistake?', 'It will no longer be tracked.')) await act(null, async () => { await api.del('/api/mistakes/' + m.id); reload(); }, 'Deleted.'); } }, icon('trash', 16)))),
         h('p', { style: { whiteSpace: 'pre-wrap', fontWeight: 600 } }, m.question), m.student_answer ? h('p', { class: 'small' }, h('span', { class: 'muted' }, 'You answered: '), m.student_answer) : null, h('div', { class: 'callout good small', style: { whiteSpace: 'pre-wrap' } }, h('b', null, 'Correct: '), m.correct_answer || 'Not recorded'), m.explanation ? h('p', { class: 'small muted', style: { whiteSpace: 'pre-wrap' } }, m.explanation) : null,
         !m.resolved ? h('div', { class: 'row wrap' }, h('span', { class: 'muted small' }, 'Try recalling it without looking, then check:'), h('button', { class: 'btn sm soft', onclick: async (e) => { await act(e.target, async () => { const r = await api.post('/api/mistakes/' + m.id + '/review', { result: 'got_it' }); toast(r.mistake && r.mistake.resolved ? 'Resolved - you have now got it on two separate days.' : 'Nice. One more correct recall on another day resolves it.'); reload(); }); } }, 'I got it'), h('button', { class: 'btn sm ghost', onclick: async (e) => { await act(e.target, async () => { await api.post('/api/mistakes/' + m.id + '/review', { result: 'still_wrong' }); reload(); }); } }, 'Still unsure')) : h('p', { class: 'muted small' }, 'Resolved after correct recalls on two separate days.'))) : emptyState('check', status === 'open' ? 'No open mistakes' : 'No mistakes here', 'Mistakes are recorded when you get an exam question wrong, or when you log one yourself. A mistake only counts as resolved after you recall it correctly on two different days.', h('button', { class: 'btn', onclick: () => form(null) }, 'Log a mistake')));
+  });
+}
+
+/* ---------- Mistake Museum: analytics over your own mistake log (no AI, nothing estimated) ---------- */
+function museumTab(sid) {
+  return live(() => api.get('/api/mistakes/museum' + (sid ? '?subject_id=' + sid : '')), (d, reload) => {
+    const t = d.totals;
+    if (!t.logged) return h('div', { class: 'stack', style: { gap: '14px' } }, emptyState('cards', 'The museum is empty', d.note, h('a', { class: 'btn', href: '#/studio/mistakes' }, 'Open the mistake log')));
+    const tiles = h('div', { class: 'tiles' },
+      tile('Logged', String(t.logged), t.repeated + ' wrong more than once'), tile('Open', String(t.open), 'still to fix', t.open ? 'warn' : ''),
+      tile('Resolved', String(t.resolved), t.resolution_rate === null ? '' : t.resolution_rate + '% of all logged', 'good'),
+      tile('Typical time to fix', t.median_days_to_resolve === null ? 'Not yet' : t.median_days_to_resolve + (t.median_days_to_resolve === 1 ? ' day' : ' days'), t.median_days_to_resolve === null ? 'needs ' + d.rules.min_for_median + ' resolved' : 'median, first logged to resolved'));
+
+    // weekly chart: accessible SVG + the same numbers as a table
+    const W = 640, Hh = 170, pad = { l: 26, r: 8, t: 10, b: 28 }, iw = W - pad.l - pad.r, ih = Hh - pad.t - pad.b;
+    const mx = Math.max(3, ...d.weeks.flatMap((w) => [w.logged, w.resolved])), bw = iw / d.weeks.length;
+    const ns = 'http://www.w3.org/2000/svg', el = (tag, a, ...k) => { const e = document.createElementNS(ns, tag); for (const [x, y] of Object.entries(a || {})) e.setAttribute(x, y); for (const c of k) if (c) e.append(c); return e; };
+    const txt = (a, s) => { const e = el('text', a); e.textContent = s; return e; };
+    const bars = d.weeks.flatMap((w, i) => { const x = pad.l + i * bw, hh = (v) => (v / mx) * ih;
+      return [el('rect', { x: x + bw * 0.12, y: pad.t + ih - hh(w.logged), width: bw * 0.36, height: hh(w.logged), fill: 'var(--accent)', rx: 2 }, (() => { const t2 = el('title'); t2.textContent = w.week + ': ' + w.logged + ' logged'; return t2; })()),
+        el('rect', { x: x + bw * 0.52, y: pad.t + ih - hh(w.resolved), width: bw * 0.36, height: hh(w.resolved), fill: 'var(--good)', rx: 2 }, (() => { const t2 = el('title'); t2.textContent = w.week + ': ' + w.resolved + ' resolved'; return t2; })()),
+        i % 2 === 0 || i === d.weeks.length - 1 ? txt({ x: x + bw / 2, y: Hh - 10, 'text-anchor': 'middle', 'font-size': 10, fill: 'var(--muted)' }, w.week.slice(5)) : null]; });
+    const thisWk = d.weeks.at(-1);
+    const chart = el('svg', { viewBox: '0 0 ' + W + ' ' + Hh, class: 'linechart', role: 'img', 'aria-label': 'Mistakes per week over the last ' + d.weeks.length + ' weeks. This week: ' + thisWk.logged + ' logged, ' + thisWk.resolved + ' resolved. The same numbers are in the table below.' },
+      el('line', { x1: pad.l, x2: W - pad.r, y1: pad.t + ih, y2: pad.t + ih, stroke: 'var(--line)' }), txt({ x: pad.l - 4, y: pad.t + 8, 'text-anchor': 'end', 'font-size': 10, fill: 'var(--muted)' }, String(mx)), txt({ x: pad.l - 4, y: pad.t + ih, 'text-anchor': 'end', 'font-size': 10, fill: 'var(--muted)' }, '0'), ...bars);
+    const weekTable = h('details', null, h('summary', { class: 'small' }, 'Show the weekly numbers'),
+      h('div', { class: 'tbl-wrap' }, h('table', { class: 'tbl' }, h('thead', null, h('tr', null, ['Week starting', 'Logged', 'Resolved'].map((x) => h('th', null, x)))), h('tbody', null, d.weeks.map((w) => h('tr', null, h('td', null, w.week), h('td', null, String(w.logged)), h('td', null, String(w.resolved))))))));
+    const weekly = section('Mistakes per week', h('div', { class: 'stack', style: { gap: '10px' } },
+      d.enough_for_trends ? null : h('p', { class: 'muted small' }, 'Plain counts only so far: ' + d.rules.min_for_trends + ' or more logged mistakes are needed before a pattern means much.'),
+      h('div', { class: 'row wrap small' }, h('span', null, h('i', { style: { display: 'inline-block', width: '10px', height: '10px', background: 'var(--accent)', borderRadius: '3px', marginRight: '6px' } }), 'Logged'), h('span', null, h('i', { style: { display: 'inline-block', width: '10px', height: '10px', background: 'var(--good)', borderRadius: '3px', marginRight: '6px' } }), 'Resolved')),
+      chart, weekTable));
+
+    const halls = section('Halls: where mistakes cluster', h('div', { class: 'stack', style: { gap: '10px' } }, h('p', { class: 'muted small' }, d.basis),
+      d.halls.slice(0, 10).map((x) => h('div', { class: 'card flat stack', style: { gap: '6px' } },
+        h('div', { class: 'row between wrap' }, h('b', null, x.topic || 'No topic'), h('span', { class: 'row', style: { gap: '6px' } }, x.recurring ? badge('Recurring', 'warn') : null, badge(x.open + ' open', x.open ? 'bad' : ''), badge(x.resolved + ' resolved', 'good'))),
+        h('div', { class: 'small muted' }, x.mistakes + ' mistake' + (x.mistakes === 1 ? '' : 's') + ', wrong ' + x.wrong_total + ' time' + (x.wrong_total === 1 ? '' : 's') + ' in total'),
+        x.topic ? h('a', { class: 'small', href: '#/studio/mistakes?q=' + encodeURIComponent(x.topic) + (sid ? '&subject=' + sid : '') }, 'See these in the mistake log') : null))));
+
+    const maxT = Math.max(1, ...d.types.map((x) => x.mistakes));
+    const types = section('What kind of mistake', h('div', { class: 'stack', style: { gap: '8px' } }, d.types.map((x) => h('div', { class: 'row', style: { gap: '10px', alignItems: 'center' } },
+      h('span', { style: { width: '150px', flex: 'none' } }, ERR[x.type] || (x.type === 'unclassified' ? 'Not classified' : x.type)),
+      h('div', { class: 'bar grow', 'aria-hidden': 'true' }, h('i', { style: { width: (x.mistakes / maxT) * 100 + '%' } })),
+      h('span', { class: 'small', style: { width: '120px', flex: 'none', textAlign: 'right' } }, x.mistakes + ' (' + x.open + ' open)')))));
+
+    const q = section('Worth revisiting', d.queue.length ? h('div', { class: 'stack', style: { gap: '10px' } },
+      h('p', { class: 'muted small' }, 'Open mistakes you have not reviewed for ' + d.rules.stale_days + '+ days (or ever), most-repeated first. Two correct recalls on different days resolve one.'),
+      d.queue.map((m) => h('div', { class: 'card flat stack', style: { gap: '6px' } },
+        h('div', { class: 'row between wrap' }, h('span', { class: 'row wrap', style: { gap: '6px' } }, h('b', null, m.subject), m.topic ? badge(m.topic) : null), h('span', { class: 'small muted' }, 'Wrong ' + m.times_wrong + 'x - ' + (m.days_since_review === null ? 'never reviewed' : 'reviewed ' + m.days_since_review + ' days ago'))),
+        h('p', { style: { margin: 0, fontWeight: 600, whiteSpace: 'pre-wrap' } }, m.question.length > 220 ? m.question.slice(0, 220) + '...' : m.question),
+        h('div', { class: 'row wrap' },
+          h('button', { class: 'btn sm soft', onclick: async (e) => { await act(e.currentTarget, async () => { await api.post('/api/mistakes/' + m.id + '/review', { result: 'got_it' }); reload(); }, 'Noted. It leaves the queue for now.'); } }, 'I got it'),
+          h('button', { class: 'btn sm ghost', onclick: async (e) => { await act(e.currentTarget, async () => { await api.post('/api/mistakes/' + m.id + '/review', { result: 'still_wrong' }); reload(); }, 'Noted. Keep at it.'); } }, 'Still wrong')))))
+      : h('p', { class: 'muted' }, t.open ? 'Everything open has been reviewed in the last ' + d.rules.stale_days + ' days.' : 'Nothing open - every logged mistake is resolved.'));
+
+    return h('div', { class: 'stack', style: { gap: '18px' } }, tiles, d.note ? h('div', { class: 'banner' }, icon('alert', 20), h('div', null, d.note)) : null, h('div', { class: 'split' }, h('div', { class: 'stack', style: { gap: '18px' } }, weekly, halls), h('div', { class: 'stack', style: { gap: '18px' } }, q, types)));
   });
 }

@@ -477,6 +477,38 @@ run('suiteA', async (t) => {
     t.check(ratio >= 4.5, 'CSSVAR the department eyebrow label meets 4.5:1 contrast (' + ratio.toFixed(2) + ')');
   }
 
+  // ---------------------------------------------------------------- Mistake Museum (W8)
+  {
+    const page = await t.page(); await t.signup(page, 'museum@example.com');
+    const sub = (await API(page, 'POST', '/api/subjects', { name: 'Maths' })).body.subject;
+    await page.reload(); await page.waitForSelector('main#main');
+    await t.go(page, 'studio/museum', 'text=The museum is empty');
+    t.check(/Open the mistake log/.test(await t.text(page, 'main')), 'MUSEUM empty log shows an honest empty state');
+    const log = async (q, topic, type = 'calculation') => (await API(page, 'POST', '/api/subjects/' + sub.id + '/mistakes', { question: q, topic, correct_answer: 'ans', error_type: type })).body.mistake;
+    await log('Solve x2 = 9', 'Algebra'); await log('Expand (x+2)2', 'Algebra'); await log('sin 30', 'Trig', 'formula');
+    await page.reload(); await page.waitForSelector('text=Worth revisiting');
+    const txt = await t.text(page, 'main');
+    t.check(/Plain counts only/.test(txt), 'MUSEUM with 3 mistakes it says counts only, not trends');
+    t.check(/Algebra/.test(txt) && /Recurring/.test(txt), 'MUSEUM Algebra (2 mistakes) is shown as a recurring hall');
+    t.check(/Typical time to fix Not yet needs 3 resolved/i.test(txt), 'MUSEUM no median time-to-fix without 3 resolved mistakes, and it says why');
+    t.check(/3 logged/.test(await page.getAttribute('main svg[role=img][aria-label^="Mistakes per week"]', 'aria-label')), 'MUSEUM the chart is labelled with this week\'s real numbers');
+    await page.click('summary:has-text("Show the weekly numbers")');
+    t.check(await page.locator('main details table tbody tr').count() === 12, 'MUSEUM the weekly numbers are also available as a table');
+    t.eq(await page.locator('button:has-text("I got it")').count(), 3, 'MUSEUM all three never-reviewed mistakes are in the revisit queue');
+    // keyboard: review the first queued mistake
+    await page.focus('button:has-text("I got it")'); await page.keyboard.press('Enter');
+    let left = 3; for (let i = 0; i < 30 && left !== 2; i++) { await page.waitForTimeout(100); left = await page.locator('button:has-text("I got it")').count(); }
+    t.eq(left, 2, 'MUSEUM a reviewed mistake leaves the queue on screen');
+    t.eq((await API(page, 'GET', '/api/mistakes/museum')).body.queue.length, 2, 'MUSEUM the server agrees: 2 left to revisit');
+    t.check((await API(page, 'GET', '/api/game/ledger')).body.rows.some((r) => r.kind === 'mistake_review'), 'MUSEUM reviewing from the Museum earns the normal mistake-review XP');
+    // hall link opens the log filtered to that topic
+    await page.click('a:has-text("See these in the mistake log") >> nth=0');
+    await page.waitForSelector('input[aria-label="Search mistakes"]');
+    t.check(/studio\/mistakes\?q=/.test(page.url()), 'MUSEUM a hall links to the mistake log with that topic');
+    t.eq(await page.inputValue('input[aria-label="Search mistakes"]'), 'Algebra', 'MUSEUM the mistake log opens already searching for that topic');
+    t.eq(t.errors(page), [], 'MUSEUM no console errors');
+  }
+
   // ---------------------------------------------------------------- Not built yet: recorded, never counted as passing
   console.log('TODO  T-20 optional themed challenge (GAM-20) is a W8 feature and is not built');
   console.log('TODO  T-12 backup + restore drill and measured performance targets are operational, not browser tests');

@@ -179,6 +179,13 @@ module.exports = function mount(api, H) {
     const topics = all("SELECT topic, COUNT(*) AS n, SUM(times_wrong) AS times FROM mistakes WHERE user_id=? AND resolved=0 AND topic IS NOT NULL GROUP BY topic COLLATE NOCASE ORDER BY times DESC LIMIT 8", req.user.id);
     res.json({ mistakes: rows.map(mOut), summary: { open: get('SELECT COUNT(*) AS n FROM mistakes WHERE user_id=? AND resolved=0', req.user.id).n, resolved: get('SELECT COUNT(*) AS n FROM mistakes WHERE user_id=? AND resolved=1', req.user.id).n, by_type: by, recurring_topics: topics }, types: ERROR_TYPES });
   });
+  // Mistake Museum: analytics over the log (see museum.js). Optional ?subject_id=.
+  api.get('/mistakes/museum', (req, res) => {
+    const where = ['m.user_id=?'], args = [req.user.id];
+    if (req.query.subject_id) { where.push('m.subject_id=?'); args.push(Number(req.query.subject_id)); }
+    const rows = all('SELECT m.id, m.subject_id, s.name AS subject, m.topic, m.question, m.error_type, m.source, m.times_wrong, m.resolved, m.first_seen, m.last_seen, m.resolved_at, m.last_reviewed, m.reviews FROM mistakes m JOIN subjects s ON s.id=m.subject_id WHERE ' + where.join(' AND '), ...args);
+    res.json(require('./museum').buildMuseum(rows, { tz: tz(req) }));
+  });
   api.post('/subjects/:id/mistakes', (req, res) => {
     const s = H.ownSubject(req, res); if (!s) return;
     const b = req.body || {}, question = str(b.question, 2000);
