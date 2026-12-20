@@ -1,0 +1,19 @@
+const { get } = require('./db');
+const isDate = (s) => { if (typeof s !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(s)) return false; const d = new Date(s + 'T00:00:00Z'); return !Number.isNaN(d.getTime()) && d.toISOString().slice(0, 10) === s; };
+const isTime = (s) => typeof s === 'string' && /^([01]\d|2[0-3]):[0-5]\d$/.test(s);
+const COLORS = ['#7c5cff', '#ff6fa8', '#2fa8ff', '#18c29c', '#ff9a56', '#f2b705', '#e0524d', '#6b7a99'];
+const isColor = (c) => typeof c === 'string' && /^#[0-9a-fA-F]{6}$/.test(c);
+// Resolve an optional subject id the caller supplied; sends 404 and returns {ok:false} when it is not theirs.
+function linkSubject(H, req, res, id) {
+  if (id === null || id === undefined || id === '') return { ok: true, subject: null };
+  const s = get('SELECT * FROM subjects WHERE id=? AND user_id=?', Number(id), req.user.id);
+  if (!s) { H.bad(res, 'Subject not found.', 404); return { ok: false }; }
+  return { ok: true, subject: s };
+}
+function own(H, table, req, res, label, id) {
+  const r = get('SELECT * FROM ' + table + ' WHERE id=? AND user_id=?', Number(id ?? req.params.id), req.user.id);
+  if (!r) { H.bad(res, label + ' not found.', 404); return null; }
+  return r;
+}
+const wordCount = (s) => (String(s || '').replace(/<[^>]+>/g, ' ').match(/[\p{L}\p{N}'’-]+/gu) || []).length;
+module.exports = { isDate, isTime, isColor, COLORS, linkSubject, own, wordCount };

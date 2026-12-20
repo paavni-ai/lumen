@@ -77,6 +77,19 @@ function profileOf(uid) {
 const H = { wrap, bad, str, num, parse, profileOf, get ownSubject() { return ownSubject; } };
 require('./learning')(api, H);
 require('./game').mount(api, H);
+require('./academics')(api, H);
+require('./planner')(api, H);
+require('./studio')(api, H);
+require('./focus')(api, H);
+api.put('/prefs', (req, res) => {
+  const cur = parse(get('SELECT prefs FROM profiles WHERE user_id=?', req.user.id)?.prefs, {}), b = req.body || {}, nx = { ...cur };
+  if ('notify' in b) nx.notify = !!b.notify;
+  if ('lead_days' in b) { const n = Number(b.lead_days); if (!(Number.isInteger(n) && n >= 0 && n <= 14)) return bad(res, 'Reminder lead time is 0 to 14 days.'); nx.lead_days = n; }
+  if ('accent' in b) { if (b.accent !== null && !/^#[0-9a-fA-F]{6}$/.test(b.accent)) return bad(res, 'Pick a valid accent colour.'); run('UPDATE profiles SET accent=? WHERE user_id=?', b.accent, req.user.id); }
+  if ('widgets' in b) { const w = b.widgets; if (!w || typeof w !== 'object' || JSON.stringify(w).length > 2000) return bad(res, 'Invalid widget layout.'); run('UPDATE profiles SET widgets=? WHERE user_id=?', JSON.stringify(w), req.user.id); }
+  run('UPDATE profiles SET prefs=? WHERE user_id=?', JSON.stringify(nx), req.user.id);
+  res.json({ prefs: nx });
+});
 api.get('/me', (req, res) => res.json({ user: req.user, profile: profileOf(req.user.id), ai: ai.publicStatus() }));
 
 api.put('/profile', (req, res) => {
@@ -121,7 +134,9 @@ function subjectFields(b) {
 api.post('/subjects', (req, res) => {
   const f = subjectFields(req.body || {}); if (f.error) return bad(res, f.error);
   if (get(`SELECT id FROM subjects WHERE user_id=? AND name=? COLLATE NOCASE AND IFNULL(course,'')=?`, req.user.id, f.name, f.course)) return bad(res, 'You already have this subject.', 409);
-  const r = run('INSERT INTO subjects (user_id, name, course, exam_date, grading_scale) VALUES (?,?,?,?,?)', req.user.id, f.name, f.course, f.exam_date, f.grading_scale);
+  const prog = get('SELECT id FROM programmes WHERE user_id=? AND is_current=1', req.user.id);
+  const per = prog && get('SELECT id FROM periods WHERE user_id=? AND programme_id=? AND is_current=1', req.user.id, prog.id);
+  const r = run('INSERT INTO subjects (user_id, name, course, exam_date, grading_scale, programme_id, period_id) VALUES (?,?,?,?,?,?,?)', req.user.id, f.name, f.course, f.exam_date, f.grading_scale, prog?.id ?? null, per?.id ?? null);
   res.status(201).json({ subject: subjectSummary(get('SELECT * FROM subjects WHERE id=?', r.lastInsertRowid)) });
 });
 api.get('/subjects/:id', (req, res) => { const s = ownSubject(req, res); if (s) res.json({ subject: subjectSummary(s) }); });
@@ -244,7 +259,7 @@ api.post('/documents/:id/reprocess', (req, res) => {
 api.delete('/documents/:id', (req, res) => {
   const d = ownDoc(req, res); if (!d) return;
   run('DELETE FROM documents WHERE id=?', d.id); // cascades chunks + concepts
-  run('DELETE FROM topics WHERE subject_id=? AND id NOT IN (SELECT DISTINCT topic_id FROM concepts WHERE topic_id IS NOT NULL)', d.subject_id);
+  run('DELETE FROM topics WHERE subject_id=? AND manual=0 AND id NOT IN (SELECT DISTINCT topic_id FROM concepts WHERE topic_id IS NOT NULL)', d.subject_id);
   deleteFiles([d.storage_path]);
   res.json({ ok: true });
 });

@@ -21,24 +21,24 @@ module.exports = function mount(api, H) {
     const s = ownSubject(req, res); if (!s) return;
     const t = T.today(tz(req));
     const cards = all('SELECT * FROM flashcards WHERE user_id=? AND subject_id=? ORDER BY id DESC', req.user.id, s.id).map(cardOut);
-    res.json({ cards, counts: { total: cards.length, due: cards.filter((c) => c.reps > 0 && c.due_at <= t).length, fresh: cards.filter((c) => c.reps === 0).length, struggling: cards.filter((c) => c.lapses >= 2).length }, today: t });
+    res.json({ decks: all("SELECT deck AS name, COUNT(*) AS n FROM flashcards WHERE user_id=? AND subject_id=? AND deck IS NOT NULL GROUP BY deck COLLATE NOCASE ORDER BY deck", req.user.id, s.id), cards, counts: { total: cards.length, due: cards.filter((c) => c.reps > 0 && c.due_at <= t).length, fresh: cards.filter((c) => c.reps === 0).length, struggling: cards.filter((c) => c.lapses >= 2).length }, today: t });
   });
   function cardFields(b) {
     const front = str(b.front, 1000), back = str(b.back, 2000);
     if (!front || !back) return { error: 'Both the question and the answer are needed.' };
     const diff = ['easy', 'medium', 'hard'].includes(b.difficulty) ? b.difficulty : 'medium';
-    return { front, back, topic: str(b.topic, 120) || null, difficulty: diff };
+    return { front, back, topic: str(b.topic, 120) || null, difficulty: diff, deck: str(b.deck, 60) || null };
   }
   api.post('/subjects/:id/flashcards', (req, res) => {
     const s = ownSubject(req, res); if (!s) return;
     const f = cardFields(req.body || {}); if (f.error) return bad(res, f.error);
-    const id = run('INSERT INTO flashcards (user_id, subject_id, topic, front, back, difficulty, due_at) VALUES (?,?,?,?,?,?,?)', req.user.id, s.id, f.topic, f.front, f.back, f.difficulty, T.today(tz(req))).lastInsertRowid;
+    const id = run('INSERT INTO flashcards (user_id, subject_id, topic, deck, front, back, difficulty, due_at) VALUES (?,?,?,?,?,?,?,?)', req.user.id, s.id, f.topic, f.deck, f.front, f.back, f.difficulty, T.today(tz(req))).lastInsertRowid;
     res.status(201).json({ card: get('SELECT * FROM flashcards WHERE id=?', id) });
   });
   api.put('/flashcards/:id', (req, res) => {
     const c = own('flashcards', req, res, 'Card'); if (!c) return;
     const f = cardFields({ ...c, ...(req.body || {}) }); if (f.error) return bad(res, f.error);
-    run('UPDATE flashcards SET front=?, back=?, topic=?, difficulty=? WHERE id=?', f.front, f.back, f.topic, f.difficulty, c.id);
+    run('UPDATE flashcards SET front=?, back=?, topic=?, difficulty=?, deck=? WHERE id=?', f.front, f.back, f.topic, f.difficulty, f.deck, c.id);
     res.json({ card: get('SELECT * FROM flashcards WHERE id=?', c.id) });
   });
   api.delete('/flashcards/:id', (req, res) => { const c = own('flashcards', req, res, 'Card'); if (!c) return; run('DELETE FROM flashcards WHERE id=?', c.id); res.json({ ok: true }); });
@@ -46,9 +46,9 @@ module.exports = function mount(api, H) {
   // Queue: overdue/due first (most-lapsed first), then up to 10 new cards.
   api.get('/subjects/:id/flashcards/queue', (req, res) => {
     const s = ownSubject(req, res); if (!s) return;
-    const t = T.today(tz(req)), topic = str(req.query.topic, 120);
-    const where = 'user_id=? AND subject_id=?' + (topic ? ' AND topic=? COLLATE NOCASE' : '');
-    const args = topic ? [req.user.id, s.id, topic] : [req.user.id, s.id];
+    const t = T.today(tz(req)), topic = str(req.query.topic, 120), deck = str(req.query.deck, 60);
+    const where = 'user_id=? AND subject_id=?' + (topic ? ' AND topic=? COLLATE NOCASE' : '') + (deck ? ' AND deck=? COLLATE NOCASE' : '');
+    const args = [req.user.id, s.id, ...(topic ? [topic] : []), ...(deck ? [deck] : [])];
     const due = all('SELECT * FROM flashcards WHERE ' + where + ' AND reps>0 AND due_at<=? ORDER BY lapses DESC, due_at ASC LIMIT 40', ...args, t);
     const fresh = all('SELECT * FROM flashcards WHERE ' + where + ' AND reps=0 ORDER BY id LIMIT 10', ...args);
     res.json({ queue: [...due, ...fresh], due: due.length, fresh: fresh.length });
