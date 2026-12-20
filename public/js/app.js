@@ -92,7 +92,8 @@ const VIEWS = {
 // Lumi lives in the sidebar on wide screens and floats above the tab bar on phones. One node, moved, never rebuilt.
 function placeCompanion(key) {
   const node = companionNode();
-  if (!companionEnabled()) { node.remove(); return; }
+  // on Home, Lumi lives in the study-room scene instead (never two Lumis on one page)
+  if (!companionEnabled() || key === 'home' || key === '') { node.remove(); return; }
   const phone = window.matchMedia('(max-width: 900px)').matches, slot = document.getElementById(phone ? 'compslot-m' : 'compslot');
   node.classList.toggle('mini', phone);   // phones: a small avatar in the top bar, so it never covers content
   if (slot) slot.append(node);

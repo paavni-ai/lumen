@@ -25,7 +25,7 @@ const hour = () => new Date().getHours();
 function el(tag, attrs = {}, ...kids) { const e = document.createElementNS(NS, tag); for (const [k, v] of Object.entries(attrs)) e.setAttribute(k, v); for (const k of kids) e.append(k); return e; }
 
 // The character, drawn as SVG. viewBox 120 x 120.
-function drawLumi() {
+export function drawLumi() {
   const svg = el('svg', { viewBox: '0 0 120 120', class: 'lumi', 'aria-hidden': 'true', focusable: 'false' });
   const defs = el('defs');
   defs.innerHTML = '<radialGradient id="lumiBody" cx="45%" cy="35%" r="70%"><stop offset="0" stop-color="#ffffff"/><stop offset="1" stop-color="#ffe4f1"/></radialGradient>'

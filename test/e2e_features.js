@@ -210,4 +210,48 @@ run('features', async (t) => {
     t.eq(t.errors(page), [], 'EXTRA no console errors');
   }
 
+  // ---------------------------------------------------------------- Home study-room scene + gentle motion (eye-safe)
+  {
+    const page = await t.page({ width: 1280, height: 860 });
+    await page.clock.setFixedTime(new Date(2026, 11, 21, 22, 30, 0));   // night
+    await t.signup(page, 'scene@example.com');
+    const s = (await API(page, 'POST', '/api/subjects', { name: 'Biology' })).body.subject;
+    await page.reload(); await page.waitForSelector('.scene');
+    t.eq(await page.getAttribute('.scene', 'data-part'), 'night', 'SCENE the window follows the real time of day (night)');
+    t.check(/starry night/.test(await page.getAttribute('.scene-btn', 'aria-label')), 'SCENE the scene is described for screen readers');
+    t.check(await page.locator('.scene .lumi .l-body').count() === 1, 'SCENE Lumi is in the study room');
+    t.eq(await page.locator('.companion').count(), 0, 'SCENE no second Lumi in the sidebar on Home');
+    await page.waitForSelector('.scene-say.show'); t.check(/late/i.test(await page.textContent('.scene-say')), 'SCENE Lumi greets with a time-appropriate line');
+    // eye safety: every looping animation on Home is slow (>= 2 s per cycle) - nothing flickers
+    const loops = await page.evaluate(() => document.getAnimations().filter((a) => a.effect && a.effect.getTiming().iterations === Infinity).map((a) => ({ name: a.animationName, d: a.effect.getTiming().duration })));
+    t.check(loops.length > 3 && loops.every((l) => l.d >= 2000), 'SCENE all looping animations are slow (' + loops.length + ' loops, fastest ' + Math.min(...loops.map((l) => l.d)) + ' ms)');
+    // a real reward makes Lumi celebrate in the scene
+    const task = (await API(page, 'POST', '/api/tasks', { title: 'Read chapter 2', due_date: '2026-12-21', subject_id: s.id })).body.task;
+    await page.evaluate((id) => import('/js/api.js').then((m) => m.api.post('/api/tasks/' + id + '/status', { status: 'done' })), task.id);
+    await page.waitForFunction(() => document.querySelector('.scene').dataset.mood === 'celebrate');
+    t.check(/XP|Level/.test(await page.textContent('.scene-say')), 'SCENE a real reward makes Lumi celebrate and say so');
+    // other pages: Lumi is back in the sidebar; page icons float gently
+    await t.go(page, 'studio');
+    t.eq(await page.locator('#compslot .companion').count(), 1, 'SCENE away from Home, Lumi is back in the sidebar');
+    const head = await page.evaluate(() => document.querySelector('.pagehead2 .ph-ico').getAnimations().map((a) => a.animationName));
+    t.check(head.includes('softFloat'), 'SCENE department icons float gently');
+    const loops2 = await page.evaluate(() => document.getAnimations().filter((a) => a.effect && a.effect.getTiming().iterations === Infinity).map((a) => a.effect.getTiming().duration));
+    t.check(loops2.every((d) => d >= 2000), 'SCENE Study Studio loops are slow too');
+    // flashcards: finishing a round is celebrated kindly
+    for (let i = 0; i < 2; i++) await API(page, 'POST', '/api/subjects/' + s.id + '/flashcards', { front: 'Q' + i, back: 'A' + i });
+    await page.goto(t.env.base + '/#/studio/cards?subject=' + s.id); await page.reload(); await page.waitForSelector('button:has-text("Study")');
+    await page.click('button:has-text("Study")'); await page.waitForSelector('.fc');
+    for (let i = 0; i < 2; i++) { await page.keyboard.press(' '); await page.waitForSelector('.fc-turn'); await page.keyboard.press('3'); await page.waitForTimeout(250); }
+    await page.waitForSelector('.done-card');
+    t.check((await page.locator('.done-card .lumi').count()) === 1 && /3 of 3 stars/.test(await page.getAttribute('.done-card .q-stars', 'aria-label')) && /Brilliant round/.test(await page.textContent('.done-card')), 'SCENE finishing a flashcard round: Lumi cheers with stars');
+    // reduced motion: Home is completely still
+    await API(page, 'PUT', '/api/game/prefs', { reduced_motion: true });
+    await page.goto(t.env.base + '/#/'); await page.reload(); await page.waitForSelector('.scene');
+    t.eq(await page.evaluate(() => document.getAnimations().filter((a) => a.playState === 'running').length), 0, 'SCENE reduce motion: nothing moves on Home');
+    await page.setViewportSize({ width: 390, height: 800 }); await page.waitForTimeout(200);
+    const w = await page.evaluate(() => ({ sw: document.documentElement.scrollWidth, iw: window.innerWidth }));
+    t.check(w.sw <= w.iw + 1, 'SCENE no horizontal scroll at 390px');
+    t.eq(t.errors(page), [], 'SCENE no console errors');
+  }
+
 });

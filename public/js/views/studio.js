@@ -1,4 +1,6 @@
 import { h, icon, api, S, live, pageHead, section, tile, badge, niceDay, formModal, toast, act, emptyState, subjectOptions, field, todayStr, confirmDialog, modal, query, setQuery, tabsBar, subjectName, safeFragment, ago, clear } from '../kit.js';
+import { drawLumi } from '../companion.js';
+import { confetti } from '../fx.js';
 import { onLeave, colorOf } from '../state.js';
 
 const RATE = [[0, 'Again', 'Forgot it', 'bad'], [1, 'Hard', 'Barely', 'warn'], [2, 'Good', 'Remembered', 'good'], [3, 'Easy', 'Instantly', 'info']];
@@ -127,10 +129,22 @@ function studyMode(queue, done) {
   document.addEventListener('keydown', keys); onLeave(() => document.removeEventListener('keydown', keys));
   async function rate(r) { const c = queue[i]; try { await api.post('/api/flashcards/' + c.id + '/review', { rating: r }); r < 2 ? again++ : good++; i++; shown = false; draw(); } catch (e) { toast(e.message, true); } }
   function draw() {
-    if (i >= queue.length) { box.replaceChildren(h('div', { class: 'card stack', style: { textAlign: 'center', alignItems: 'center' } }, h('h2', null, 'Session complete'), h('p', { class: 'muted' }, good + ' remembered, ' + again + ' to see again soon. Cards you rated Again will return sooner.'), h('button', { class: 'btn', onclick: done }, 'Back to cards'))); return; }
+    if (i >= queue.length) {
+      // a small, kind celebration: Lumi cheers, stars for how much was remembered (never a telling-off)
+      const pct = queue.length ? good / queue.length : 0, stars = pct >= 0.9 ? 3 : pct >= 0.6 ? 2 : 1;
+      const lumi = drawLumi(); lumi.setAttribute('class', 'lumi');
+      const cheer = h('div', { class: 'done-lumi', 'data-mood': 'celebrate', 'aria-hidden': 'true' }, lumi);
+      box.replaceChildren(h('div', { class: 'card stack done-card', style: { textAlign: 'center', alignItems: 'center' } }, cheer,
+        h('div', { class: 'q-stars', role: 'img', 'aria-label': stars + ' of 3 stars' }, [1, 2, 3].map((k) => h('span', { class: 'q-star' + (k <= stars ? ' on' : ''), 'aria-hidden': 'true', style: { '--i': k } }, '\u2605'))),
+        h('h2', { style: { margin: 0 } }, stars === 3 ? 'Brilliant round!' : stars === 2 ? 'Nice work!' : 'Round done - well done for showing up!'),
+        h('p', { class: 'muted', style: { margin: 0 } }, good + ' remembered, ' + again + ' to see again soon. Cards you rated Again will return sooner.'),
+        h('button', { class: 'btn', onclick: done }, 'Back to cards')));
+      setTimeout(() => confetti(cheer, { count: stars * 12 }), 120);
+      return;
+    }
     const c = queue[i];
     box.replaceChildren(h('div', { class: 'row between' }, h('span', { class: 'muted' }, 'Card ' + (i + 1) + ' of ' + queue.length + (c.topic ? ' - ' + c.topic : '')), h('button', { class: 'btn sm ghost', onclick: done }, 'End session')),
-      h('div', { class: 'fc', role: shown ? null : 'button', tabindex: shown ? null : '0', 'aria-label': shown ? null : 'Show answer', onclick: () => { if (!shown) { shown = true; draw(); } }, onkeydown: (e) => { if (!shown && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); shown = true; draw(); } } }, h('div', { class: shown ? 'fc-back' : 'fc-front' }, h('div', { style: { whiteSpace: 'pre-wrap' } }, shown ? c.back : c.front))),
+      h('div', { class: 'fc', role: shown ? null : 'button', tabindex: shown ? null : '0', 'aria-label': shown ? null : 'Show answer', onclick: () => { if (!shown) { shown = true; draw(); } }, onkeydown: (e) => { if (!shown && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); shown = true; draw(); } } }, h('div', { class: shown ? 'fc-back fc-turn' : 'fc-front' }, h('div', { style: { whiteSpace: 'pre-wrap' } }, shown ? c.back : c.front))),
       shown ? h('div', { class: 'ratings' }, RATE.map(([r, l, d, tone], k) => h('button', { class: 'rate ' + tone, onclick: () => rate(r) }, h('span', null, l), h('small', null, d + ' (' + (k + 1) + ')')))) : h('div', { class: 'row', style: { justifyContent: 'center' } }, h('button', { class: 'btn', onclick: () => { shown = true; draw(); } }, 'Show answer'), h('span', { class: 'muted small' }, 'or press ', h('kbd', null, 'Space'))));
   }
   draw(); return box;

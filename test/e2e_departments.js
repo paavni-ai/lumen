@@ -724,7 +724,7 @@ run('suiteA', async (t) => {
   // ---------------------------------------------------------------- Lumi, the companion
   {
     const page = await t.page(); await t.signup(page, 'lumi@example.com');
-    await page.waitForSelector('.side .companion');
+    await t.go(page, 'studio'); await page.waitForSelector('.side .companion');   // on Home, Lumi is in the study-room scene instead
     t.check(await page.evaluate(() => !!document.querySelector('#compslot .companion')), 'LUMI sits in the sidebar mini screen on desktop');
     t.check(/Lumi/.test(await page.getAttribute('.companion .comp-btn', 'aria-label')), 'LUMI is a labelled button (and its chatter is not part of the button)');
     t.eq(await page.getAttribute('.companion svg', 'aria-hidden'), 'true', 'LUMI the drawing itself is decorative for screen readers');
@@ -735,7 +735,7 @@ run('suiteA', async (t) => {
     await page.waitForFunction(() => document.querySelector('.companion').dataset.mood === 'celebrate');
     t.check(/XP|badge|Quest|Level/i.test(await page.textContent('.comp-say')), 'LUMI celebrates a real reward and says what it was (' + (await page.textContent('.comp-say')) + ')');
     // the same node survives navigation (no restart, no duplicates)
-    await t.go(page, 'studio'); await t.go(page, '');
+    await t.go(page, 'studio'); await t.go(page, 'academics');
     t.eq(await page.locator('.companion').count(), 1, 'LUMI exactly one companion after several page changes');
     // keyboard: press to say hi
     await page.focus('.companion .comp-btn'); await page.keyboard.press('Enter');

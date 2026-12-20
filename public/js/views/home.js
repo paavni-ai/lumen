@@ -1,6 +1,8 @@
 import { h, icon, api, S, live, pageHead, section, tile, badge, niceDay, fmtMin, todayStr, emptyState, toast } from '../kit.js';
 import { ring, bar } from '../charts.js';
 import { G } from '../game.js';
+import { studyScene } from '../scene.js';
+import { companionEnabled } from '../companion.js';
 import { WIDGETS, orderOf, hiddenOf, layoutModal } from '../widgets.js';
 
 const greet = () => { const x = new Date().getHours(); return x < 5 ? 'Still up' : x < 12 ? 'Good morning' : x < 18 ? 'Good afternoon' : 'Good evening'; };
@@ -25,11 +27,12 @@ export function homeView() {
   return live(() => api.get('/api/home'), (d) => {
     const g = d.game, s = d.study, ob = d.onboarding;
     const first = d.counts.subjects === 0;
-    const hero = h('div', { class: 'hero2' },
+    const hero = h('div', { class: 'hero2 has-scene' }, h('div', { class: 'hero-text' },
       h('p', { class: 'muted', style: { fontWeight: 600 } }, new Date().toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'long' })),
       h('h1', null, greet() + ', ' + (d.user.name || '').split(' ')[0] + '.'),
       h('p', { class: 'muted', style: { marginTop: '6px', maxWidth: '56ch' } }, first ? 'Your space is empty on purpose - everything here is built from what you add. Start with one subject.' : 'Here is where things stand today, based only on what you have recorded.'),
-      d.next ? h('div', { class: 'nextact' }, h('div', { class: 'ico' }, icon('spark', 22)), h('div', { class: 'grow' }, h('b', null, 'Suggested next step'), h('p', { class: 'muted' }, d.next.text)), h('a', { class: 'btn', href: d.next.link }, d.next.cta || 'Go')) : null);
+      d.next ? h('div', { class: 'nextact' }, h('div', { class: 'ico' }, icon('spark', 22)), h('div', { class: 'grow' }, h('b', null, 'Suggested next step'), h('p', { class: 'muted' }, d.next.text)), h('a', { class: 'btn', href: d.next.link }, d.next.cta || 'Go')) : null),
+      companionEnabled() ? studyScene({ name: (d.user.name || '').split(' ')[0] }) : null);
 
     const tiles = h('div', { class: 'tiles' },
       g.visible ? tile('Streak', g.streak.current + (g.streak.current === 1 ? ' day' : ' days'), g.streak.best > g.streak.current ? 'Best ' + g.streak.best : g.streak.activeToday ? 'Counted today' : 'Study today to keep it', g.streak.current ? 'good' : '') : null,

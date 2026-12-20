@@ -82,7 +82,7 @@ run('suiteB', async (t) => {
     await page.waitForSelector('.ratings');
     t.check((await t.text(page, '.fc')).includes('Prophase'), 'T-02 Space reveals the answer');
     await page.keyboard.press('3');   // Good
-    await page.waitForSelector('text=Session complete');
+    await page.waitForSelector('.done-card');   // end-of-round celebration (was the plain 'Session complete' card)
     const card1 = (await t.api(page, 'GET', '/api/subjects/' + sid + '/flashcards')).body.cards.find((c) => c.id === card0.id);
     t.check(card1.due_at > card0.due_at, 'T-02 next-due date moved forward after review (' + card0.due_at + ' -> ' + card1.due_at + ')');
     t.check(card1.reps === 1 && card1.interval_days >= 1 && !!card1.last_reviewed, 'T-02 review history saved on the card (reps 1, interval ' + card1.interval_days + ', last_reviewed set)');
