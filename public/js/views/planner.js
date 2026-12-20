@@ -1,4 +1,4 @@
-import { h, icon, api, S, live, pageHead, section, tile, badge, niceDay, formModal, toast, act, emptyState, seg, subjectOptions, field, dayDiff, todayStr, addDays, fmtMin, confirmDialog, modal, query, setQuery, tabsBar, subjectName } from '../kit.js';
+import { h, icon, api, S, live, pageHead, section, tile, badge, niceDay, formModal, toast, act, emptyState, seg, subjectOptions, field, dayDiff, todayStr, addDays, fmtMin, confirmDialog, modal, query, setQuery, tabsBar, subjectName, provenance } from '../kit.js';
 import { colorOf } from '../state.js';
 
 const DOW = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
@@ -11,7 +11,7 @@ const monthEnd = (s) => { const d = new Date(s.slice(0, 4), Number(s.slice(5, 7)
 const weekStart = (s) => addDays(s, -((dow(s) + 6) % 7));   // Monday
 
 export function plannerView(parts) {
-  const tab = ['today', 'week', 'month', 'tasks'].includes(parts[0]) ? parts[0] : 'today';
+  const tab = ['today', 'week', 'month', 'tasks', 'forecast'].includes(parts[0]) ? parts[0] : 'today';
   const q = query(); const subject = q.subject ? Number(q.subject) : null;
   const root = h('div', { class: 'view stack', style: { gap: '18px' } });
   const sub = subject ? S.subjects.find((x) => x.id === subject) : null;
@@ -20,7 +20,7 @@ export function plannerView(parts) {
   const body = live(() => load(tab, subject), (d, reload) => { root.reload = reload; return render(tab, d, subject, reload); });
   root.reload = body.reload;
   root.append(pageHead({ dept: 'planner', title: 'Academic Planner', sub: sub ? 'Showing ' + sub.name : 'Tasks, deadlines, classes and study blocks - all in one place.', actions: [filter, addMenu] }),
-    tabsBar([['today', 'Agenda'], ['week', 'Week'], ['month', 'Month'], ['tasks', 'All tasks']], tab, '#/planner'), body);
+    tabsBar([['today', 'Agenda'], ['week', 'Week'], ['month', 'Month'], ['tasks', 'All tasks'], ['forecast', 'Review forecast']], tab, '#/planner'), body);
   return root;
 }
 async function load(tab, subject) {
@@ -28,6 +28,7 @@ async function load(tab, subject) {
   if (tab === 'week') { const start = weekStart(window.__wk || today); const [cal, wk] = await Promise.all([api.get('/api/calendar?from=' + start + '&to=' + addDays(start, 6)), api.get('/api/planner/week?start=' + start)]); return { start, cal, wk }; }
   if (tab === 'month') { const m = window.__mo || monthStart(today); const gs = weekStart(m), ge = addDays(weekStart(monthEnd(m)), 6); return { m, gs, ge, cal: await api.get('/api/calendar?from=' + gs + '&to=' + ge) }; }
   if (tab === 'tasks') return { tasks: (await api.get('/api/tasks?x=1' + qs)).tasks };
+  if (tab === 'forecast') return { fc: await api.get('/api/forecast/reviews' + (subject ? '?subject_id=' + subject : '')) };
   const [ag, tasks] = await Promise.all([api.get('/api/agenda'), api.get('/api/tasks?open=1' + qs)]);
   return { ag, tasks: tasks.tasks };
 }
@@ -51,6 +52,7 @@ async function openTask(id, reload) { try { const t = (await api.get('/api/tasks
 
 function render(tab, d, subject, reload) {
   const today = todayStr();
+  if (tab === 'forecast') return forecastView(d.fc, subject);
   if (tab === 'tasks') {
     const tasks = d.tasks; const open = tasks.filter((t) => t.status !== 'done'), done = tasks.filter((t) => t.status === 'done');
     return h('div', { class: 'stack', style: { gap: '16px' } }, section('Open (' + open.length + ')', open.length ? h('div', null, open.map((t) => taskRow(t, reload))) : emptyState('check', 'Nothing open', 'Add a task and give it a date to see it in the agenda.', h('button', { class: 'btn', onclick: () => taskForm(null, subject, reload) }, 'Add a task'))), done.length ? section('Completed (' + done.length + ')', h('div', null, done.map((t) => taskRow(t, reload, { noDates: true })))) : null);
@@ -140,4 +142,37 @@ export function eventForm(ev, subject, day, reload) {
     if (ev) await api.put('/api/events/' + ev.id, body); else await api.post('/api/events', body);
     toast(ev ? 'Event updated.' : 'Event added.'); reload();
   }, { submit: ev ? 'Save' : 'Add' });
+}
+
+/* ---------- Review forecast (W8): rules-based estimate of upcoming flashcard reviews ---------- */
+function forecastView(f, subject) {
+  const sm = f.summary;
+  if (!sm.cards_in_rotation && !sm.new_waiting) return emptyState('cards', 'Nothing to forecast yet', 'Once you write flashcards and review them, this shows how many reviews are coming each day.', h('a', { class: 'btn', href: '#/studio/cards' + (subject ? '?subject=' + subject : '') }, 'Go to flashcards'));
+  const tiles = h('div', { class: 'tiles' },
+    tile('Overdue now', String(sm.overdue), sm.overdue ? 'counted in today' : 'nothing overdue', sm.overdue ? 'warn' : 'good'),
+    tile('Next 7 days', String(sm.next7_total), sm.next7_scheduled + ' already scheduled'),
+    tile('Busiest day', sm.peak_day ? niceDay(sm.peak_day) : '-', sm.peak_day ? sm.peak_total + ' reviews' : 'no reviews due'),
+    tile('New cards waiting', String(sm.new_waiting), 'not counted until you start them'));
+  // stacked bars: scheduled (calculated) / projected + relapse (estimated); numbers printed above each bar
+  const W = 700, Hh = 200, pad = { l: 8, r: 8, t: 22, b: 34 }, iw = W - pad.l - pad.r, ih = Hh - pad.t - pad.b;
+  const mx = Math.max(4, ...f.days.map((x) => x.total)), bw = iw / f.days.length;
+  const ns = 'http://www.w3.org/2000/svg', el = (tag, a, txt) => { const e = document.createElementNS(ns, tag); for (const [k, v] of Object.entries(a)) e.setAttribute(k, v); if (txt !== undefined) e.textContent = txt; return e; };
+  const svg = el('svg', { viewBox: '0 0 ' + W + ' ' + Hh, class: 'linechart', role: 'img', 'aria-label': 'Reviews per day for the next ' + f.days.length + ' days. Today: ' + f.days[0].total + '. Busiest: ' + (sm.peak_day || 'none') + '. The same numbers are in the table below.' });
+  svg.append(el('line', { x1: pad.l, x2: W - pad.r, y1: pad.t + ih, y2: pad.t + ih, stroke: 'var(--line)' }));
+  f.days.forEach((x, i) => {
+    let y = pad.t + ih; const cx = pad.l + i * bw + bw * 0.18, w = bw * 0.64, hh = (v) => (v / mx) * ih;
+    for (const [v, fill, op] of [[x.scheduled, 'var(--accent)', 1], [x.projected, 'var(--accent)', 0.45], [x.relapse, 'var(--warn)', 0.8]]) { if (!v) continue; y -= hh(v); svg.append(el('rect', { x: cx, y, width: w, height: hh(v), fill, 'fill-opacity': op })); }
+    if (x.total) svg.append(el('text', { x: cx + w / 2, y: y - 5, 'text-anchor': 'middle', 'font-size': 11, fill: 'var(--ink)' }, String(x.total)));
+    svg.append(el('text', { x: cx + w / 2, y: Hh - 16, 'text-anchor': 'middle', 'font-size': 10, fill: 'var(--muted)' }, i === 0 ? 'Today' : ['S', 'M', 'T', 'W', 'T', 'F', 'S'][new Date(x.day + 'T00:00:00Z').getUTCDay()]));
+    svg.append(el('text', { x: cx + w / 2, y: Hh - 4, 'text-anchor': 'middle', 'font-size': 9, fill: 'var(--muted)' }, x.day.slice(8)));
+  });
+  const key = (c, op, label, prov) => h('span', { class: 'row', style: { gap: '6px', alignItems: 'center' } }, h('i', { style: { display: 'inline-block', width: '12px', height: '12px', borderRadius: '3px', background: c, opacity: op } }), label, provenance(prov));
+  const legend = h('div', { class: 'row wrap small', style: { gap: '16px' } }, key('var(--accent)', 1, 'Scheduled', 'calculated'), key('var(--accent)', 0.45, 'Projected (if you answer Good)', 'estimated'), f.history.enough ? key('var(--warn)', 0.8, 'Expected relapses (' + f.history.again_rate + '% Again)', 'estimated') : null);
+  const table = h('details', null, h('summary', { class: 'small' }, 'Show the daily numbers'), h('div', { class: 'tbl-wrap' }, h('table', { class: 'tbl' },
+    h('thead', null, h('tr', null, ['Day', 'Scheduled', 'Projected', 'Relapses', 'Total'].map((x) => h('th', null, x)))),
+    h('tbody', null, f.days.map((x) => h('tr', null, h('td', null, niceDay(x.day)), h('td', null, String(x.scheduled)), h('td', null, String(x.projected)), h('td', null, f.history.enough ? String(x.relapse) : '-'), h('td', null, h('b', null, String(x.total)))))))));
+  return h('div', { class: 'stack', style: { gap: '18px' } }, tiles,
+    section('Reviews per day', h('div', { class: 'stack', style: { gap: '12px' } }, legend, svg, table, h('p', { class: 'muted small', style: { margin: 0 } }, f.basis),
+      h('p', { class: 'muted small', style: { margin: 0 } }, 'This is a plan of the workload, not a measure of how well you know anything. It changes as soon as you review.'))),
+    h('div', null, h('a', { class: 'btn soft', href: '#/studio/cards' + (subject ? '?subject=' + subject : '') }, 'Review cards now')));
 }

@@ -12,15 +12,15 @@ module.exports = function mount(api, H) {
     const period = programme && get('SELECT id, name, start_date, end_date FROM periods WHERE user_id=? AND programme_id=? AND is_current=1', uid, programme.id);
     const subjectsAll = all('SELECT * FROM subjects WHERE user_id=? AND archived=0 ORDER BY name', uid);
     const subjects = subjectsAll.filter((s) => !programme || s.programme_id === null || s.programme_id === programme.id);
-    const dueTotal = get('SELECT COUNT(*) AS n FROM flashcards WHERE user_id=? AND reps>0 AND due_at<=?', uid, t).n;
-    const newTotal = get('SELECT COUNT(*) AS n FROM flashcards WHERE user_id=? AND reps=0', uid).n;
+    const dueTotal = get('SELECT COUNT(*) AS n FROM flashcards WHERE user_id=? AND last_reviewed IS NOT NULL AND due_at<=?', uid, t).n;
+    const newTotal = get('SELECT COUNT(*) AS n FROM flashcards WHERE user_id=? AND last_reviewed IS NULL', uid).n;
     const srows = subjects.map((s) => {
       const tp = get('SELECT COUNT(*) AS n, COALESCE(SUM(done),0) AS d FROM topics WHERE subject_id=? AND user_id=? AND archived=0', s.id, uid);
       const m = all('SELECT * FROM marks WHERE user_id=? AND subject_id=? AND score IS NOT NULL AND weight>0 AND max>0', uid, s.id);
       const wDone = m.reduce((n, x) => n + x.weight, 0), cur = wDone ? (m.reduce((n, x) => n + (x.score / x.max) * x.weight, 0) / wDone) * 100 : null;
       const g = get('SELECT target_value, scale_max, unit FROM goals WHERE user_id=? AND subject_id=? ORDER BY id DESC LIMIT 1', uid, s.id);
       return { id: s.id, name: s.name, color: s.color, exam_date: s.exam_date, completion: tp.n ? Math.round((tp.d / tp.n) * 100) : null, topics: tp.n, current: cur === null ? null : Math.round(cur * 10) / 10, target: g ? Math.round((g.target_value / g.scale_max) * 1000) / 10 : null,
-        due: get('SELECT COUNT(*) AS n FROM flashcards WHERE user_id=? AND subject_id=? AND ((reps>0 AND due_at<=?) OR reps=0)', uid, s.id, t).n, openMistakes: get('SELECT COUNT(*) AS n FROM mistakes WHERE user_id=? AND subject_id=? AND resolved=0', uid, s.id).n };
+        due: get('SELECT COUNT(*) AS n FROM flashcards WHERE user_id=? AND subject_id=? AND ((last_reviewed IS NOT NULL AND due_at<=?) OR last_reviewed IS NULL)', uid, s.id, t).n, openMistakes: get('SELECT COUNT(*) AS n FROM mistakes WHERE user_id=? AND subject_id=? AND resolved=0', uid, s.id).n };
     });
     const goals = all('SELECT g.*, s.name AS subject FROM goals g LEFT JOIN subjects s ON s.id=g.subject_id WHERE g.user_id=? ORDER BY g.created_at DESC LIMIT 6', uid);
     const tasksToday = all("SELECT t.id, t.title, t.kind, t.due_time, t.priority, t.status, s.name AS subject, s.color FROM tasks t LEFT JOIN subjects s ON s.id=t.subject_id WHERE t.user_id=? AND t.due_date=? ORDER BY t.status='done', t.due_time, t.priority DESC", uid, t);

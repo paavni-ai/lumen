@@ -237,7 +237,7 @@ function unlockText(r) { const u = r.unlock; if (u.level) return 'Reach level ' 
 // ---- rule-based quest suggestions from real, current data. No AI. ----
 function suggestions(uid, tz) {
   const t = T.today(tz), wk = periodOf('week', t);
-  const due = get("SELECT COUNT(*) AS c FROM flashcards WHERE user_id=? AND (reps=0 OR due_at<=?)", uid, t).c;
+  const due = get("SELECT COUNT(*) AS c FROM flashcards WHERE user_id=? AND (last_reviewed IS NULL OR due_at<=?)", uid, t).c;
   const openTasks = get("SELECT COUNT(*) AS c FROM tasks WHERE user_id=? AND status!='done' AND (due_date IS NULL OR due_date<=?)", uid, T.addDays(t, 2)).c;
   const bankQs = get('SELECT COUNT(*) AS c FROM bank_questions WHERE user_id=?', uid).c;
   const openMistakes = get('SELECT COUNT(*) AS c FROM mistakes WHERE user_id=? AND resolved=0', uid).c;

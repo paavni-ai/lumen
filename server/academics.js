@@ -175,7 +175,7 @@ module.exports = function mount(api, H) {
     res.json({
       topic: topicOut(t),
       notes: all('SELECT id, title, words, updated_at FROM notes WHERE user_id=? AND (topic_id=? ) ORDER BY updated_at DESC LIMIT 20', uid, t.id),
-      cards: get('SELECT COUNT(*) AS total, COALESCE(SUM(reps>0 AND due_at<=?),0) AS due FROM flashcards WHERE user_id=? AND subject_id=? AND topic=? COLLATE NOCASE', today, uid, sid, tn),
+      cards: get('SELECT COUNT(*) AS total, COALESCE(SUM(last_reviewed IS NOT NULL AND due_at<=?),0) AS due FROM flashcards WHERE user_id=? AND subject_id=? AND topic=? COLLATE NOCASE', today, uid, sid, tn),
       tasks: all("SELECT id, title, due_date, status FROM tasks WHERE user_id=? AND subject_id=? AND topic=? COLLATE NOCASE ORDER BY status='done', due_date LIMIT 20", uid, sid, tn),
       resources: all('SELECT id, filename, title FROM documents WHERE user_id=? AND topic_id=? LIMIT 20', uid, t.id),
       questions: get('SELECT COUNT(*) AS n FROM bank_questions WHERE user_id=? AND subject_id=? AND topic=? COLLATE NOCASE', uid, sid, tn).n,
@@ -209,7 +209,7 @@ module.exports = function mount(api, H) {
     const m = require('./knowledgemap').buildMap(topics, links);
     for (const n of m.nodes) {
       n.open_mistakes = get('SELECT COUNT(*) AS c FROM mistakes WHERE user_id=? AND subject_id=? AND topic=? COLLATE NOCASE AND resolved=0', uid, s.id, n.name).c;
-      n.cards_due = get('SELECT COUNT(*) AS c FROM flashcards WHERE user_id=? AND subject_id=? AND topic=? COLLATE NOCASE AND reps>0 AND due_at<=?', uid, s.id, n.name, today).c;
+      n.cards_due = get('SELECT COUNT(*) AS c FROM flashcards WHERE user_id=? AND subject_id=? AND topic=? COLLATE NOCASE AND last_reviewed IS NOT NULL AND due_at<=?', uid, s.id, n.name, today).c;
     }
     res.json({ subject: { id: s.id, name: s.name }, ...m });
   });

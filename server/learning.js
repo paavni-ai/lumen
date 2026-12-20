@@ -49,8 +49,8 @@ module.exports = function mount(api, H) {
     const t = T.today(tz(req)), topic = str(req.query.topic, 120), deck = str(req.query.deck, 60);
     const where = 'user_id=? AND subject_id=?' + (topic ? ' AND topic=? COLLATE NOCASE' : '') + (deck ? ' AND deck=? COLLATE NOCASE' : '');
     const args = [req.user.id, s.id, ...(topic ? [topic] : []), ...(deck ? [deck] : [])];
-    const due = all('SELECT * FROM flashcards WHERE ' + where + ' AND reps>0 AND due_at<=? ORDER BY lapses DESC, due_at ASC LIMIT 40', ...args, t);
-    const fresh = all('SELECT * FROM flashcards WHERE ' + where + ' AND reps=0 ORDER BY id LIMIT 10', ...args);
+    const due = all('SELECT * FROM flashcards WHERE ' + where + ' AND last_reviewed IS NOT NULL AND due_at<=? ORDER BY lapses DESC, due_at ASC LIMIT 40', ...args, t);
+    const fresh = all('SELECT * FROM flashcards WHERE ' + where + ' AND last_reviewed IS NULL ORDER BY id LIMIT 10', ...args);
     res.json({ queue: [...due, ...fresh], due: due.length, fresh: fresh.length });
   });
   api.post('/flashcards/:id/review', (req, res) => {
@@ -62,7 +62,7 @@ module.exports = function mount(api, H) {
     run("UPDATE flashcards SET ease=?, interval_days=?, reps=?, lapses=?, due_at=?, last_reviewed=datetime('now') WHERE id=?", n.ease, n.interval_days, n.reps, n.lapses, n.due_at, c.id);
     T.record(req.user.id, c.subject_id, [{ topic: c.topic || 'General', skill: 'recall', awarded: [0, 0.5, 1, 1][rating], max: 1, source: 'flashcard', ref_id: c.id }]);
     // Only a genuinely due (or first-time) review earns progression, once per card per local day.
-    const wasDue = c.reps === 0 || (c.due_at && c.due_at <= t);
+    const wasDue = !c.last_reviewed || (c.due_at && c.due_at <= t);   // new, or due (including a card answered Again)
     const game = wasDue ? G.award(req.user.id, 'card_review', { src: 'flashcard', id: c.id, subject_id: c.subject_id, tz: tz(req), key: 'card:' + c.id + ':' + t }) : null;
     res.json({ card: get('SELECT * FROM flashcards WHERE id=?', c.id), next_due: n.due_at, game });
   });

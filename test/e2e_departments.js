@@ -560,6 +560,35 @@ run('suiteA', async (t) => {
     t.eq(t.errors(page), [], 'JOURNAL no console errors');
   }
 
+  // ---------------------------------------------------------------- Revision Forecast (W8)
+  {
+    const page = await t.page(); await t.signup(page, 'forecast@example.com');
+    const sub = (await API(page, 'POST', '/api/subjects', { name: 'Geography' })).body.subject;
+    await page.reload(); await page.waitForSelector('main#main');
+    await t.go(page, 'planner/forecast', 'text=Nothing to forecast yet');
+    t.check(true, 'FORECAST empty account: an honest empty state');
+    const mk = async (f) => (await API(page, 'POST', '/api/subjects/' + sub.id + '/flashcards', { front: f, back: 'x' })).body.card;
+    const a1 = await mk('Capital of Peru'), a2 = await mk('Capital of Chile'); await mk('Capital of Bolivia');
+    await API(page, 'POST', '/api/flashcards/' + a1.id + '/review', { rating: 2 });   // Good -> tomorrow
+    await API(page, 'POST', '/api/flashcards/' + a2.id + '/review', { rating: 0 });   // Again -> today
+    await page.reload(); await page.waitForSelector('text=Reviews per day');
+    const txt = await t.text(page, 'main');
+    t.check(/New cards waiting 1/i.test(txt), 'FORECAST one new card is waiting and not forecast (' + txt.match(/New cards waiting[^a-z]*\d+/i) + ')');
+    // hand-worked: Again card due today (Good -> tomorrow -> day 4); Good card due tomorrow (-> day 4): 2 scheduled + 3 projected
+    t.check(/Next 7 days 5 2 already scheduled/i.test(txt), 'FORECAST next 7 days = 5 reviews, 2 of them already scheduled (' + (txt.match(/Next 7 days[^A-Z]*/i) || [''])[0].trim() + ')');
+    t.check(/needs at least 20 reviews/.test(txt), 'FORECAST relapse is not estimated with only 2 reviews, and it says so');
+    t.check(/not a measure of how well you know/.test(txt), 'FORECAST says it is a workload plan, not a mastery measure');
+    t.check(/Today: 1\./.test(await page.getAttribute('svg[role=img][aria-label^="Reviews per day"]', 'aria-label')), 'FORECAST the chart is labelled with today\'s real number');
+    t.eq(await page.locator('.prov.calculated').count() >= 1 && await page.locator('.prov.estimated').count() >= 1, true, 'FORECAST legend labels scheduled as calculated and projections as estimated');
+    await page.click('summary:has-text("Show the daily numbers")');
+    t.eq(await page.locator('main details tbody tr').count(), 14, 'FORECAST the same numbers are available as a 14-day table');
+    t.eq(await page.getAttribute('nav.tabs a:has-text("Review forecast")', 'aria-current'), 'page', 'FORECAST the tab is marked current');
+    await page.setViewportSize({ width: 390, height: 800 }); await page.waitForTimeout(200);
+    const w = await page.evaluate(() => ({ sw: document.documentElement.scrollWidth, iw: window.innerWidth }));
+    t.check(w.sw <= w.iw + 1, 'FORECAST no horizontal scroll at 390px');
+    t.eq(t.errors(page), [], 'FORECAST no console errors');
+  }
+
   // ---------------------------------------------------------------- Not built yet: recorded, never counted as passing
   console.log('TODO  T-20 optional themed challenge (GAM-20) is a W8 feature and is not built');
   console.log('TODO  T-12 backup + restore drill and measured performance targets are operational, not browser tests');
