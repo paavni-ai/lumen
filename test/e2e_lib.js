@@ -34,7 +34,8 @@ async function start(name, opts = {}) {
   t.errors = (page) => page.__errs.slice();
   // Call the JSON API from inside the page (shares its cookie jar). Returns { status, body }.
   t.api = (page, method, url, body) => page.evaluate(async ([method, url, body, H]) => {
-    const r = await fetch(url, { method, headers: H, body: body === undefined ? undefined : JSON.stringify(body) });
+    // same headers the app's own api.js sends, including the learner's timezone, so 'today' means the same day on both sides
+    const r = await fetch(url, { method, headers: { ...H, 'X-TZ-Offset': String(new Date().getTimezoneOffset()) }, body: body === undefined ? undefined : JSON.stringify(body) });
     let b = null; try { b = await r.json(); } catch {}
     return { status: r.status, body: b };
   }, [method, url, body, H]);

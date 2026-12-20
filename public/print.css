@@ -1,1 +1,104 @@
 /* Printable revision sheets (#/print/...). Owned by public/js/views/print.js. */
+
+/* ---------- screen: toolbar + a paper-like preview ---------- */
+.pview{display:flex;flex-direction:column;gap:16px;max-width:880px;margin:0 auto;min-width:0}
+.ptool{display:flex;flex-wrap:wrap;align-items:center;gap:10px 16px;padding:12px 14px;border:1px solid var(--line);border-radius:var(--r-md,16px);background:var(--surface);min-width:0}
+.ptool-opts{display:flex;flex-wrap:wrap;align-items:center;gap:10px 18px;flex:1;min-width:0}
+.ptool-f{display:inline-flex;align-items:center;gap:8px;min-width:0;max-width:100%}
+.ptool-l{font-weight:600;font-size:.88rem;color:var(--muted);white-space:nowrap}
+.ptool-f select{width:auto;min-width:0;flex:0 1 auto;max-width:240px;padding:7px 10px;text-overflow:ellipsis}
+.ptool .seg .segb{padding:6px 12px}
+.ptool-check{font-size:.9rem}
+.ptool-hint{flex-basis:100%;font-size:.8rem;color:var(--muted)}
+
+/* The paper keeps its own light palette in every theme so the preview matches what prints. */
+.psheet{
+  --p-ink:#1d1b26;--p-muted:#55526a;--p-line:#d8d5e0;--p-soft:#f3f2f7;--pfs:15px;
+  --ink:var(--p-ink);--muted:var(--p-muted);--line:var(--p-line);--surface:#fff;--surface2:var(--p-soft);--bg:#fff;--accent-deep:#3d2fa6;--accent:#4b3bc4;
+  background:#fff;color:var(--p-ink);border:1px solid var(--line);border-radius:6px;
+  box-shadow:0 1px 3px rgba(0,0,0,.08),0 18px 44px rgba(20,10,40,.10);
+  padding:clamp(18px,5vw,56px) clamp(16px,5vw,60px);font-size:var(--pfs);line-height:1.5;min-width:0;overflow-wrap:anywhere
+}
+.psheet.fs-s{--pfs:13px}.psheet.fs-m{--pfs:15px}.psheet.fs-l{--pfs:17.5px}
+.psheet a{color:#3d2fa6}
+.psheet h1{font-size:1.85em;margin:2px 0 6px;line-height:1.15}
+.psheet h2{font-size:1.25em;margin:0 0 8px;display:flex;align-items:baseline;gap:8px}
+.psheet h3{font-size:1em}
+.psheet-head{border-bottom:2px solid var(--p-ink);padding-bottom:10px;margin-bottom:18px}
+.psheet-brand{display:flex;align-items:center;gap:6px;font-family:var(--serif);font-weight:600;font-size:.95em;color:var(--p-ink)}
+.psheet-mark{font-size:.9em}
+.psheet-kind{margin-left:auto;font-family:var(--sans);font-size:.72em;font-weight:700;letter-spacing:.1em;text-transform:uppercase;color:var(--p-muted)}
+.psheet-meta{display:flex;flex-wrap:wrap;gap:2px 18px;font-size:.85em;color:var(--p-muted)}
+.psheet-foot{margin-top:22px;padding-top:8px;border-top:1px solid var(--p-line);font-size:.75em;color:var(--p-muted)}
+.pbody{display:flex;flex-direction:column;gap:20px}
+.pcount{font-family:var(--sans);font-size:.65em;font-weight:700;color:var(--p-muted);border:1px solid var(--p-line);border-radius:99px;padding:0 8px;margin-left:8px}
+.pempty{color:var(--p-muted);font-style:italic;padding:6px 0}
+.pmissing .pempty{font-style:normal}
+.ptag{font-family:var(--sans);font-size:.72em;font-weight:600;color:var(--p-muted);margin-left:8px;white-space:nowrap}
+.ptag::before{content:"\00B7\00A0"}
+
+/* reference: compact two columns */
+.pref-list{column-count:2;column-gap:30px;column-rule:1px solid var(--p-line)}
+.pentry{break-inside:avoid;page-break-inside:avoid;padding:7px 0 8px;border-bottom:1px solid var(--p-line);display:flow-root}
+.pentry-t{font-family:var(--sans);font-weight:700;margin:0 0 2px;line-height:1.3}
+.pentry-b{white-space:pre-wrap}
+.pentry-b.mono{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:.95em}
+.pentry-x{font-size:.88em;color:var(--p-muted);white-space:pre-wrap;margin-top:2px}
+.pentry-x b{color:var(--p-ink);font-weight:600}
+
+/* note */
+.pnote-body{line-height:1.65}
+.pnote-body>*+*{margin-top:.6em}
+.pnote-body h1{font-size:1.45em}.pnote-body h2{font-size:1.25em}.pnote-body h3{font-size:1.1em}
+.pnote-body h1,.pnote-body h2,.pnote-body h3{margin:1em 0 .3em}
+.pnote-body ul,.pnote-body ol{padding-left:1.4em;margin:.4em 0}
+.pnote-body blockquote{margin:.6em 0;padding:.1em 1em;border-left:3px solid var(--p-ink);color:var(--p-muted)}
+.pnote-body pre{white-space:pre-wrap;background:var(--p-soft);padding:8px 10px;border-radius:4px;font-size:.92em}
+.pnote-body code{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:.92em}
+.pnote-body hr{border:0;border-top:1px solid var(--p-line);margin:1em 0}
+
+/* flashcards: Q/A table, optional fold-and-quiz */
+.pcards{width:100%;border-collapse:collapse;table-layout:fixed}
+.pcards th,.pcards td{text-align:left;vertical-align:top;padding:7px 9px;border-bottom:1px solid var(--p-line)}
+.pcards td.q,.pcards td.a{white-space:pre-wrap}
+.pcards thead th{font-family:var(--sans);font-size:.78em;letter-spacing:.06em;text-transform:uppercase;color:var(--p-muted);border-bottom:2px solid var(--p-ink)}
+.pcards .c-n{width:2.6em}
+.pcards[data-layout=table] .c-q{width:42%}
+.pcards td.n{color:var(--p-muted);font-variant-numeric:tabular-nums}
+.pcards td.q{font-weight:600}
+.pcards tr.pgroup th{font-family:var(--serif);font-size:1.05em;padding-top:14px;border-bottom:1.5px solid var(--p-ink);color:var(--p-ink)}
+.pcards tr{break-inside:avoid;page-break-inside:avoid}
+.pcards[data-layout=fold] .c-q{width:calc(50% - 2.6em)}
+.pcards[data-layout=fold] .c-a{width:50%}
+.pcards[data-layout=fold] th.a,.pcards[data-layout=fold] td.a{border-left:2px dashed var(--p-ink);padding-left:14px}
+.pcards[data-layout=fold] td.q{padding-right:14px}
+.pnum-a{color:var(--p-muted);font-variant-numeric:tabular-nums}
+.pfold-note{font-size:.85em;color:var(--p-muted);border:1px dashed var(--p-line);padding:6px 10px;border-radius:4px}
+
+@media screen and (max-width:640px){
+  .pref-list{column-count:1}
+  .psheet{border-radius:4px}
+  .ptool .btn.ptool-print{width:100%}
+}
+
+/* ---------- print: only the sheet, black on white, whatever the theme ---------- */
+@media print{
+  @page{size:auto;margin:14mm 13mm 16mm}
+  :root,[data-theme]{--bg:#fff;--surface:#fff;--surface2:#fff;--ink:#000;--muted:#333;--line:#999;--shadow:none;color-scheme:light}
+  html,body{background:#fff!important;color:#000!important}
+  *,*::before,*::after{box-shadow:none!important;text-shadow:none!important;animation:none!important;transition:none!important}
+  .side,.topbar,.tabbar,#toasts,.companion,.skip,.ph-ico,.ptool,.scrim,.modal,.no-print{display:none!important}
+  .shell{display:block!important;min-height:0}
+  .content,.main{display:block!important;padding:0!important;margin:0!important;max-width:none!important;width:auto!important;background:none!important}
+  .view{animation:none!important}
+  .pview{display:block;max-width:none;margin:0}
+  .psheet{--p-ink:#000;--p-muted:#222;--p-line:#8a8a8a;--p-soft:#fff;color:#000;background:#fff;border:0;border-radius:0;padding:0;box-shadow:none}
+  .psheet.fs-s{--pfs:9pt}.psheet.fs-m{--pfs:10.5pt}.psheet.fs-l{--pfs:12.5pt}
+  .psheet a{color:#000;text-decoration:underline}
+  .psheet a[href^="http"]::after{content:" (" attr(href) ")";font-size:.85em;text-decoration:none;overflow-wrap:anywhere}
+  .pref-list{column-count:2}
+  .pentry,.pcards tr,.pnote-body li,.pnote-body pre,.pnote-body blockquote,.pfold-note{break-inside:avoid;page-break-inside:avoid}
+  .psheet h1,.psheet h2,.psheet h3,.pcards tr.pgroup{break-after:avoid;page-break-after:avoid}
+  .pcards thead{display:table-header-group}
+  .psheet-foot{break-inside:avoid}
+}

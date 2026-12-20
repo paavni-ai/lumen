@@ -72,4 +72,33 @@ run('features', async (t) => {
     void note;
   }
 
+  // ---------------------------------------------------------------- Calendar feed (end to end, as a calendar app sees it)
+  {
+    const page = await t.page(); await t.signup(page, 'feed@example.com');
+    const s = (await API(page, 'POST', '/api/subjects', { name: 'Physics' })).body.subject;
+    await API(page, 'POST', '/api/tasks', { title: 'Lab write-up', kind: 'assignment', due_date: today(), subject_id: s.id });
+    await API(page, 'POST', '/api/notes', { title: 'SECRET NOTE', body: '<p>private</p>', subject_id: s.id });
+    await t.go(page, 'settings', 'text=Create link');
+    await page.click('button:has-text("Create link")');
+    await page.waitForSelector('input[readonly]');
+    const url = await page.inputValue('input[readonly]');
+    t.check(/\/cal\/[A-Za-z0-9_-]{40,}\.ics$/.test(url), 'FEED creating a link shows a full subscription URL once');
+    const r = await fetch(url);   // no cookies: exactly what Google/Apple/Outlook do
+    const ics = await r.text();
+    t.check(r.status === 200 && /text\/calendar/.test(r.headers.get('content-type')) && !r.headers.get('set-cookie'), 'FEED the link works without signing in, as text/calendar, and sets no cookie');
+    t.check(/SUMMARY:Due: Lab write-up/.test(ics) && /BEGIN:VCALENDAR\r\n/.test(ics), 'FEED the task is in the calendar feed');
+    t.check(!/SECRET NOTE|private/.test(ics), 'FEED notes and other private text never appear');
+    await page.reload(); await page.waitForSelector('text=Turn off');
+    t.check(!(await page.locator('input[readonly]').count()), 'FEED the link is not shown again after reload (only its hash is stored)');
+    page.once('dialog', () => {});
+    await page.click('button:has-text("New link")'); await page.waitForSelector('.modal'); await page.click('.modal .btn.danger, .modal button:has-text("Make")');
+    await page.waitForSelector('input[readonly]');
+    const url2 = await page.inputValue('input[readonly]');
+    t.eq([(await fetch(url)).status, (await fetch(url2)).status], [404, 200], 'FEED a new link replaces the old one immediately');
+    await page.click('button:has-text("Turn off")'); await page.waitForSelector('.modal'); await page.click('.modal .btn.danger, .modal button:has-text("Turn off")');
+    await page.waitForSelector('text=Create link');
+    t.eq((await fetch(url2)).status, 404, 'FEED turning it off stops the link');
+    t.eq(t.errors(page), [], 'FEED no console errors');
+  }
+
 });

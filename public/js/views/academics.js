@@ -110,6 +110,7 @@ export async function topicHub(t, reload) {
   try {
     const d = await api.get('/api/topics/' + t.id + '/hub'); clear(body);
     body.append(h('div', { class: 'tiles' }, tile('Cards', String(d.cards.total), d.cards.due + ' due'), tile('Notes', String(d.notes.length), ''), tile('Questions', String(d.questions), 'in your banks'), tile('Mistakes', String(d.mistakes.total), d.mistakes.open + ' open')));
+    if (d.cards.total) body.append(h('div', null, h('a', { class: 'btn sm ghost', href: '#/print/cards/' + d.topic.subject_id + '?topic=' + encodeURIComponent(t.name) }, icon('download', 14), "Print this topic's cards")));
     const lst = (title, items, render) => items.length ? h('div', null, h('b', { class: 'small' }, title), h('div', { class: 'list' }, items.map(render))) : null;
     body.append(lst('Notes', d.notes, (n) => h('a', { class: 'li', href: '#/studio/notes/' + n.id, style: { textDecoration: 'none', color: 'inherit' } }, h('b', null, n.title))), lst('Tasks', d.tasks, (x) => h('div', { class: 'li' }, h('b', null, x.title), x.due_date ? badge(niceDay(x.due_date)) : null)), lst('Resources', d.resources, (r) => h('a', { class: 'li', href: '#/library?doc=' + r.id, style: { textDecoration: 'none', color: 'inherit' } }, h('b', null, r.title || r.name))),
       d.requires.length ? h('p', { class: 'small' }, 'Needs first: ', d.requires.map((r) => r.name).join(', ')) : null, d.required_by.length ? h('p', { class: 'small' }, 'Needed for: ', d.required_by.map((r) => r.name).join(', ')) : null);

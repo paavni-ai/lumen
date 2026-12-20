@@ -109,7 +109,7 @@ module.exports = function mount(api, H) {
   });
 
   // ---- chapters & topics ----
-  const topicOut = (t) => ({ id: t.id, name: t.name, chapter_id: t.chapter_id, sort: t.sort, done: !!t.done, done_at: t.done_at, archived: !!t.archived, manual: !!t.manual, concepts: t.concepts ?? 0 });
+  const topicOut = (t) => ({ id: t.id, subject_id: t.subject_id, name: t.name, chapter_id: t.chapter_id, sort: t.sort, done: !!t.done, done_at: t.done_at, archived: !!t.archived, manual: !!t.manual, concepts: t.concepts ?? 0 });
   api.get('/subjects/:id/structure', (req, res) => {
     const s = H.ownSubject(req, res); if (!s) return;
     const topics = all('SELECT t.*, (SELECT COUNT(*) FROM concepts c WHERE c.topic_id=t.id) AS concepts FROM topics t WHERE t.subject_id=? AND t.user_id=? ORDER BY t.sort, t.name', s.id, req.user.id).map(topicOut);

@@ -26,6 +26,7 @@ app.use((req, res, next) => {
 });
 app.use(express.json({ limit: '1mb' }));
 app.use('/api', auth.csrfGuard);
+require('./calfeed').mountPublic(app);   // public, token-authenticated calendar feed (/cal/<token>.ics); before static + SPA fallback
 
 const wrap = (fn) => (req, res, next) => Promise.resolve(fn(req, res, next)).catch(next);
 const bad = (res, msg, code = 400) => res.status(code).json({ error: msg });
@@ -99,6 +100,7 @@ require('./themes').mount(api, H);
 require('./quiz').mount(api, H);
 require('./session').mount(api, H);
 require('./search').mount(api, H);
+require('./calfeed').mount(api, H);
 api.put('/prefs', (req, res) => {
   const cur = parse(get('SELECT prefs FROM profiles WHERE user_id=?', req.user.id)?.prefs, {}), b = req.body || {}, nx = { ...cur };
   if ('notify' in b) nx.notify = !!b.notify;
