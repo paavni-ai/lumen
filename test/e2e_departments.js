@@ -442,8 +442,8 @@ run('suiteA', async (t) => {
     t.eq(await page.locator('.kmedges path.kmedge').count(), 2, 'MAP two prerequisite links are drawn as two arrows');
     t.check(/Start here/.test(await t.text(page, 'main')) && /Waiting on prerequisites/.test(await t.text(page, 'main')), 'MAP the same information is available as a text list');
     t.check(!/mastery|\d+% mastered/i.test(await t.text(page, 'main').then((x) => x.replace(/No mastery is inferred\./, ''))), 'MAP shows no mastery figure');
-    const lab = await page.getAttribute('.kmnode[data-id="' + quad.id + '"]', 'aria-label');
-    t.check(/Quadratics: waiting/.test(lab) && /waits for Algebra/.test(lab), 'MAP a node is announced with its status and what it waits for (' + lab + ')');
+    const lab = (await page.textContent('.kmnode[data-id="' + quad.id + '"]')).replace(/\s+/g, ' ');   // the node's accessible name is its content
+    t.check(/Quadratics/.test(lab) && /Waiting/.test(lab) && /waits for Algebra/.test(lab) && !(await page.getAttribute('.kmnode[data-id="' + quad.id + '"]', 'aria-label')), 'MAP a node is announced with its status and what it waits for, from its own content (' + lab.trim() + ')');
     // keyboard: Tab to a node and press Enter to open its topic page
     await page.focus('.kmnode[data-id="' + alg.id + '"]'); await page.keyboard.press('Enter'); await page.waitForSelector('.modal');
     t.check(/Algebra/.test(await t.text(page, '.modal')), 'MAP Enter on a node opens that topic');

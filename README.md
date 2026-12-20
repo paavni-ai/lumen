@@ -68,3 +68,6 @@ Tests: `npm test` runs everything against a mock Claude server; `npm run test:gr
 
 ## Browser tests
 `npm run test:e2e` drives real Chrome through the BRD tests T-01 to T-19 (about 290 checks across `test/e2e_departments.js` and `test/e2e_flows_b.js`). Each suite boots a throwaway server with AI off. `test/e2e.js` is the retired tutor-era test.
+
+## Accessibility scan
+`npm i --no-save axe-core && npm run a11y` runs axe-core (WCAG 2.2 A/AA) over 21 pages with real data in the light and dark themes and fails on any violation. Last run: 0 violations. Keyboard, focus, reduced-motion and contrast behaviour are also covered by the browser suites. A screen-reader pass is still a manual step.

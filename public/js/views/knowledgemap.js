@@ -15,10 +15,11 @@ function nodeButton(n, pos, reload) {
   if (n.open_mistakes) bits.push(n.open_mistakes + ' open mistake' + (n.open_mistakes === 1 ? '' : 's'));
   if (n.cards_due) bits.push(n.cards_due + ' card' + (n.cards_due === 1 ? '' : 's') + ' due');
   return h('button', { type: 'button', class: 'kmnode ' + n.status, 'data-id': n.id, style: { left: pos.x + 'px', top: pos.y + 'px', width: NW + 'px', height: NH + 'px' },
-    'aria-label': n.name + ': ' + label.toLowerCase() + (bits.length ? '; ' + bits.join('; ') : '') + '. Open topic.', onclick: () => topicHub({ id: n.id, name: n.name }, reload) },
+    onclick: () => topicHub({ id: n.id, name: n.name }, reload) },   // accessible name = visible text + hidden detail below
     h('span', { class: 'kmhead' }, h('span', { class: 'kmico', 'aria-hidden': 'true' }, icon(ic, 14)), h('b', { class: 'kmname' }, n.name)),
     h('span', { class: 'kmmeta' }, label + (n.status === 'blocked' ? ' (' + n.waiting_on.length + ')' : '')),
-    bits.length && n.status !== 'blocked' ? h('span', { class: 'kmextra' }, bits.join(' - ')) : null);
+    bits.length && n.status !== 'blocked' ? h('span', { class: 'kmextra' }, bits.join(' - ')) : null,
+    h('span', { class: 'sr-only' }, (n.status === 'blocked' ? ', waits for ' + n.waiting_on.join(', ') : '') + '. Open topic.'));
 }
 
 function graph(m, reload) {

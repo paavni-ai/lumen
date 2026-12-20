@@ -33,7 +33,7 @@ async function openNotifications() {
   } catch (e) { clear(body); body.append(h('p', { class: 'err' }, e.message)); }
 }
 async function updateBell() {
-  try { const d = await api.get('/api/notifications'); document.querySelectorAll('.bell-n').forEach((b) => { b.textContent = d.unread > 9 ? '9+' : String(d.unread); b.classList.toggle('hidden', !d.unread); }); } catch {}
+  try { const d = await api.get('/api/notifications'); document.querySelectorAll('.bell-n').forEach((b) => { b.textContent = d.unread > 9 ? '9+' : String(d.unread); b.classList.toggle('hidden', !d.unread); const btn = b.closest('button'); if (btn) btn.setAttribute('aria-label', d.unread ? 'Reminders, ' + b.textContent + ' unread' : 'Reminders'); }); } catch {}
 }
 function moreSheet() {
   const body = h('div', { class: 'moregrid' }, ORDER.map((k) => { const d = DEPTS[k]; return h('a', { href: d.href, class: 'more-i', 'aria-current': location.hash.startsWith(d.href) && d.href !== '#/' || (d.href === '#/' && (location.hash === '' || location.hash === '#/')) ? 'page' : null, style: { '--dept': d.color, '--dept-soft': d.soft }, onclick: () => close() }, h('span', { class: 'ni' }, icon(d.icon, 22)), d.label); }),

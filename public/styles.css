@@ -408,3 +408,11 @@ kbd{font:inherit;font-size:.74rem;padding:1px 6px;border-radius:6px;background:v
 /* Study DNA rows: label | bar | value, flexible in narrow columns */
 .dnarow{display:grid;grid-template-columns:minmax(80px,150px) minmax(60px,1fr) auto;gap:10px;align-items:center}
 .dnarow>.small{text-align:right;white-space:nowrap}
+
+/* dark theme: tinted labels, callouts and danger buttons need light text on their dark tints (WCAG 1.4.3) */
+[data-theme=dark] .prov.measured,[data-theme=dark] .callout.good{color:#7fe0b4}
+[data-theme=dark] .prov.calculated,[data-theme=dark] .callout.info{color:#9cc5f5}
+[data-theme=dark] .prov.estimated{color:#f0dd8b}
+[data-theme=dark] .btn.danger,[data-theme=dark] .callout.bad{color:#f2a0b6}
+/* locked quests: marked by a dashed border and a 'Locked' label, never by dimming text below contrast */
+.quest.locked{border-style:dashed;background:transparent}

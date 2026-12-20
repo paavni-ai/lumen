@@ -31,7 +31,7 @@ export function questsView() {
     const active = g.quests.filter((q) => q.state === 'active'), done = g.quests.filter((q) => q.state === 'done');
     const sugg = g.suggestions.filter((s) => !g.quests.some((q) => q.template === s.template && q.period_key === s.window.key));
     const quests = section('Your quests', h('div', { class: 'stack', style: { gap: '10px' } }, active.length ? active.map((q) => questCard(q, reload)) : h('p', { class: 'muted' }, 'You have no active quests. Add one below if you want one.'), done.map((q) => questCard(q, reload))));
-    const pick = section('Pick a quest', h('div', { class: 'stack', style: { gap: '10px' } }, sugg.map((s) => h('div', { class: 'quest' + (s.available ? '' : ' locked'), style: s.available ? null : { opacity: .65 } },
+    const pick = section('Pick a quest', h('div', { class: 'stack', style: { gap: '10px' } }, sugg.map((s) => h('div', { class: 'quest' + (s.available ? '' : ' locked') },
       h('div', { class: 'row between' }, h('span', { class: 'qt' }, s.title), badge('+' + s.xp + ' XP', 'info')), h('span', { class: 'muted small' }, s.available ? s.why : s.needs),
       h('div', null, h('button', { class: 'btn sm ' + (s.available ? 'soft' : 'ghost'), disabled: !s.available, onclick: async (e) => { await act(e.target, async () => { await api.post('/api/game/quests', { template: s.template }); await refreshGame(); reload(); }, 'Quest accepted.'); } }, s.available ? 'Accept' : 'Locked'))))), h('span', { class: 'prov calculated' }, 'Starter templates'));
     const badges = section('Badges', h('div', { class: 'badges' }, g.achievements.map((a) => h('div', { class: 'badge' },

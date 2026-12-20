@@ -69,8 +69,9 @@ function uploader(done) {
   const input = h('input', { type: 'file', id: 'libfile', multiple: true, class: 'hidden', accept: '.pdf,.docx,.pptx,.txt,.md,.png,.jpg,.jpeg,.webp,.gif' });
   const subj = h('select', { 'aria-label': 'Upload into subject', style: { width: 'auto' } }, ...subjectOptions(S.subjects).map(([v, l]) => h('option', { value: v }, l)));
   const status = h('div', { class: 'stack', style: { gap: '6px' } });
-  const box = h('div', { class: 'drop', tabindex: 0, role: 'button', 'aria-label': 'Drop files here or press Enter to choose', onclick: (e) => { if (e.target.closest('select')) return; input.click(); }, onkeydown: (e) => { if (e.key === 'Enter') input.click(); } },
-    h('div', { class: 'ico' }, icon('upload', 24)), h('b', null, 'Drop files here or click to choose'), h('p', { class: 'muted small' }, 'PDF, Word, PowerPoint, text and images - up to 25 MB each. Scans and handwriting need the optional AI to read.'),
+  // the drop zone is a plain container (mouse click or drag); keyboard and screen-reader users get a real button inside it
+  const box = h('div', { class: 'drop', onclick: (e) => { if (e.target.closest('select,button')) return; input.click(); } },
+    h('div', { class: 'ico' }, icon('upload', 24)), h('b', null, 'Drop files here, or'), h('div', null, h('button', { type: 'button', class: 'btn soft sm', onclick: () => input.click() }, 'Choose files')), h('p', { class: 'muted small' }, 'PDF, Word, PowerPoint, text and images - up to 25 MB each. Scans and handwriting need the optional AI to read.'),
     h('div', { class: 'row', style: { justifyContent: 'center' }, onclick: (e) => e.stopPropagation() }, h('span', { class: 'small' }, 'Add to:'), subj), status);
   if (!S.subjects.some((s) => !s.archived)) return h('div', { class: 'card' }, emptyState('layers', 'Add a subject first', 'Every file belongs to a subject.', h('a', { class: 'btn', href: '#/academics' }, 'Add a subject')));
   async function send(files) {
