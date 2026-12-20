@@ -207,14 +207,20 @@ module.exports = function mount(api, H) {
   api.post('/mistakes/:id/review', (req, res) => {
     const m = own(H, 'mistakes', req, res, 'Mistake'); if (!m) return;
     const result = req.body?.result; if (!['got_it', 'still_wrong'].includes(result)) return bad(res, 'Say whether you got it or are still unsure.');
-    const t = T.today(tz(req)), lastDay = m.last_reviewed ? T.localDay(m.last_reviewed, tz(req)) : null;
-    if (result === 'got_it') {
-      const streak = lastDay === t && m.streak > 0 ? m.streak : m.streak + 1;
-      const resolved = streak >= 2 ? 1 : 0;
-      run("UPDATE mistakes SET streak=?, resolved=?, resolved_at=CASE WHEN ?=1 AND resolved=0 THEN datetime('now') ELSE resolved_at END, reviews=reviews+1, last_reviewed=datetime('now') WHERE id=?", streak, resolved, resolved, m.id);
-    } else run("UPDATE mistakes SET streak=0, resolved=0, resolved_at=NULL, times_wrong=times_wrong+1, reviews=reviews+1, last_reviewed=datetime('now') WHERE id=?", m.id);
-    const game = G.award(req.user.id, 'mistake_review', { src: 'mistake', id: m.id, subject_id: m.subject_id, tz: tz(req), key: 'mistake:' + m.id + ':' + t });
+    const game = reviewMistake(req.user.id, m, result, tz(req));
     res.json({ mistake: mOut(get('SELECT * FROM mistakes WHERE id=?', m.id)), game: game.duplicate ? null : game });
   });
 };
-module.exports.sanitize = sanitize; module.exports.recordMistake = recordMistake; module.exports.ERROR_TYPES = ERROR_TYPES;
+
+// The one rule for revisiting a mistake (used by the mistake log, the Museum, Today's session and the Mistake quiz):
+// right on two different local days resolves it; a wrong answer resets the streak; XP once per mistake per day.
+function reviewMistake(uid, m, result, tzv) {
+  const t = T.today(tzv), lastDay = m.last_reviewed ? T.localDay(m.last_reviewed, tzv) : null;
+  if (result === 'got_it') {
+    const streak = lastDay === t && m.streak > 0 ? m.streak : m.streak + 1;
+    const resolved = streak >= 2 ? 1 : 0;
+    run("UPDATE mistakes SET streak=?, resolved=?, resolved_at=CASE WHEN ?=1 AND resolved=0 THEN datetime('now') ELSE resolved_at END, reviews=reviews+1, last_reviewed=datetime('now') WHERE id=?", streak, resolved, resolved, m.id);
+  } else run("UPDATE mistakes SET streak=0, resolved=0, resolved_at=NULL, times_wrong=times_wrong+1, reviews=reviews+1, last_reviewed=datetime('now') WHERE id=?", m.id);
+  return G.award(uid, 'mistake_review', { src: 'mistake', id: m.id, subject_id: m.subject_id, tz: tzv, key: 'mistake:' + m.id + ':' + t });
+}
+module.exports.sanitize = sanitize; module.exports.recordMistake = recordMistake; module.exports.ERROR_TYPES = ERROR_TYPES; module.exports.reviewMistake = reviewMistake;

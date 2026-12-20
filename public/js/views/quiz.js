@@ -7,6 +7,7 @@ import { confetti, floatText, countUp, bump } from '../fx.js';
 const MODE_INFO = {
   quick: { emoji: '\u2728', title: 'Quick quiz', blurb: 'Ten questions from your own cards. Build a combo for bonus points.' },
   speed: { emoji: '\u26A1', title: 'Speed round', blurb: 'The same, with 15 seconds per question. Only if you fancy a challenge; it earns the same XP.' },
+  mistakes: { emoji: '\uD83E\uDDF9', title: 'Mistake quiz', blurb: 'Questions from your open mistakes. Right answers count toward resolving them: right on two different days and they are gone.' },
   boss: { emoji: '\uD83D\uDC7E', title: 'Boss battle', blurb: 'Beat Grumble the Gloomcloud: right answers hit, three misses and the round ends. Losing costs nothing.' },
 };
 const NS = 'http://www.w3.org/2000/svg';
@@ -32,7 +33,7 @@ export function quizView() {
     stopTimer();
     put(h('div', { class: 'spinner', style: { margin: '30px auto' } }));
     let st; try { st = await api.get('/api/quiz/stats'); } catch (e) { put(h('p', { class: 'err' }, e.message)); return; }
-    if (st.pool < st.min_pool) {
+    if (st.pool < st.min_pool && !st.mistake_pool) {
       put(emptyState('cards', 'Quizzes need a little material first', 'Add at least ' + st.min_pool + ' flashcards with different answers (or multiple-choice questions in the Exam Centre) and your quizzes are built from them.', h('a', { class: 'btn', href: '#/studio/cards' }, 'Add flashcards')));
       return;
     }
@@ -40,8 +41,8 @@ export function quizView() {
     const cards = Object.entries(MODE_INFO).map(([k, m]) => h('div', { class: 'quiz-mode card flat', 'data-mode': k },
       h('div', { class: 'qm-emoji', 'aria-hidden': 'true' }, m.emoji),
       h('h3', { style: { margin: 0 } }, m.title), h('p', { class: 'muted small', style: { margin: 0 } }, m.blurb),
-      h('div', { class: 'row between wrap' }, h('span', { class: 'small' }, 'Best: ', h('b', null, String(st.modes[k].best || 0))),
-        h('button', { class: 'btn', type: 'button', onclick: () => start(k, subj.value) }, icon('play', 15), 'Play'))));
+      h('div', { class: 'row between wrap' }, k === 'mistakes' ? h('span', { class: 'small' }, h('b', null, String(st.mistake_pool)), ' open mistake' + (st.mistake_pool === 1 ? '' : 's') + ' ready') : h('span', { class: 'small' }, 'Best: ', h('b', null, String(st.modes[k].best || 0))),
+        h('button', { class: 'btn', type: 'button', disabled: k === 'mistakes' ? !st.mistake_pool : st.pool < st.min_pool, title: k === 'mistakes' && !st.mistake_pool ? 'Needs open mistakes with corrections' : '', onclick: () => start(k, subj.value) }, icon('play', 15), 'Play'))));
     put(
       section('Choose a quiz', h('div', { class: 'stack', style: { gap: '14px' } },
         h('p', { class: 'muted small', style: { margin: 0 } }, 'Questions come from your own flashcards and multiple-choice questions (' + st.pool + ' available). Scores are just for fun. Finishing a quiz with 5+ answers gives 10 XP, up to 30 a day. Quizzes never change your flashcard schedule or grades.'),
@@ -95,11 +96,13 @@ export function quizView() {
       if (!r.correct && k >= 0 && btns[k]) { btns[k].classList.add('wrong'); bump(card, 'shake'); }
       if (r.correct) { floatText(btns[k], '+' + r.gained); if (combo >= 3) confetti(btns[k], { count: 14 }); window.dispatchEvent(new CustomEvent('lumen:cheer')); if (bossBox) bump(bossBox, 'hit'); }
       countUp(scoreEl, score); paintBoss(); paintTop();
-      live.textContent = r.correct ? 'Correct! Plus ' + r.gained + ' points.' + (combo >= 2 ? ' Combo ' + combo + '.' : '') : (k === -1 ? 'Time is up. ' : 'Not quite. ') + 'The answer was: ' + q.options[r.answer] + '.';
+      if (r.mistake && r.mistake.resolved) { confetti(card, { count: 24 }); }
+      live.textContent = (r.mistake ? r.mistake.note + ' ' : '') + (r.correct ? 'Correct! Plus ' + r.gained + ' points.' + (combo >= 2 ? ' Combo ' + combo + '.' : '') : (k === -1 ? 'Time is up. ' : 'Not quite. ') + 'The answer was: ' + q.options[r.answer] + '.');
       const after = card.querySelector('.q-after');
       fill(after, 
         h('p', { class: r.correct ? 'q-good' : 'q-bad' }, r.correct ? (combo >= 3 ? 'On fire! ' : 'Nice! ') + '+' + r.gained : (k === -1 ? 'Out of time. ' : 'Not quite. ') + 'Answer: ' + q.options[r.answer]),
         r.explanation ? h('p', { class: 'small muted', style: { margin: 0 } }, r.explanation) : null,
+        r.mistake ? h('p', { class: 'q-mistake small' + (r.mistake.resolved ? ' resolved' : '') }, r.mistake.resolved ? '\u2728 ' : '', r.mistake.note) : null,
         h('button', { class: 'btn', type: 'button', onclick: () => { if (r.done || i + 1 >= qz.total) finish(); else { i++; busy = false; ask(); } } }, r.done || i + 1 >= qz.total ? 'See results' : 'Next', icon('play', 14)));
       after.querySelector('button').focus();
     }
@@ -128,6 +131,6 @@ export function quizView() {
   }
   // deep link from Today's session: #/play/quiz?topic=...&subject=... starts a quick quiz on that topic straight away
   const q = query();
-  if (q.topic) start('quick', q.subject, q.topic).then(() => { if (!root.querySelector('.q-card')) menu(); }); else menu();
+  if (q.topic || q.mode === 'mistakes') start(q.mode === 'mistakes' ? 'mistakes' : 'quick', q.subject, q.topic).then(() => { if (!root.querySelector('.q-card')) menu(); }); else menu();
   return root;
 }

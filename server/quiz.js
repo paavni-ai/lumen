@@ -8,6 +8,7 @@ const MODES = {
   quick: { size: 10, label: 'Quick quiz' },
   speed: { size: 10, label: 'Speed round', seconds: 15 },        // opt-in timer, chosen by the learner; same XP as quick
   boss:  { size: 12, label: 'Boss battle', hearts: 3, hp: 100 },
+  mistakes: { size: 10, label: 'Mistake quiz' },   // open mistakes; answers count toward resolving them (same rule as reviewing)
 };
 const MIN_POOL = 4, MIN_FOR_XP = 5;
 const shuffle = (a, seed) => { const r = a.slice(); let s = seed >>> 0 || 1; for (let i = r.length - 1; i > 0; i--) { s = (s * 1664525 + 1013904223) >>> 0; const j = s % (i + 1); [r[i], r[j]] = [r[j], r[i]]; } return r; };
@@ -36,6 +37,23 @@ function buildPool(uid, subjectId, topic, seed) {
   }
   return shuffle(qs, seed);
 }
+// Mistake quiz: each open mistake becomes a question; its correction is the right option, the wrong options are
+// corrections from other mistakes (then card backs) in the same subject. Mistakes without a correction are left out.
+function buildMistakePool(uid, subjectId, seed) {
+  const where = ['m.user_id=?', 'm.resolved=0'], args = [uid];
+  if (subjectId) { where.push('m.subject_id=?'); args.push(subjectId); }
+  const ms = all('SELECT m.id, m.subject_id, m.question, m.topic, COALESCE(NULLIF(m.correct_answer,\'\'), m.explanation) AS answer, m.explanation, m.streak FROM mistakes m WHERE ' + where.join(' AND ') + ' ORDER BY m.times_wrong DESC, m.id', ...args).filter((m) => clean(m.answer) && clean(m.question));
+  const qs = [];
+  for (const m of ms) {
+    const right = clean(m.answer, 160);
+    const others = [...new Set([...all("SELECT COALESCE(NULLIF(correct_answer,''), explanation) AS a FROM mistakes WHERE user_id=? AND subject_id=? AND id!=?", uid, m.subject_id, m.id).map((r) => clean(r.a, 160)),
+      ...all('SELECT back AS a FROM flashcards WHERE user_id=? AND subject_id=?', uid, m.subject_id).map((r) => clean(r.a, 160))])].filter((x) => x && x.toLowerCase() !== right.toLowerCase());
+    if (others.length < 3) continue;
+    const options = shuffle([right, ...shuffle(others, seed + m.id).slice(0, 3)], seed * 11 + m.id);
+    qs.push({ id: 'm' + m.id, prompt: clean(m.question, 600), options, answer: options.indexOf(right), topic: m.topic || null, source: 'mistake', explanation: m.explanation && clean(m.explanation, 400) !== right ? clean(m.explanation, 400) : null, mistake_id: m.id, streak_before: m.streak });
+  }
+  return shuffle(qs, seed);
+}
 const publicQ = (q) => ({ id: q.id, prompt: q.prompt, options: q.options, topic: q.topic, source: q.source });
 function view(s) {
   const qs = JSON.parse(s.questions), ans = JSON.parse(s.answers), m = MODES[s.mode];
@@ -49,9 +67,10 @@ function mount(api, H) {
   const { bad } = H, tz = (req) => req.tz || 0;
   api.get('/quiz/stats', (req, res) => {
     const uid = req.user.id;
-    const pool = buildPool(uid, req.query.subject_id ? Number(req.query.subject_id) : null, null, 1).length;
+    const sid = req.query.subject_id ? Number(req.query.subject_id) : null;
+    const pool = buildPool(uid, sid, null, 1).length, mistakePool = buildMistakePool(uid, sid, 1).length;
     res.json({ modes: Object.fromEntries(Object.entries(MODES).map(([k, m]) => [k, { label: m.label, size: m.size, seconds: m.seconds || null, best: bestOf(uid, k) }])),
-      played: get("SELECT COUNT(*) AS n FROM quiz_sessions WHERE user_id=? AND state='done'", uid).n, pool, min_pool: MIN_POOL,
+      played: get("SELECT COUNT(*) AS n FROM quiz_sessions WHERE user_id=? AND state='done'", uid).n, pool, mistake_pool: mistakePool, min_pool: MIN_POOL,
       recent: all("SELECT id, mode, score, correct, answered, best_combo, finished_at FROM quiz_sessions WHERE user_id=? AND state='done' ORDER BY id DESC LIMIT 5", uid) });
   });
   api.post('/quiz/start', (req, res) => {
@@ -61,8 +80,9 @@ function mount(api, H) {
     if (b.subject_id) { const s = get('SELECT id FROM subjects WHERE id=? AND user_id=?', Number(b.subject_id), uid); if (!s) return bad(res, 'Subject not found.', 404); subjectId = s.id; }
     const topic = typeof b.topic === 'string' && b.topic.trim() ? b.topic.trim().slice(0, 120) : null;
     const seed = (Date.now() ^ (uid * 2654435761)) >>> 0;
-    const pool = buildPool(uid, subjectId, topic, seed);
-    if (pool.length < MIN_POOL) return bad(res, 'A quiz needs at least ' + MIN_POOL + ' questions. Add flashcards (at least ' + MIN_POOL + ' with different answers) or multiple-choice questions' + (topic ? ' on this topic' : '') + ', then come back.', 422);
+    const pool = mode === 'mistakes' ? buildMistakePool(uid, subjectId, seed) : buildPool(uid, subjectId, topic, seed);
+    if (mode === 'mistakes' && !pool.length) return bad(res, 'No open mistakes can be quizzed yet. A mistake needs a correction, and there need to be at least 3 other corrections or card answers in the same subject to make the wrong options. You can still revisit mistakes in the Mistake Museum.', 422);
+    if (mode !== 'mistakes' && pool.length < MIN_POOL) return bad(res, 'A quiz needs at least ' + MIN_POOL + ' questions. Add flashcards (at least ' + MIN_POOL + ' with different answers) or multiple-choice questions' + (topic ? ' on this topic' : '') + ', then come back.', 422);
     // one active quiz at a time per learner: starting a new one closes the old one without reward
     run("UPDATE quiz_sessions SET state='done', finished_at=datetime('now') WHERE user_id=? AND state='active'", uid);
     const qs = pool.slice(0, MODES[mode].size), m = MODES[mode];
@@ -90,7 +110,17 @@ function mount(api, H) {
     ans[q.id] = { choice, correct };
     const answered = s.answered + 1, done = answered >= qs.length || (s.mode === 'boss' && (hp === 0 || hearts === 0));
     run('UPDATE quiz_sessions SET answers=?, answered=?, correct=correct+?, combo=?, best_combo=?, score=score+?, hearts=?, boss_hp=? WHERE id=?', JSON.stringify(ans), answered, correct ? 1 : 0, combo, best, gained, hearts, hp, s.id);
-    res.json({ correct, answer: q.answer, explanation: q.explanation, gained, combo, score: s.score + gained, hearts, boss_hp: hp, done, boss_defeated: s.mode === 'boss' && hp === 0 });
+    // Mistake quiz: the answer is a real revisit of that mistake, under the one shared rule (two different days to resolve)
+    let mistake = null, game = null;
+    if (s.mode === 'mistakes' && q.mistake_id) {
+      const m = get('SELECT * FROM mistakes WHERE id=? AND user_id=?', q.mistake_id, req.user.id);
+      if (m && !m.resolved) {
+        const g = require('./studio').reviewMistake(req.user.id, m, correct ? 'got_it' : 'still_wrong', tz(req)); game = g.duplicate ? null : g;
+        const after = get('SELECT resolved, streak FROM mistakes WHERE id=?', m.id);
+        mistake = { id: m.id, resolved: !!after.resolved, streak: after.streak, needed: 2, note: after.resolved ? 'Resolved! Right on two different days.' : correct ? (after.streak >= 1 ? 'Counted: ' + after.streak + ' of 2 different days. Get it right again on another day to resolve it.' : 'Counted.') : 'Not yet: this mistake stays open and comes back.' };
+      }
+    }
+    res.json({ correct, answer: q.answer, explanation: q.explanation, gained, combo, score: s.score + gained, hearts, boss_hp: hp, done, boss_defeated: s.mode === 'boss' && hp === 0, mistake, game });
   });
   api.post('/quiz/:id/finish', (req, res) => {
     const uid = req.user.id, s = get('SELECT * FROM quiz_sessions WHERE id=? AND user_id=?', Number(req.params.id), uid);

@@ -619,3 +619,6 @@ a.subcard:hover,.badge:hover,.emblem:hover:not(.lock),.bgpick:hover:not(.lock){t
 .search-item mark{background:#ffe58a;color:inherit;border-radius:3px;padding:0 1px}
 [data-theme=dark] .search-item mark{background:#6b5a12;color:#fff}
 .si-title{overflow-wrap:anywhere}.si-meta{overflow-wrap:anywhere}
+.q-mistake{margin:0;padding:8px 12px;border-radius:12px;background:var(--surface2);font-weight:600}
+.q-mistake.resolved{background:#dff6ea;color:#14532d}
+[data-theme=dark] .q-mistake.resolved{background:#173b2c;color:#a7f0cc}

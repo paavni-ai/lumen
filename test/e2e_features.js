@@ -132,4 +132,29 @@ run('features', async (t) => {
     t.eq(t.errors(page), [], 'CSV no console errors');
   }
 
+  // ---------------------------------------------------------------- Mistake quiz mode
+  {
+    const page = await t.page(); await t.signup(page, 'mquiz@example.com');
+    const s = (await API(page, 'POST', '/api/subjects', { name: 'Chemistry' })).body.subject;
+    const key = { 'Charge of an electron?': 'Negative', 'Symbol for sodium?': 'Na', 'pH of pure water?': '7', 'Noble gas in balloons?': 'Helium' };
+    for (const [q, a] of Object.entries(key)) await API(page, 'POST', '/api/subjects/' + s.id + '/mistakes', { question: q, correct_answer: a, topic: 'Basics' });
+    await page.reload(); await page.goto(t.env.base + '/#/studio/museum'); await page.waitForSelector('a:has-text("Quiz me on my mistakes")');
+    await page.click('a:has-text("Quiz me on my mistakes")'); await page.waitForSelector('.q-opt');
+    t.check(/Mistake quiz/.test(await page.textContent('.q-top')), 'MQUIZ the Museum starts a Mistake quiz straight away');
+    const prompt = await page.textContent('.q-prompt');
+    await page.click('.q-opt:has-text("' + key[prompt] + '")'); await page.waitForSelector('.q-mistake');
+    t.check(/1 of 2 different days/.test(await page.textContent('.q-mistake')), 'MQUIZ a right answer says it counts, and that one more day resolves it');
+    await page.click('.q-after button'); await page.waitForSelector('.q-opt:not([disabled])');
+    const p2 = await page.textContent('.q-prompt');
+    const wrong = await page.evaluate((want) => [...document.querySelectorAll('.q-opt')].findIndex((b) => !b.textContent.endsWith(want)), key[p2]);
+    await page.keyboard.press(String(wrong + 1)); await page.waitForSelector('.q-mistake');
+    t.check(/stays open/.test(await page.textContent('.q-mistake')), 'MQUIZ a wrong answer keeps the mistake open, kindly');
+    const open = (await API(page, 'GET', '/api/mistakes?status=open')).body.mistakes;
+    t.eq([open.length, open.filter((m) => m.streak === 1).length, open.find((m) => m.question === p2).times_wrong], [4, 1, 2], 'MQUIZ the mistake log really changed: one streak started, one more wrong');
+    // menu card shows how many are ready
+    await page.goto(t.env.base + '/#/play'); await page.reload(); await page.waitForSelector('.quiz-mode[data-mode=mistakes]');
+    t.check(/4 open mistakes ready/.test(await page.textContent('.quiz-mode[data-mode=mistakes]')), 'MQUIZ the Play menu shows how many mistakes are ready');
+    t.eq(t.errors(page), [], 'MQUIZ no console errors');
+  }
+
 });

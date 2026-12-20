@@ -90,3 +90,38 @@ test('multiple-choice bank questions are marked correctly after their options ar
     assert.equal(r.correct, true); assert.equal(r.explanation, 'Because ' + i);
   }
 });
+
+test('mistake quiz: built from open mistakes; answers count toward resolving them (two different days); wrong resets', async () => {
+  const a = client(env.base); await a.post('/api/auth/register', { name: 'MQ', email: 'mq@example.com', password: 'password123' });
+  const s = (await a.post('/api/subjects', { name: 'Chem' })).body.subject;
+  const ms = [];
+  for (const [q, ans] of [['Charge of an electron?', 'Negative'], ['Symbol for sodium?', 'Na'], ['pH of pure water?', '7'], ['Avogadro number?', '6.022e23']]) ms.push((await a.post('/api/subjects/' + s.id + '/mistakes', { question: q, correct_answer: ans })).body.mistake);
+  await a.post('/api/subjects/' + s.id + '/mistakes', { question: 'No correction saved', explanation: '' }).catch(() => {});
+  const key = { 'Charge of an electron?': 'Negative', 'Symbol for sodium?': 'Na', 'pH of pure water?': '7', 'Avogadro number?': '6.022e23' };
+  const stats = (await a.get('/api/quiz/stats')).body; assert.equal(stats.mistake_pool, 4);
+  let qz = (await a.post('/api/quiz/start', { mode: 'mistakes', subject_id: s.id })).body.quiz;
+  assert.equal(qz.total, 4); assert.ok(qz.questions.every((q) => q.source === 'mistake' && !('answer' in q)));
+  const res = [];
+  for (const [i, q] of qz.questions.entries()) {
+    const right = q.options.indexOf(key[q.prompt]), choice = i === 0 ? (right + 1) % 4 : right;
+    res.push((await a.post('/api/quiz/' + qz.id + '/answer', { qid: q.id, choice })).body);
+  }
+  assert.equal(res[0].mistake.resolved, false); assert.match(res[0].mistake.note, /stays open/);
+  assert.ok(res.slice(1).every((r) => r.mistake.streak === 1 && !r.mistake.resolved && /1 of 2 different days/.test(r.mistake.note)), 'a right answer counts, but one day is not enough');
+  const wrongId = Number(qz.questions[0].id.slice(1));
+  // next day: the same rule as the mistake log resolves them
+  const db = require('../server/db'); db.run("UPDATE mistakes SET last_reviewed=datetime('now','-1 day') WHERE subject_id=?", s.id);
+  await a.post('/api/quiz/' + qz.id + '/finish');
+  qz = (await a.post('/api/quiz/start', { mode: 'mistakes', subject_id: s.id })).body.quiz;
+  for (const q of qz.questions) { const r = (await a.post('/api/quiz/' + qz.id + '/answer', { qid: q.id, choice: q.options.indexOf(key[q.prompt]) })).body; if (Number(q.id.slice(1)) !== wrongId) assert.equal(r.mistake.resolved, true, 'right on a second day resolves it'); else assert.equal(r.mistake.resolved, false, 'the one answered wrong yesterday restarted its count'); }
+  const left = (await a.get('/api/mistakes?subject_id=' + s.id + '&status=open')).body.mistakes.map((m) => m.id);
+  assert.deepEqual(left, [wrongId]);
+});
+
+test('mistake quiz: honest refusal when there is not enough to make options', async () => {
+  const a = client(env.base); await a.post('/api/auth/register', { name: 'MQ2', email: 'mq2@example.com', password: 'password123' });
+  const s = (await a.post('/api/subjects', { name: 'Bio' })).body.subject;
+  await a.post('/api/subjects/' + s.id + '/mistakes', { question: 'Only one', correct_answer: 'x' });
+  const r = await a.post('/api/quiz/start', { mode: 'mistakes', subject_id: s.id });
+  assert.equal(r.status, 422); assert.match(r.body.error, /at least 3 other corrections/);
+});

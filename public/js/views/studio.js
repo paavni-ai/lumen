@@ -222,6 +222,7 @@ function museumTab(sid) {
 
     const q = section('Worth revisiting', d.queue.length ? h('div', { class: 'stack', style: { gap: '10px' } },
       h('p', { class: 'muted small' }, 'Open mistakes you have not reviewed for ' + d.rules.stale_days + '+ days (or ever), most-repeated first. Two correct recalls on different days resolve one.'),
+      h('div', null, h('a', { class: 'btn sm soft', href: '#/play/quiz?mode=mistakes' + (sid ? '&subject=' + sid : '') }, icon('play', 14), 'Quiz me on my mistakes')),
       d.queue.map((m) => h('div', { class: 'card flat stack', style: { gap: '6px' } },
         h('div', { class: 'row between wrap' }, h('span', { class: 'row wrap', style: { gap: '6px' } }, h('b', null, m.subject), m.topic ? badge(m.topic) : null), h('span', { class: 'small muted' }, 'Wrong ' + m.times_wrong + 'x - ' + (m.days_since_review === null ? 'never reviewed' : 'reviewed ' + m.days_since_review + ' days ago'))),
         h('p', { style: { margin: 0, fontWeight: 600, whiteSpace: 'pre-wrap' } }, m.question.length > 220 ? m.question.slice(0, 220) + '...' : m.question),
