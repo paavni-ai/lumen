@@ -5,7 +5,7 @@
 const RULES = { days: 90, min_sessions: 5, min_events: 10, min_recalls_per_part: 10 };
 const PARTS = [['morning', 'Morning', 5, 12], ['afternoon', 'Afternoon', 12, 17], ['evening', 'Evening', 17, 22], ['night', 'Night', 22, 5]];
 const DOW = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
-const LABEL = { note: 'Notes', card_review: 'Flashcard reviews', mistake_review: 'Mistake reviews', task: 'Tasks done', practice: 'Practice attempts', focus: 'Focus sessions', topic_done: 'Topics completed' };
+const LABEL = { note: 'Notes', card_review: 'Flashcard reviews', mistake_review: 'Mistake reviews', task: 'Tasks done', practice: 'Practice attempts', focus: 'Focus sessions', topic_done: 'Topics completed', quiz: 'Quizzes' };
 const partOf = (h) => (PARTS.find(([, , a, b]) => (a < b ? h >= a && h < b : h >= a || h < b)) || PARTS[3])[0];
 const toMs = (at) => (typeof at === 'number' ? at : Date.parse(String(at).replace(' ', 'T') + (/[zZ]|[+-]\d\d:?\d\d$/.test(at) ? '' : 'Z')));
 const local = (ms, tz) => new Date(ms - tz * 60000);   // tz = minutes behind UTC (Date#getTimezoneOffset convention)

@@ -1,1 +1,112 @@
-/* Break games (Play > Games). Owned by public/js/views/games.js. */
+/* Break games (Play > Games). Owned by public/js/views/games.js.
+   Text always uses --ink / --muted on --surface (or a light tint of it) so contrast holds in every theme, dark included.
+   Motion is switched off by .gm-reduced (set from JS), prefers-reduced-motion and html[data-motion=reduced]. */
+.games{min-width:0}
+.games h2{font-size:1.35rem}
+.gm-intro{display:flex;flex-direction:column;gap:6px;max-width:64ch}
+.gm-cards{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:18px}
+.gm-card{display:flex;flex-direction:column;gap:12px;padding:18px}
+.gm-card h3{margin:0 0 4px}
+.gm-card-body{flex:1}
+.gm-card-body p{color:var(--ink)}
+.gm-time{color:var(--muted);margin-top:6px}
+.gm-play{align-self:flex-start;min-width:96px}
+.gm-art{border-radius:16px;height:104px;display:grid;place-items:center;overflow:hidden}
+.gm-art-bubbles{background:linear-gradient(160deg,var(--blue),var(--lav))}
+.gm-art-memory{background:linear-gradient(160deg,var(--pink),var(--peach))}
+.gm-art-breathe{background:linear-gradient(160deg,var(--mint),var(--blue))}
+.gm-art-svg{width:140px;height:94px}
+.gm-art-svg .a1{fill:#ffd1e6;stroke:#fff;stroke-width:2;opacity:.95}
+.gm-art-svg .a2{fill:#cfc2ff;stroke:#fff;stroke-width:2}
+.gm-art-svg .a3{fill:#bfeee0;stroke:#fff;stroke-width:2}
+.gm-art-svg .sh{fill:#fff;opacity:.9}
+.gm-art-svg .card2{fill:#fff;stroke:#f3c6da;stroke-width:2}
+.gm-card:hover .gm-art-svg{transform:translateY(-3px) rotate(-1deg);transition:transform .35s cubic-bezier(.3,1.6,.5,1)}
+.gm-best{color:var(--muted)}
+.gm-linkbtn{background:none;border:0;padding:0 2px;color:var(--accent-deep);text-decoration:underline;cursor:pointer;font-weight:600}
+
+/* game shell */
+.gm-game{max-width:640px}
+.gm-top{display:flex;flex-direction:column;align-items:flex-start;gap:10px}
+.gm-counter{font-weight:600;color:var(--ink)}
+.gm-counter span{font-variant-numeric:tabular-nums}
+
+/* ---------------- Bubble Pop */
+.gm-pond{position:relative;height:360px;border-radius:24px;overflow:hidden;cursor:pointer;touch-action:manipulation;user-select:none;-webkit-user-select:none;
+  border:1px solid var(--line);
+  background:radial-gradient(120% 70% at 50% 110%,color-mix(in srgb,var(--mint) 80%,transparent),transparent 60%),linear-gradient(180deg,var(--blue),var(--lav))}
+.gm-pond:focus-visible{outline:3px solid var(--accent);outline-offset:3px;border-radius:24px}
+.gm-bubble{position:absolute;left:0;top:0;border-radius:50%;will-change:transform;
+  background:radial-gradient(circle at 32% 28%,rgba(255,255,255,.95) 0 9%,hsla(var(--hue),90%,88%,.55) 30%,hsla(var(--hue),80%,74%,.38) 72%,hsla(var(--hue),80%,92%,.75) 100%);
+  border:1.5px solid rgba(255,255,255,.8);box-shadow:inset -4px -6px 12px hsla(var(--hue),70%,70%,.35),0 4px 14px rgba(60,40,90,.08)}
+.gm-burst{position:absolute;width:0;height:0;pointer-events:none}
+.gm-burst i{position:absolute;left:-4px;top:-4px;width:8px;height:8px;border-radius:50%;background:hsl(var(--hue),85%,80%);border:1px solid #fff;animation:gm-fly .55s ease-out forwards}
+.gm-ring{position:absolute;left:-14px;top:-14px;width:28px;height:28px;border-radius:50%;border:2px solid rgba(255,255,255,.9);animation:gm-ring .45s ease-out forwards}
+@keyframes gm-fly{from{transform:translate(0,0) scale(1);opacity:1}to{transform:translate(var(--dx),var(--dy)) scale(.3);opacity:0}}
+@keyframes gm-ring{from{transform:scale(.6);opacity:1}to{transform:scale(2.2);opacity:0}}
+
+/* ---------------- Memory Match */
+.gm-stats{gap:6px 22px}
+.gm-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;max-width:480px}
+.gm-mcard{position:relative;aspect-ratio:3/4;padding:0;border:0;background:none;border-radius:16px;cursor:pointer;perspective:700px;min-width:0}
+.gm-mcard:focus-visible{outline:3px solid var(--accent);outline-offset:3px;border-radius:16px}
+.gm-mcard-in{position:absolute;inset:0;display:block;transform-style:preserve-3d;transition:transform .45s cubic-bezier(.3,1.4,.5,1)}
+.gm-mcard.up .gm-mcard-in{transform:rotateY(180deg)}
+.gm-mback,.gm-mfront{position:absolute;inset:0;display:grid;place-items:center;border-radius:16px;backface-visibility:hidden;-webkit-backface-visibility:hidden;border:2px solid var(--line);box-shadow:0 3px 10px rgba(60,40,90,.08)}
+.gm-mback{background:var(--accent-soft);color:var(--accent)}
+.gm-back-svg{width:60%;height:60%;fill:currentColor;opacity:.75}
+.gm-mfront{background:var(--surface);transform:rotateY(180deg)}
+.gm-face-svg{width:72%;height:72%}
+.gm-mcard.matched .gm-mfront{background:color-mix(in srgb,var(--mint) 55%,var(--surface));border-color:color-mix(in srgb,var(--good) 45%,var(--line))}
+.gm-mcard.matched{cursor:default}
+.gm-mcard:not(.up):hover .gm-mback{filter:brightness(1.04)}
+.gm-win{position:relative;overflow:hidden;border-radius:20px;padding:20px;background:var(--surface);border:1px solid var(--line);box-shadow:var(--shadow);display:flex;flex-direction:column;gap:8px;align-items:flex-start}
+.gm-win[hidden]{display:none}
+.gm-win-title{font-family:var(--serif);font-size:1.35rem;font-weight:600;color:var(--ink)}
+.gm-win-msg{color:var(--ink)}
+.gm-confetti{position:absolute;inset:0;pointer-events:none}
+.gm-confetti i{position:absolute;top:-12px;left:var(--x);width:9px;height:9px;border-radius:50% 50% 50% 0;background:hsl(var(--hue),85%,78%);animation:gm-fall 1.6s var(--d) cubic-bezier(.3,.7,.4,1) forwards;opacity:0}
+@keyframes gm-fall{0%{transform:translateY(0) rotate(0);opacity:1}100%{transform:translateY(160px) rotate(260deg);opacity:0}}
+
+/* ---------------- Breathing Buddy */
+.gm-breathe-box{display:flex;flex-direction:column;align-items:center;gap:6px;padding:22px 16px;border-radius:24px;border:1px solid var(--line);
+  background:linear-gradient(180deg,color-mix(in srgb,var(--mint) 45%,var(--surface)),color-mix(in srgb,var(--blue) 45%,var(--surface)))}
+.gm-stage{position:relative;width:220px;height:220px;max-width:100%;display:grid;place-items:center}
+.gm-halo{position:absolute;inset:18px;border-radius:50%;background:radial-gradient(circle,color-mix(in srgb,var(--accent) 22%,transparent),transparent 70%);transform:scale(.8);transition:transform 4s ease-in-out,opacity 4s ease-in-out;opacity:.6}
+.gm-buddy{width:180px;height:180px;transform:scale(.8);transition:transform 4s ease-in-out}
+.gm-buddy-svg{width:100%;height:100%;display:block}
+.gm-stage[data-phase=idle] .gm-buddy-svg{animation:gm-bob 3.2s ease-in-out infinite}
+.gm-stage[data-phase=in] .gm-buddy,.gm-stage[data-phase=hold] .gm-buddy{transform:scale(1.12)}
+.gm-stage[data-phase=in] .gm-halo,.gm-stage[data-phase=hold] .gm-halo{transform:scale(1.2);opacity:1}
+@keyframes gm-bob{0%,100%{transform:translateY(0)}50%{transform:translateY(-6px)}}
+.gm-buddy-body{fill:#d9cfff;stroke:#fff;stroke-width:4}
+.gm-buddy-shine{fill:#fff;opacity:.7}
+.gm-eyes-open circle{fill:#2b2740}
+.gm-eyes-shut path,.gm-mouth-smile{stroke:#2b2740}
+.gm-mouth-o{fill:#2b2740}
+.gm-cheek{fill:#ffaacb;opacity:.75}
+.gm-eyes-shut,.gm-mouth-o{display:none}
+.gm-stage[data-phase=hold] .gm-eyes-open{display:none}
+.gm-stage[data-phase=hold] .gm-eyes-shut{display:inline}
+.gm-stage[data-phase=out] .gm-mouth-smile{display:none}
+.gm-stage[data-phase=out] .gm-mouth-o{display:inline}
+.gm-cue{font-family:var(--serif);font-size:1.6rem;font-weight:600;color:var(--ink);text-align:center;min-height:2.2em;display:flex;align-items:center}
+.gm-secs{font-size:1.1rem;font-weight:700;color:var(--ink);font-variant-numeric:tabular-nums;min-height:1.6em}
+.gm-breathe-btn{min-width:110px}
+
+/* ---------------- reduced motion: no floating, bouncing, flipping or scaling animation */
+.gm-reduced *,.gm-reduced *::before,.gm-reduced *::after{animation:none!important;transition:none!important}
+.gm-reduced .gm-card:hover .gm-art-svg{transform:none}
+.gm-reduced .gm-bubble{will-change:auto}
+@media (prefers-reduced-motion:reduce){
+  .games *,.games *::before,.games *::after{animation:none!important;transition:none!important}
+}
+[data-motion=reduced] .games *{animation:none!important;transition:none!important}
+
+@media (max-width:520px){
+  .gm-pond{height:320px}
+  .gm-grid{gap:9px}
+  .gm-stage{width:190px;height:190px}
+  .gm-buddy{width:156px;height:156px}
+  .gm-cue{font-size:1.4rem}
+}

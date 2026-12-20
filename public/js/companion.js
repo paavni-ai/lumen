@@ -91,6 +91,7 @@ export function companionNode() {
   root.append(screen, name, bubble);
   root.addEventListener('click', () => { setMood('happy', 2200); say(pick(['Hi hi!', 'You are doing great.', 'Want a quiz? Try Play!', 'Remember to stretch!'])); });
   window.addEventListener('lumen:reward', (e) => react(e.detail || {}));
+  window.addEventListener('lumen:cheer', () => { if (!prefs().quiet) setMood('happy', 1200); });   // e.g. a right quiz answer: a smile, no speech
   setInterval(refreshBase, 5 * 60e3);
   refreshBase(); setClass(baseMood);
   return root;

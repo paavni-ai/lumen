@@ -370,6 +370,16 @@ UPDATE documents SET status='ready', status_detail='No selectable text was found
 ALTER TABLE users ADD COLUMN consent_version TEXT;
 ALTER TABLE users ADD COLUMN consent_at TEXT;
 `,
+`
+-- Play > Quiz: server-held quiz sessions (answers never sent before they are answered)
+CREATE TABLE quiz_sessions (
+  id INTEGER PRIMARY KEY, user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  subject_id INTEGER REFERENCES subjects(id) ON DELETE SET NULL, mode TEXT NOT NULL CHECK (mode IN ('quick','speed','boss')),
+  questions TEXT NOT NULL, answers TEXT NOT NULL DEFAULT '{}', correct INTEGER NOT NULL DEFAULT 0, answered INTEGER NOT NULL DEFAULT 0,
+  combo INTEGER NOT NULL DEFAULT 0, best_combo INTEGER NOT NULL DEFAULT 0, score INTEGER NOT NULL DEFAULT 0, hearts INTEGER, boss_hp INTEGER,
+  state TEXT NOT NULL DEFAULT 'active' CHECK (state IN ('active','done')), started_at TEXT NOT NULL DEFAULT (datetime('now')), finished_at TEXT);
+CREATE INDEX idx_quiz_user ON quiz_sessions(user_id, state);
+`,
 ];
 
 const current = db.prepare('PRAGMA user_version').get().user_version;

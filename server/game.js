@@ -17,9 +17,10 @@ const RULES = {
   resource_first: { xp: 5,  cap: 5,  label: 'Added your first resource' },
   weekly_goal:    { xp: 30, cap: 30, label: 'Met your weekly goal' },
   diagnostic:     { xp: 20, cap: 20, label: 'Finished a diagnostic' },
+  quiz:           { xp: 10, cap: 30, label: 'Finished a quiz' },
 };
 // Learning actions that make a day count towards the streak. Quest bonuses and one-off milestones do not.
-const STREAK_KINDS = ['note', 'card_review', 'mistake_review', 'task', 'practice', 'focus', 'topic_done', 'diagnostic'];
+const STREAK_KINDS = ['note', 'card_review', 'mistake_review', 'task', 'practice', 'focus', 'topic_done', 'diagnostic', 'quiz'];
 const LEVELS = [
   { n: 1, name: 'Explorer', min: 0 }, { n: 2, name: 'Builder', min: 100 }, { n: 3, name: 'Pathfinder', min: 250 },
   { n: 4, name: 'Scholar', min: 500 }, { n: 5, name: 'Luminary', min: 900 }, { n: 6, name: 'Sage', min: 1500 },

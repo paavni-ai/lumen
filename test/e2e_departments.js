@@ -770,6 +770,62 @@ run('suiteA', async (t) => {
     t.eq(t.errors(page), [], 'LUMI no console errors');
   }
 
+  // ---------------------------------------------------------------- Play > Quiz (gamified)
+  {
+    const page = await t.page(); await t.signup(page, 'quiz@example.com');
+    await t.go(page, 'play', 'text=Quizzes need a little material first');
+    t.check(true, 'QUIZ with no cards: an honest empty state that points to flashcards');
+    const sub = (await API(page, 'POST', '/api/subjects', { name: 'Geography' })).body.subject;
+    const key = {}; for (const [c, cap] of [['France', 'Paris'], ['Japan', 'Tokyo'], ['Kenya', 'Nairobi'], ['Peru', 'Lima'], ['Canada', 'Ottawa'], ['Egypt', 'Cairo'], ['Chile', 'Santiago']]) { const f = 'Capital of ' + c + '?'; key[f] = cap; await API(page, 'POST', '/api/subjects/' + sub.id + '/flashcards', { front: f, back: cap }); }
+    await page.reload(); await page.waitForSelector('text=Choose a quiz');
+    t.check(/7 available/.test(await t.text(page, 'main')) && /10 XP, up to 30 a day/.test(await t.text(page, 'main')), 'QUIZ the menu says where questions come from and exactly what XP is possible');
+    await page.click('.quiz-mode[data-mode=quick] button'); await page.waitForSelector('.q-opt');
+    t.check(await page.evaluate(() => document.activeElement.classList.contains('q-opt')), 'QUIZ focus starts on the first answer');
+    // play it entirely by keyboard: number key for the right option, Enter for Next
+    for (let k = 0; k < 7; k++) {
+      const prompt = await page.textContent('.q-prompt');
+      const idx = await page.evaluate((want) => [...document.querySelectorAll('.q-opt')].findIndex((b) => b.textContent.endsWith(want)), key[prompt]);
+      await page.keyboard.press(String(idx + 1)); await page.waitForSelector('.q-after button');
+      if (k === 2) t.check(/Combo x3/.test(await page.textContent('.q-combo')), 'QUIZ three right in a row shows Combo x3');
+      if (k === 0) t.check(/Correct! Plus 100 points/.test(await page.textContent('.quiz [role=status]')), 'QUIZ the result is announced to screen readers');
+      await page.keyboard.press('Enter');
+    }
+    await page.waitForSelector('.q-final'); await page.waitForTimeout(1000);
+    const res = await t.text(page, 'main');
+    t.check(/7 of 7 right/.test(res) && /best combo 7/.test(res) && /New personal best/.test(res), 'QUIZ results: 7 of 7, combo 7, new personal best');
+    t.check(/\+10 XP for finishing/.test(res), 'QUIZ finishing shows the XP it earned');
+    t.eq(await page.getAttribute('.q-stars', 'aria-label'), '3 of 3 stars', 'QUIZ a perfect round earns 3 stars (stated in text too)');
+    t.eq(await page.textContent('.q-final'), String(100 + 120 + 140 + 160 + 180 + 200 + 200), 'QUIZ score counts up to the exact server score');
+    t.check(!/\bnull\b|undefined|NaN/.test(res), 'QUIZ no "null", "undefined" or "NaN" anywhere');
+    t.eq((await API(page, 'GET', '/api/game/ledger')).body.rows.filter((r) => r.kind === 'quiz').length, 1, 'QUIZ exactly one quiz XP row');
+    t.eq(await page.locator('.q-review li').count(), 7, 'QUIZ every answer is reviewed');
+    // boss: hearts and HP are exposed as text
+    await page.click('button:has-text("Back to quizzes")'); await page.waitForSelector('.quiz-mode');
+    await page.click('.quiz-mode[data-mode=boss] button'); await page.waitForSelector('.boss');
+    t.eq([await page.getAttribute('.boss-hp', 'aria-valuenow'), await page.getAttribute('.hearts', 'aria-label')], ['100', '3 of 3 hearts left'], 'QUIZ boss health and hearts are readable, not just pictures');
+    const wrongIdx = await page.evaluate((want) => [...document.querySelectorAll('.q-opt')].findIndex((b) => !b.textContent.endsWith(want)), key[await page.textContent('.q-prompt')]);
+    await page.keyboard.press(String(wrongIdx + 1)); await page.waitForSelector('.q-after button');
+    t.eq(await page.getAttribute('.hearts', 'aria-label'), '2 of 3 hearts left', 'QUIZ a miss costs a heart');
+    t.check(/Not quite\. Answer:/.test(await page.textContent('.q-after')), 'QUIZ a miss shows the right answer, kindly');
+    // speed round: an opt-in countdown
+    await page.goto(t.env.base + '/#/play'); await page.reload(); await page.waitForSelector('.quiz-mode');
+    await page.click('.quiz-mode[data-mode=speed] button'); await page.waitForSelector('.q-timer');
+    const t1 = Number((await page.textContent('.q-timer')).replace('s', '')); await page.waitForTimeout(2200);
+    const t2 = Number((await page.textContent('.q-timer')).replace('s', ''));
+    t.check(t1 === 15 && t2 <= 13, 'QUIZ speed round counts down from 15 (' + t1 + ' -> ' + t2 + ')');
+    await page.goto(t.env.base + '/#/home'); await page.waitForTimeout(1200);
+    t.eq(t.errors(page), [], 'QUIZ leaving mid-round leaves no errors (timer stopped)');
+    // reduced motion: nothing animates in the quiz
+    await API(page, 'PUT', '/api/game/prefs', { reduced_motion: true });
+    await page.goto(t.env.base + '/#/play'); await page.reload(); await page.waitForSelector('.quiz-mode');
+    await page.click('.quiz-mode[data-mode=quick] button'); await page.waitForSelector('.q-opt');
+    await page.keyboard.press('1'); await page.waitForSelector('.q-after button');
+    t.eq(await page.evaluate(() => document.getAnimations().filter((a) => a.playState === 'running').length), 0, 'QUIZ reduce motion: no running animations, confetti or floating text');
+    await page.setViewportSize({ width: 390, height: 800 }); await page.waitForTimeout(200);
+    const w = await page.evaluate(() => ({ sw: document.documentElement.scrollWidth, iw: window.innerWidth }));
+    t.check(w.sw <= w.iw + 1, 'QUIZ no horizontal scroll at 390px');
+  }
+
   // ---------------------------------------------------------------- Not built yet: recorded, never counted as passing
   console.log('TODO  NFR-08 targets are not yet agreed (baseline measured by scripts/perf-baseline.js; proposal in docs/BRD-v2.2-proposed-changes.md)');
 });
