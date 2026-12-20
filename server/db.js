@@ -380,6 +380,12 @@ CREATE TABLE quiz_sessions (
   state TEXT NOT NULL DEFAULT 'active' CHECK (state IN ('active','done')), started_at TEXT NOT NULL DEFAULT (datetime('now')), finished_at TEXT);
 CREATE INDEX idx_quiz_user ON quiz_sessions(user_id, state);
 `,
+`
+-- calendar subscription feed: one revocable secret link per learner; only a SHA-256 of the token is stored
+CREATE TABLE calendar_feeds (
+  user_id INTEGER PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
+  token_hash TEXT NOT NULL UNIQUE, created_at TEXT NOT NULL DEFAULT (datetime('now')), last_used_at TEXT);
+`,
 ];
 
 const current = db.prepare('PRAGMA user_version').get().user_version;
