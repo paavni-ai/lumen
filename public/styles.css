@@ -214,7 +214,8 @@ h1,h2,h3{letter-spacing:-.015em}
 /* page header */
 .pagehead2{display:flex;gap:16px;align-items:center;margin-bottom:26px;flex-wrap:wrap}
 .pagehead2 .ph-ico{width:56px;height:56px;border-radius:18px;background:var(--dept);color:#fff;display:grid;place-items:center;box-shadow:0 10px 24px color-mix(in srgb,var(--dept) 38%,transparent);flex:none}
-.ph-dept{font-size:.74rem;font-weight:800;letter-spacing:.11em;text-transform:uppercase;color:var(--dept);margin-bottom:2px}
+.ph-dept{font-size:.74rem;font-weight:800;letter-spacing:.11em;text-transform:uppercase;color:color-mix(in srgb,var(--dept) 60%,#000);margin-bottom:2px}
+[data-theme=dark] .ph-dept{color:color-mix(in srgb,var(--dept) 70%,#fff)}
 .pagehead2 h1{font-size:1.9rem}
 .ph-actions{margin-left:auto}
 
@@ -383,3 +384,23 @@ kbd{font:inherit;font-size:.74rem;padding:1px 6px;border-radius:6px;background:v
 .skip{position:absolute;left:12px;top:-60px;z-index:200;background:var(--ink);color:var(--surface);padding:10px 16px;border-radius:10px;font-weight:600;text-decoration:none}
 .skip:focus{top:12px}
 #main:focus{outline:none}
+
+/* Knowledge map */
+.kmscroll{overflow:auto;border:1px solid var(--line);border-radius:var(--radius);background:var(--surface2);max-height:min(70vh,680px)}
+.kmscroll:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+.kmcanvas{position:relative}
+.kmedges{position:absolute;left:0;top:0;pointer-events:none;color:var(--muted)}
+.kmedge{stroke:var(--muted)}
+.kmedge.met{stroke:var(--good)}
+.kmnode{position:absolute;box-sizing:border-box;text-align:left;display:flex;flex-direction:column;justify-content:center;gap:3px;padding:8px 12px;border-radius:14px;border:2px solid var(--line);background:var(--surface);color:var(--ink);cursor:pointer;font:inherit;overflow:hidden}
+.kmnode:hover{border-color:var(--accent)}
+.kmnode.done{background:var(--mint);border-color:var(--good)}
+.kmnode.ready{border-color:var(--accent-deep);box-shadow:0 0 0 3px var(--accent-soft)}
+.kmnode.blocked{border-style:dashed;border-color:var(--muted)}
+.kmhead{display:flex;align-items:center;gap:6px;min-width:0}
+.kmname{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.kmico{display:inline-flex;flex:none}
+.kmmeta{font-size:.78rem;font-weight:600;color:var(--ink)}
+.kmextra{font-size:.74rem;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.kmlist{margin:0;padding-left:20px;display:grid;gap:6px}
+.kmlegend{align-items:center;gap:10px}

@@ -7,6 +7,7 @@ const countdown = (d) => { if (!d) return null; const n = dayDiff(d, todayStr())
 
 export function academicsView(parts) {
   const id = Number(parts[0]);
+  if (id && parts[1] === 'map') return import('./knowledgemap.js').then((m) => m.mapView(id));
   if (id) return subjectWorkspace(id);
   return overview();
 }
@@ -73,7 +74,7 @@ function subjectWorkspace(id) {
         h('button', { class: 'btn ghost', onclick: () => addSubjectModal(async () => { await reloadSubjects(); reload(); }, { id, name: subject.name, course: subject.course, exam_date: subject.exam_date, grading_scale: '' }) }, icon('edit', 16), 'Rename'),
         h('button', { class: 'btn ghost', onclick: () => settingsForm(subject, ac, reload) }, icon('gear', 16), 'Settings'),
         h('button', { class: 'btn danger', onclick: async () => { if (await confirmDialog('Delete ' + subject.name + '?', 'Every note, card, task, question, attempt, upload and mark in this subject is deleted permanently.', 'Delete subject')) await act(null, async () => { await api.del('/api/subjects/' + id); await reloadSubjects(); location.hash = '#/academics'; }, 'Subject deleted.'); } }, icon('trash', 16))] });
-      const links2 = h('div', { class: 'row wrap' }, [['studio', 'Study Studio', '#/studio?subject=' + id], ['exams', 'Exam Centre', '#/exams?subject=' + id], ['planner', 'Planner', '#/planner?subject=' + id], ['performance', 'Performance Lab', '#/performance?subject=' + id], ['library', 'Library', '#/library?subject=' + id]].map(([k, l, href]) => h('a', { class: 'chip', href }, l)));
+      const links2 = h('div', { class: 'row wrap' }, [['studio', 'Study Studio', '#/studio?subject=' + id], ['exams', 'Exam Centre', '#/exams?subject=' + id], ['planner', 'Planner', '#/planner?subject=' + id], ['performance', 'Performance Lab', '#/performance?subject=' + id], ['library', 'Library', '#/library?subject=' + id], ['map', 'Knowledge map', '#/academics/' + id + '/map']].map(([k, l, href]) => h('a', { class: 'chip', href }, l)));
       const tiles = h('div', { class: 'tiles' }, tile('Topics done', st.completion.total ? st.completion.done + ' / ' + st.completion.total : '-', st.completion.total ? st.completion.pct + '% complete' : 'No topics yet'), tile('Exam', subject.exam_date ? niceDay(subject.exam_date) : '-', subject.exam_date ? (dayDiff(subject.exam_date, todayStr()) >= 0 ? dayDiff(subject.exam_date, todayStr()) + ' days away' : 'passed') : 'No date set'), tile('Credits', subject.credits ?? '-', subject.credits ? 'used for GPA' : 'Set in Settings'));
       const chapters = st.chapters.map((c, ci) => section(c.name, h('div', { class: 'list' }, c.topics.length ? c.topics.map((t) => topicRow(t, st, reload)) : h('p', { class: 'muted small' }, 'No topics in this chapter yet.'),
         h('div', { class: 'row', style: { paddingTop: '10px' } }, h('button', { class: 'btn sm soft', onclick: () => topicForm(id, c.id, st.chapters, reload) }, icon('plus', 14), 'Topic'))),
@@ -105,7 +106,7 @@ function topicRow(t, st, reload) {
     h('button', { class: 'iconbtn', 'aria-label': 'Rename topic', onclick: () => formModal('Edit topic', [{ key: 'name', label: 'Name', type: 'text', value: t.name, required: true, max: 120 }, { key: 'chapter_id', label: 'Chapter', type: 'select', value: t.chapter_id || '', options: [['', 'No chapter'], ...st.chapters.map((c) => [String(c.id), c.name])] }], async (v) => { await api.put('/api/topics/' + t.id, { name: v.name, chapter_id: v.chapter_id ? Number(v.chapter_id) : null }); toast('Saved.'); reload(); }) }, icon('edit', 16)),
     h('button', { class: 'iconbtn', 'aria-label': 'Delete topic', onclick: async () => { if (await confirmDialog('Delete topic?', 'Notes and cards linked by name keep their text, but lose this topic link.')) await act(null, async () => { await api.del('/api/topics/' + t.id); reload(); }, 'Topic deleted.'); } }, icon('trash', 16)));
 }
-async function topicHub(t, reload) {
+export async function topicHub(t, reload) {
   const body = h('div', { class: 'stack' }, h('div', { class: 'spinner', style: { margin: '20px auto' } })); modal(t.name, body, { wide: true });
   try {
     const d = await api.get('/api/topics/' + t.id + '/hub'); clear(body);

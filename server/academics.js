@@ -200,6 +200,19 @@ module.exports = function mount(api, H) {
     try { run("INSERT INTO topic_links (user_id, subject_id, topic, requires, source) VALUES (?,?,?,?,'manual')", req.user.id, s.id, ta.name, tb.name); } catch { return bad(res, 'That link already exists.', 409); }
     res.status(201).json({ ok: true });
   });
+  // Knowledge Map: the subject's topic dependency graph with layers and ready/blocked status (see knowledgemap.js).
+  api.get('/subjects/:id/map', (req, res) => {
+    const s = H.ownSubject(req, res); if (!s) return;
+    const uid = req.user.id, today = require('./twin').today(req.tz || 0);
+    const topics = all('SELECT id, name, done, sort, chapter_id FROM topics WHERE subject_id=? AND user_id=? AND archived=0 ORDER BY sort, id', s.id, uid);
+    const links = all('SELECT topic, requires FROM topic_links WHERE user_id=? AND subject_id=?', uid, s.id);
+    const m = require('./knowledgemap').buildMap(topics, links);
+    for (const n of m.nodes) {
+      n.open_mistakes = get('SELECT COUNT(*) AS c FROM mistakes WHERE user_id=? AND subject_id=? AND topic=? COLLATE NOCASE AND resolved=0', uid, s.id, n.name).c;
+      n.cards_due = get('SELECT COUNT(*) AS c FROM flashcards WHERE user_id=? AND subject_id=? AND topic=? COLLATE NOCASE AND reps>0 AND due_at<=?', uid, s.id, n.name, today).c;
+    }
+    res.json({ subject: { id: s.id, name: s.name }, ...m });
+  });
   api.delete('/links/:id', (req, res) => { const l = own(H, 'topic_links', req, res, 'Link'); if (!l) return; run('DELETE FROM topic_links WHERE id=?', l.id); res.json({ ok: true }); });
 
   // ---- grade scales ----

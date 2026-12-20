@@ -419,6 +419,64 @@ run('suiteA', async (t) => {
     t.eq(t.errors(page), [], 'WIDGET no console errors');
   }
 
+  // ---------------------------------------------------------------- Knowledge Map (FR-ACA-08, GAM-13)
+  {
+    const page = await t.page(); await t.signup(page, 'map@example.com');
+    const sub = (await API(page, 'POST', '/api/subjects', { name: 'Maths' })).body.subject;
+    await page.reload(); await page.waitForSelector('main#main');
+    await t.go(page, 'academics/' + sub.id + '/map', 'text=No topics yet');
+    t.check(/Add topics/.test(await t.text(page, 'main')), 'MAP a subject with no topics shows an honest empty state with a way forward');
+    const topic = async (name) => (await API(page, 'POST', '/api/subjects/' + sub.id + '/topics', { name })).body.topic;
+    const alg = await topic('Algebra'), quad = await topic('Quadratics'), calc = await topic('Calculus'); await topic('Geometry');
+    await page.reload(); await page.waitForSelector('.kmscroll');
+    t.check(/No links yet/.test(await t.text(page, 'main')), 'MAP topics without links say so, instead of drawing a fake structure');
+    await API(page, 'POST', '/api/subjects/' + sub.id + '/links', { topic: 'Quadratics', requires: 'Algebra' });
+    await API(page, 'POST', '/api/subjects/' + sub.id + '/links', { topic: 'Calculus', requires: 'Quadratics' });
+    await page.reload(); await page.waitForSelector('.kmnode');
+    const st = async () => page.evaluate(() => Object.fromEntries([...document.querySelectorAll('.kmnode')].map((b) => [b.querySelector('.kmname').textContent, b.className.replace('kmnode ', '')]).sort((a, b) => a[0].localeCompare(b[0]))));
+    t.eq(await st(), { Algebra: 'ready', Calculus: 'blocked', Geometry: 'ready', Quadratics: 'blocked' }, 'MAP statuses: Algebra ready, its dependants blocked');
+    const x = await page.evaluate(() => Object.fromEntries([...document.querySelectorAll('.kmnode')].map((b) => [b.querySelector('.kmname').textContent, Math.round(parseFloat(b.style.left))])));
+    t.check(x.Algebra < x.Quadratics && x.Quadratics < x.Calculus, 'MAP prerequisites are drawn to the left of the topics that need them');
+    t.eq(await page.locator('.kmedges path.kmedge').count(), 2, 'MAP two prerequisite links are drawn as two arrows');
+    t.check(/Start here/.test(await t.text(page, 'main')) && /Waiting on prerequisites/.test(await t.text(page, 'main')), 'MAP the same information is available as a text list');
+    t.check(!/mastery|\d+% mastered/i.test(await t.text(page, 'main').then((x) => x.replace(/No mastery is inferred\./, ''))), 'MAP shows no mastery figure');
+    const lab = await page.getAttribute('.kmnode[data-id="' + quad.id + '"]', 'aria-label');
+    t.check(/Quadratics: waiting/.test(lab) && /waits for Algebra/.test(lab), 'MAP a node is announced with its status and what it waits for (' + lab + ')');
+    // keyboard: Tab to a node and press Enter to open its topic page
+    await page.focus('.kmnode[data-id="' + alg.id + '"]'); await page.keyboard.press('Enter'); await page.waitForSelector('.modal');
+    t.check(/Algebra/.test(await t.text(page, '.modal')), 'MAP Enter on a node opens that topic');
+    await page.keyboard.press('Escape');
+    t.check(await page.evaluate(() => document.activeElement.classList.contains('kmnode')), 'MAP closing the topic returns focus to the node');
+    // finishing the prerequisite unblocks the next topic
+    await API(page, 'PUT', '/api/topics/' + alg.id, { done: true });
+    await page.reload(); await page.waitForSelector('.kmnode');
+    t.eq(await st(), { Algebra: 'done', Calculus: 'blocked', Geometry: 'ready', Quadratics: 'ready' }, 'MAP marking Algebra done unblocks Quadratics');
+    t.eq(await page.locator('.kmedge.met').count(), 1, 'MAP the arrow from a finished prerequisite is drawn as met');
+    // phone width: the diagram scrolls inside its own region, the page itself does not
+    await page.setViewportSize({ width: 390, height: 800 }); await page.waitForTimeout(200);
+    const w = await page.evaluate(() => ({ sw: document.documentElement.scrollWidth, iw: window.innerWidth }));
+    t.check(w.sw <= w.iw + 1, 'MAP no horizontal page scroll at 390px');
+    t.check(await page.evaluate(() => document.querySelector('.kmscroll').getAttribute('tabindex') === '0'), 'MAP the scrolling diagram is reachable by keyboard');
+    // other account cannot open it
+    const other = await t.page(); await t.signup(other, 'map2@example.com');
+    t.eq((await API(other, 'GET', '/api/subjects/' + sub.id + '/map')).status, 404, 'MAP another account cannot read the map');
+    t.eq(t.errors(page), [], 'MAP no console errors');
+  }
+
+  // ---------------------------------------------------------------- Regression: CSS custom properties set through style objects must apply
+  {
+    const page = await t.page(); await t.signup(page, 'cssvars@example.com');
+    await t.go(page, 'academics');
+    const v = await page.evaluate(() => { const a = document.querySelector('.nav a.on'); return { dept: getComputedStyle(a).getPropertyValue('--dept').trim(), bg: getComputedStyle(a.querySelector('.ni')).backgroundColor }; });
+    t.eq(v.dept, '#2f7bff', 'CSSVAR the active department link carries its --dept colour');
+    t.check(v.bg !== 'rgba(0, 0, 0, 0)' && v.bg !== 'transparent', 'CSSVAR the active nav icon has a real background, so its icon is visible (' + v.bg + ')');
+    const eb = await page.evaluate(() => getComputedStyle(document.querySelector('.ph-dept')).color);
+    const lum = (c) => { const unit = c.startsWith('color(') ? 1 : 255; const [r, g, b] = c.match(/[\d.]+/g).slice(0, 3).map((x) => { x /= unit; return x <= 0.03928 ? x / 12.92 : Math.pow((x + 0.055) / 1.055, 2.4); }); return 0.2126 * r + 0.7152 * g + 0.0722 * b; };
+    const bgc = await page.evaluate(() => getComputedStyle(document.body).backgroundColor);
+    const ratio = (Math.max(lum(eb), lum(bgc)) + 0.05) / (Math.min(lum(eb), lum(bgc)) + 0.05);
+    t.check(ratio >= 4.5, 'CSSVAR the department eyebrow label meets 4.5:1 contrast (' + ratio.toFixed(2) + ')');
+  }
+
   // ---------------------------------------------------------------- Not built yet: recorded, never counted as passing
   console.log('TODO  T-20 optional themed challenge (GAM-20) is a W8 feature and is not built');
   console.log('TODO  T-12 backup + restore drill and measured performance targets are operational, not browser tests');
