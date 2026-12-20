@@ -87,6 +87,7 @@ require('./performance')(api, H);
 require('./library')(api, H);
 require('./home')(api, H);
 require('./account')(api, H);
+require('./journal')(api, H);
 api.put('/prefs', (req, res) => {
   const cur = parse(get('SELECT prefs FROM profiles WHERE user_id=?', req.user.id)?.prefs, {}), b = req.body || {}, nx = { ...cur };
   if ('notify' in b) nx.notify = !!b.notify;

@@ -338,6 +338,15 @@ CREATE TABLE focus_sessions (
   day TEXT NOT NULL, client_id TEXT, created_at TEXT NOT NULL DEFAULT (datetime('now')), UNIQUE(user_id, client_id));
 CREATE INDEX idx_focus_user ON focus_sessions(user_id, day);
 `,
+`
+-- ===== W8: Study Journal (manual reflections, difficulties, achievements by date and subject) =====
+CREATE TABLE journal_entries (
+  id INTEGER PRIMARY KEY, user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  subject_id INTEGER REFERENCES subjects(id) ON DELETE SET NULL,
+  day TEXT NOT NULL, kind TEXT NOT NULL CHECK (kind IN ('reflection','difficulty','achievement')),
+  body TEXT NOT NULL, created_at TEXT NOT NULL DEFAULT (datetime('now')), updated_at TEXT NOT NULL DEFAULT (datetime('now')));
+CREATE INDEX idx_journal_user ON journal_entries(user_id, day);
+`,
 ];
 
 const current = db.prepare('PRAGMA user_version').get().user_version;

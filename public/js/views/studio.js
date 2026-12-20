@@ -3,7 +3,7 @@ import { onLeave, colorOf } from '../state.js';
 
 const RATE = [[0, 'Again', 'Forgot it', 'bad'], [1, 'Hard', 'Barely', 'warn'], [2, 'Good', 'Remembered', 'good'], [3, 'Easy', 'Instantly', 'info']];
 const ERR = { concept: 'Concept gap', formula: 'Wrong formula', terminology: 'Terminology', calculation: 'Calculation', misread: 'Misread question', careless: 'Careless slip', application: 'Application', structure: 'Answer structure', other: 'Other', unclassified: 'Unclassified' };
-const TABS = [['notes', 'Notes'], ['cards', 'Flashcards'], ['reference', 'Formulas and guides'], ['revision', 'Revision lists'], ['mistakes', 'Mistake log'], ['museum', 'Mistake Museum']];
+const TABS = [['notes', 'Notes'], ['cards', 'Flashcards'], ['reference', 'Formulas and guides'], ['revision', 'Revision lists'], ['mistakes', 'Mistake log'], ['museum', 'Mistake Museum'], ['journal', 'Journal']];
 
 export function studioView(parts) {
   const tab = TABS.some((t) => t[0] === parts[0]) ? parts[0] : 'notes';
@@ -19,6 +19,7 @@ export function studioView(parts) {
   if (tab === 'revision') root.append(revisionTab(sid));
   if (tab === 'mistakes') root.append(mistakesTab(sid));
   if (tab === 'museum') root.append(museumTab(sid));
+  if (tab === 'journal') root.append(journalTab(sid));
   return root;
 }
 
@@ -225,5 +226,53 @@ function museumTab(sid) {
       : h('p', { class: 'muted' }, t.open ? 'Everything open has been reviewed in the last ' + d.rules.stale_days + ' days.' : 'Nothing open - every logged mistake is resolved.'));
 
     return h('div', { class: 'stack', style: { gap: '18px' } }, tiles, d.note ? h('div', { class: 'banner' }, icon('alert', 20), h('div', null, d.note)) : null, h('div', { class: 'split' }, h('div', { class: 'stack', style: { gap: '18px' } }, weekly, halls), h('div', { class: 'stack', style: { gap: '18px' } }, q, types)));
+  });
+}
+
+/* ---------- Study Journal: your own reflections, difficulties and achievements (private, never scored) ---------- */
+const JKIND = { reflection: ['Reflection', ''], difficulty: ['Difficulty', 'warn'], achievement: ['Achievement', 'good'] };
+function journalTab(sid) {
+  let kind = '', search = '';
+  return live(() => api.get('/api/journal?x=1' + (sid ? '&subject_id=' + sid : '') + (kind ? '&kind=' + kind : '') + (search ? '&q=' + encodeURIComponent(search) : '')), (d, reload) => {
+    // compose
+    let newKind = 'reflection';
+    const kindBtns = h('div', { class: 'seg', role: 'group', 'aria-label': 'Entry type' }, Object.entries(JKIND).map(([k, [l]]) => h('button', { type: 'button', class: 'segb' + (k === newKind ? ' on' : ''), 'aria-pressed': String(k === newKind),
+      onclick: (e) => { newKind = k; kindBtns.querySelectorAll('.segb').forEach((b) => { b.classList.toggle('on', b === e.currentTarget); b.setAttribute('aria-pressed', String(b === e.currentTarget)); }); } }, l)));
+    const day = h('input', { type: 'date', value: d.today, max: d.today, 'aria-label': 'Date' });
+    const subj = h('select', { 'aria-label': 'Subject (optional)' }, h('option', { value: '' }, 'No subject'), ...subjectOptions(S.subjects).map(([v, l]) => h('option', { value: v, selected: sid && Number(v) === sid }, l)));
+    const body = h('textarea', { rows: 4, maxlength: 4000, placeholder: 'What went well, what was hard, what you will try next...', 'aria-label': 'Journal entry' });
+    const err = h('div', { class: 'err', role: 'alert' });
+    const save = h('button', { class: 'btn', type: 'button', onclick: async () => {
+      err.textContent = ''; save.disabled = true;
+      try { await api.post('/api/journal', { kind: newKind, day: day.value, subject_id: subj.value ? Number(subj.value) : null, body: body.value }); toast('Saved to your journal.'); reload(); }
+      catch (e) { err.textContent = e.message; save.disabled = false; }
+    } }, 'Save entry');
+    const compose = section('Write an entry', h('div', { class: 'stack', style: { gap: '10px' } },
+      h('p', { class: 'muted small', style: { margin: 0 } }, 'Private to you. Entries are never scored, graded or rewarded with XP.'),
+      kindBtns, h('div', { class: 'grid g2' }, field('Date', day), field('Subject', subj)), body, err, h('div', null, save)));
+
+    // filters
+    const fk = h('div', { class: 'seg', role: 'group', 'aria-label': 'Show' }, [['', 'All'], ...Object.entries(JKIND).map(([k, [l]]) => [k, l])].map(([k, l]) => h('button', { type: 'button', class: 'segb' + (k === kind ? ' on' : ''), 'aria-pressed': String(k === kind), onclick: () => { kind = k; reload(); } }, l)));
+    const sb = h('input', { type: 'search', value: search, placeholder: 'Search your journal', 'aria-label': 'Search journal', onkeydown: (e) => { if (e.key === 'Enter') { search = e.target.value.trim(); reload(); } } });
+
+    // entries grouped by day
+    const groups = []; for (const e of d.entries) { const g = groups.at(-1); if (g && g.day === e.day) g.items.push(e); else groups.push({ day: e.day, items: [e] }); }
+    const entry = (e) => h('article', { class: 'card flat stack', style: { gap: '6px' } },
+      h('div', { class: 'row between wrap' }, h('span', { class: 'row wrap', style: { gap: '6px' } }, badge(JKIND[e.kind][0], JKIND[e.kind][1]), e.subject ? h('span', { class: 'muted small' }, e.subject) : null),
+        h('span', { class: 'row', style: { gap: 0 } },
+          h('button', { class: 'iconbtn', type: 'button', 'aria-label': 'Edit entry from ' + e.day, onclick: () => formModal('Edit entry', [
+            { key: 'kind', label: 'Type', type: 'select', value: e.kind, options: Object.entries(JKIND).map(([k, [l]]) => [k, l]) },
+            { key: 'day', label: 'Date', type: 'date', value: e.day, required: true },
+            { key: 'body', label: 'Entry', type: 'textarea', rows: 6, value: e.body, required: true, max: 4000 }],
+            async (v) => { await api.put('/api/journal/' + e.id, v); toast('Entry updated.'); reload(); }) }, icon('edit', 16)),
+          h('button', { class: 'iconbtn', type: 'button', 'aria-label': 'Delete entry from ' + e.day, onclick: async () => { if (await confirmDialog('Delete this entry?', 'It is removed from your journal permanently.')) await act(null, async () => { await api.del('/api/journal/' + e.id); reload(); }, 'Entry deleted.'); } }, icon('trash', 16)))),
+      h('p', { style: { margin: 0, whiteSpace: 'pre-wrap' } }, e.body));
+    const list = groups.length ? groups.map((g) => h('section', { class: 'stack', style: { gap: '8px' } }, h('h3', { style: { margin: '6px 0 0' } }, niceDay(g.day)), g.items.map(entry)))
+      : emptyState('pen', kind || search ? 'Nothing matches' : 'No entries yet', kind || search ? 'Try another filter or search.' : 'A few lines after a study session is enough. What helped, what got in the way, what you will try next.');
+
+    const c = d.counts;
+    return h('div', { class: 'stack', style: { gap: '18px' } },
+      h('div', { class: 'tiles' }, tile('Reflections', String(c.reflection), ''), tile('Difficulties', String(c.difficulty), 'noted', c.difficulty ? 'warn' : ''), tile('Achievements', String(c.achievement), 'recorded', c.achievement ? 'good' : ''), tile('Days written', String(d.days_written), 'not a streak, just a count')),
+      compose, h('div', { class: 'row between wrap' }, fk, h('div', { style: { minWidth: '220px', flex: 1, maxWidth: '360px' } }, sb)), h('div', { class: 'stack', style: { gap: '14px' } }, list));
   });
 }

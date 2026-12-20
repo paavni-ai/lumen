@@ -509,6 +509,57 @@ run('suiteA', async (t) => {
     t.eq(t.errors(page), [], 'MUSEUM no console errors');
   }
 
+  // ---------------------------------------------------------------- Study Journal (W8)
+  {
+    const page = await t.page(); await t.signup(page, 'journal@example.com');
+    const sub = (await API(page, 'POST', '/api/subjects', { name: 'Chemistry' })).body.subject;
+    await page.reload(); await page.waitForSelector('main#main');
+    await t.go(page, 'studio/journal', 'text=No entries yet');
+    t.check(/never scored, graded or rewarded/.test(await t.text(page, 'main')), 'JOURNAL says entries are private and never rewarded');
+    // write a "difficulty" for Chemistry using the real controls
+    await page.click('.seg[aria-label="Entry type"] button:has-text("Difficulty")');
+    t.eq(await page.getAttribute('.seg[aria-label="Entry type"] button:has-text("Difficulty")', 'aria-pressed'), 'true', 'JOURNAL the chosen type reports aria-pressed');
+    await page.selectOption('select[aria-label="Subject (optional)"]', String(sub.id));
+    await page.fill('textarea[aria-label="Journal entry"]', 'Mole ratios keep tripping me up.\nTry: write units on every line.');
+    await page.click('button:has-text("Save entry")');
+    await page.waitForSelector('article:has-text("Mole ratios")');
+    const art = await t.text(page, 'article');
+    t.check(/Difficulty/.test(art) && /Chemistry/.test(art), 'JOURNAL the entry shows its type as text and its subject');
+    t.check(await page.evaluate(() => getComputedStyle(document.querySelector('article p')).whiteSpace === 'pre-wrap'), 'JOURNAL line breaks in an entry are kept');
+    // an empty entry is refused with a readable error, not a silent no-op
+    await page.click('button:has-text("Save entry")');
+    await page.waitForSelector('.err:has-text("Write something first")');
+    t.check(true, 'JOURNAL saving an empty entry shows "Write something first"');
+    // a second entry dated earlier, then filters and search
+    await API(page, 'POST', '/api/journal', { kind: 'achievement', body: 'Titration write-up finished.', day: '2026-01-05' });
+    await page.reload(); await page.waitForSelector('article');
+    t.eq(await page.locator('article').count(), 2, 'JOURNAL both entries listed');
+    t.check((await page.locator('main section h3').allInnerTexts()).length >= 2, 'JOURNAL entries are grouped under their dates');
+    await page.click('.seg[aria-label="Show"] button:has-text("Achievement")');
+    await page.waitForFunction(() => document.querySelectorAll('article').length === 1);
+    t.check(/Titration/.test(await t.text(page, 'article')), 'JOURNAL the Achievement filter shows only achievements');
+    await page.click('.seg[aria-label="Show"] button:has-text("All")');
+    await page.waitForFunction(() => document.querySelectorAll('article').length === 2);
+    await page.fill('input[aria-label="Search journal"]', 'mole'); await page.press('input[aria-label="Search journal"]', 'Enter');
+    await page.waitForFunction(() => document.querySelectorAll('article').length === 1);
+    t.check(/Mole ratios/.test(await t.text(page, 'article')), 'JOURNAL search finds text inside entries');
+    // edit by keyboard, then delete through the confirm dialog
+    await page.focus('button[aria-label^="Edit entry from"]'); await page.keyboard.press('Enter'); await page.waitForSelector('.modal textarea');
+    await page.fill('.modal textarea', 'Mole ratios: fixed by writing units on every line.');
+    await page.click('.modal button:has-text("Save")'); await page.waitForSelector('article:has-text("fixed by writing units")');
+    t.check(true, 'JOURNAL an entry can be edited from the keyboard');
+    await page.click('button[aria-label^="Delete entry from"]'); await page.waitForSelector('.modal');
+    await page.click('.modal button:has-text("Delete")');
+    await page.waitForFunction(() => !document.querySelector('article') || !/fixed by writing units/.test(document.body.innerText));
+    const left = (await API(page, 'GET', '/api/journal')).body.entries.map((e) => e.body);
+    t.eq(left, ['Titration write-up finished.'], 'JOURNAL the deleted entry is gone on the server');
+    t.eq((await API(page, 'GET', '/api/game/ledger')).body.total, 0, 'JOURNAL writing entries earned no XP');
+    await page.setViewportSize({ width: 390, height: 800 }); await page.waitForTimeout(200);
+    const w = await page.evaluate(() => ({ sw: document.documentElement.scrollWidth, iw: window.innerWidth }));
+    t.check(w.sw <= w.iw + 1, 'JOURNAL no horizontal scroll at 390px');
+    t.eq(t.errors(page), [], 'JOURNAL no console errors');
+  }
+
   // ---------------------------------------------------------------- Not built yet: recorded, never counted as passing
   console.log('TODO  T-20 optional themed challenge (GAM-20) is a W8 feature and is not built');
   console.log('TODO  T-12 backup + restore drill and measured performance targets are operational, not browser tests');
