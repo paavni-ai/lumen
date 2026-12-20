@@ -622,6 +622,46 @@ run('suiteA', async (t) => {
     t.eq(t.errors(page), [], 'DNA no console errors');
   }
 
+  // ---------------------------------------------------------------- Learning Vault (W8)
+  {
+    const page = await t.page(); await t.signup(page, 'vault@example.com');
+    const sub = (await API(page, 'POST', '/api/subjects', { name: 'Biology' })).body.subject;
+    await page.reload(); await page.waitForSelector('main#main');
+    await t.go(page, 'academics/' + sub.id + '/vault', 'text=Nothing in the vault yet');
+    t.check(true, 'VAULT empty subject: honest empty state');
+    const cells = (await API(page, 'POST', '/api/subjects/' + sub.id + '/topics', { name: 'Cells' })).body.topic;
+    const note = (await API(page, 'POST', '/api/notes', { title: 'Cell structure', body: '<p>x</p>', subject_id: sub.id, topic_id: cells.id })).body.note;
+    await API(page, 'POST', '/api/subjects/' + sub.id + '/flashcards', { front: 'Powerhouse of the cell?', back: 'Mitochondria', topic: 'CELLS' });
+    await API(page, 'POST', '/api/subjects/' + sub.id + '/mistakes', { question: 'Confused osmosis with diffusion', correct_answer: 'Osmosis is water only', topic: 'Transport' });
+    await API(page, 'POST', '/api/tasks', { title: 'Read chapter 2', subject_id: sub.id, due_date: new Date().toISOString().slice(0, 10) });
+    await page.reload(); await page.waitForSelector('text=By topic');
+    const cellsCard = await t.text(page, 'details:has(summary:has-text("Cells"))');
+    t.check(/Cell structure/.test(cellsCard) && /Powerhouse of the cell/.test(cellsCard), 'VAULT a note (linked by topic) and a card (labelled "CELLS") both sit under Cells');
+    t.check(!/Mitochondria/.test(await t.text(page, 'main')), 'VAULT card answers are not shown');
+    t.check(/"Transport"/.test(await t.text(page, 'main')) && /Labels that match no topic/.test(await t.text(page, 'main')), 'VAULT a label with no topic is listed, not hidden');
+    t.check(/Not linked to a topic/.test(await t.text(page, 'main')) && /Read chapter 2/.test(await t.text(page, 'main')), 'VAULT an item with no topic is listed under "Not linked to a topic"');
+    // turn the stray label into a topic from the vault, by keyboard
+    await page.focus('button:has-text("Add as a topic")'); await page.keyboard.press('Enter');
+    await page.waitForSelector('details summary:has-text("Transport")');
+    t.check(!/Labels that match no topic/.test(await t.text(page, 'main')), 'VAULT "Add as a topic" creates the topic and the mistake regroups under it');
+    t.check((await API(page, 'GET', '/api/subjects/' + sub.id + '/topics')).body.topics.some((x) => x.name === 'Transport'), 'VAULT the new topic really exists');
+    // search
+    await page.fill('input[aria-label="Search the vault"]', 'powerhouse'); await page.press('input[aria-label="Search the vault"]', 'Enter');
+    await page.waitForSelector('text=1 match for "powerhouse"');
+    t.eq(await page.locator('main details').count(), 1, 'VAULT search leaves only the topic with a hit');
+    await page.click('text=Clear search'); await page.waitForFunction(() => document.querySelectorAll('main details').length === 2);
+    // a link really opens the item
+    await page.click('a:has-text("Cell structure")'); await page.waitForSelector('input[aria-label="Note title"]');
+    t.eq(await page.inputValue('input[aria-label="Note title"]'), 'Cell structure', 'VAULT a note link opens that note');
+    await t.go(page, 'academics/' + sub.id, 'text=Learning vault');
+    t.check(true, 'VAULT the subject page links to the vault');
+    await t.go(page, 'academics/' + sub.id + '/vault', 'text=By topic');
+    await page.setViewportSize({ width: 390, height: 800 }); await page.waitForTimeout(200);
+    const w = await page.evaluate(() => ({ sw: document.documentElement.scrollWidth, iw: window.innerWidth }));
+    t.check(w.sw <= w.iw + 1, 'VAULT no horizontal scroll at 390px');
+    t.eq(t.errors(page), [], 'VAULT no console errors');
+  }
+
   // ---------------------------------------------------------------- Not built yet: recorded, never counted as passing
   console.log('TODO  T-20 optional themed challenge (GAM-20) is a W8 feature and is not built');
   console.log('TODO  T-12 backup + restore drill and measured performance targets are operational, not browser tests');
