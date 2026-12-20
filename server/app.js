@@ -101,6 +101,7 @@ require('./quiz').mount(api, H);
 require('./session').mount(api, H);
 require('./search').mount(api, H);
 require('./calfeed').mount(api, H);
+require('./cardsio').mount(api, H);
 api.put('/prefs', (req, res) => {
   const cur = parse(get('SELECT prefs FROM profiles WHERE user_id=?', req.user.id)?.prefs, {}), b = req.body || {}, nx = { ...cur };
   if ('notify' in b) nx.notify = !!b.notify;

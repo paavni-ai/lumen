@@ -101,4 +101,35 @@ run('features', async (t) => {
     t.eq(t.errors(page), [], 'FEED no console errors');
   }
 
+  // ---------------------------------------------------------------- Flashcards CSV import / export
+  {
+    const page = await t.page(); await t.signup(page, 'csv@example.com');
+    const s = (await API(page, 'POST', '/api/subjects', { name: 'Spanish' })).body.subject;
+    await API(page, 'POST', '/api/subjects/' + s.id + '/flashcards', { front: 'hola', back: 'hello' });
+    await page.reload(); await page.goto(t.env.base + '/#/studio/cards?subject=' + s.id); await page.waitForSelector('button:has-text("Import CSV")');
+    await page.click('button:has-text("Import CSV")'); await page.waitForSelector('.modal textarea[aria-label="CSV text"]');
+    await page.fill('.modal textarea[aria-label="CSV text"]', 'front,back,topic\nadios,goodbye,Greetings\n"gracias, amigo","thanks, friend",Greetings\nHOLA,hello again,Greetings\nsolo front,,Greetings');
+    await page.click('.modal button:has-text("Preview")'); await page.waitForSelector('.modal tbody tr');
+    t.check(/2 ready, 1 duplicate, 1 with errors/.test(await page.textContent('.modal [role=status]')), 'CSV preview counts ready, duplicate and error rows');
+    t.eq(await page.$$eval('.modal tbody tr td:nth-child(2)', (x) => x.map((y) => y.textContent)), ['adios', 'gracias, amigo', 'HOLA', 'solo front'], 'CSV quoted commas are parsed correctly');
+    t.eq((await API(page, 'GET', '/api/subjects/' + s.id + '/flashcards')).body.cards.length, 1, 'CSV preview saves nothing');
+    await page.click('.modal button:has-text("Import 2 cards")'); await page.waitForSelector('text=Imported 2 cards');
+    t.eq((await API(page, 'GET', '/api/subjects/' + s.id + '/flashcards')).body.cards.length, 3, 'CSV import adds exactly the ready rows');
+    // a file instead of pasting
+    const fs = require('fs'), path = require('path'), os = require('os');
+    const f = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'csv-')), 'more.csv'); fs.writeFileSync(f, '\uFEFFperro,dog,Animals\r\ngato,cat,Animals\r\n');
+    await page.click('button:has-text("Import CSV")'); await page.waitForSelector('.modal input[type=file]');
+    await page.setInputFiles('.modal input[type=file]', f);
+    await page.waitForFunction(() => document.querySelector('.modal textarea').value.includes('perro'));
+    await page.click('.modal button:has-text("Preview")'); await page.waitForSelector('text=(no header: columns read as front, back, topic)');
+    await page.click('.modal button:has-text("Import 2 cards")'); await page.waitForSelector('text=Imported 2 cards');
+    t.check(true, 'CSV a chosen file is read, previewed and imported');
+    // export downloads a real CSV
+    await page.waitForSelector('a:has-text("Export CSV")');
+    const [dl] = await Promise.all([page.waitForEvent('download'), page.click('a:has-text("Export CSV")')]);
+    const body = fs.readFileSync(await dl.path(), 'utf8');
+    t.check(dl.suggestedFilename() === 'Spanish-flashcards.csv' && body.startsWith('\uFEFFfront,back,topic,deck') && /"gracias, amigo","thanks, friend",Greetings/.test(body) && body.split('\r\n').filter(Boolean).length === 6, 'CSV export downloads every card as a proper CSV (' + dl.suggestedFilename() + ')');
+    t.eq(t.errors(page), [], 'CSV no console errors');
+  }
+
 });
