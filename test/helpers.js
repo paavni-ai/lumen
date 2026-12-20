@@ -1,3 +1,5 @@
+// SAFETY: tests never touch real data. Anything that loads server modules before boot() lands in this throwaway directory.
+process.env.LUMEN_DATA_DIR = require('fs').mkdtempSync(require('path').join(require('os').tmpdir(), 'lumen-early-'));
 const http = require('http');
 const fs = require('fs');
 const os = require('os');
@@ -76,7 +78,7 @@ function client(base) {
     const ct = r.headers.get('content-type') || '';
     return { status: r.status, body: ct.includes('json') ? await r.json() : await r.text(), headers: r.headers };
   }
-  return { get: (u) => call('GET', u), post: (u, b) => call('POST', u, b), put: (u, b) => call('PUT', u, b), del: (u) => call('DELETE', u),
+  return { request: (m, u, b) => call(m, u, b), get: (u) => call('GET', u), post: (u, b) => call('POST', u, b), put: (u, b) => call('PUT', u, b), del: (u) => call('DELETE', u),
     upload: (u, files) => { const fd = new FormData(); for (const [name, data, type] of files) fd.append('files', new Blob([data], { type }), name); return call('POST', u, fd); },
     clearCookie: () => (cookie = '') };
 }

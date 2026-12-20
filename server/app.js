@@ -81,6 +81,12 @@ require('./academics')(api, H);
 require('./planner')(api, H);
 require('./studio')(api, H);
 require('./focus')(api, H);
+require('./exams')(api, H);
+require('./papers')(api, H);
+require('./performance')(api, H);
+require('./library')(api, H);
+require('./home')(api, H);
+require('./account')(api, H);
 api.put('/prefs', (req, res) => {
   const cur = parse(get('SELECT prefs FROM profiles WHERE user_id=?', req.user.id)?.prefs, {}), b = req.body || {}, nx = { ...cur };
   if ('notify' in b) nx.notify = !!b.notify;
