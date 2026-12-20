@@ -696,6 +696,28 @@ run('suiteA', async (t) => {
     t.eq(t.errors(page), [], 'T-20 no console errors');
   }
 
+  // ---------------------------------------------------------------- FR-PER-07 exam readiness (estimate, inputs, uncertainty)
+  {
+    const page = await t.page(); await t.signup(page, 'ready@example.com');
+    const sub = (await API(page, 'POST', '/api/subjects', { name: 'Maths' })).body.subject;
+    for (const n of ['Algebra', 'Geometry']) await API(page, 'POST', '/api/subjects/' + sub.id + '/topics', { name: n });
+    await page.reload(); await page.waitForSelector('main#main');
+    await t.go(page, 'performance/mastery?subject=' + sub.id, 'text=Exam readiness');
+    t.check(/No estimate yet/.test(await t.text(page, 'main')) && /no estimate is shown/.test(await t.text(page, 'main')), 'READY with no evidence, no estimate is shown and it says why');
+    for (let i = 0; i < 8; i++) { const c = (await API(page, 'POST', '/api/subjects/' + sub.id + '/flashcards', { front: 'q' + i, back: 'b', topic: i % 2 ? 'Algebra' : 'Geometry' })).body.card; await API(page, 'POST', '/api/flashcards/' + c.id + '/review', { rating: i % 3 ? 2 : 1 }); }
+    const rd = (await API(page, 'GET', '/api/subjects/' + sub.id + '/twin')).body.readiness;
+    await page.reload(); await page.waitForSelector('text=Uncertainty:');
+    const txt = await t.text(page, 'main');
+    t.check(txt.includes('Estimate: about ' + Math.round(rd.score * 100) + '%'), 'READY the headline matches the server estimate as a percentage (' + Math.round(rd.score * 100) + '%), not the raw fraction');
+    t.check(rd.score > 0.2 && !/about [01]%/.test(txt), 'READY regression: a ~' + Math.round(rd.score * 100) + '% estimate is no longer shown as "about 1%"');
+    t.check(txt.includes('Likely between ' + Math.round(rd.range.low * 100) + '% and ' + Math.round(rd.range.high * 100) + '%'), 'READY the stated range matches the server');
+    t.check(/Based on 8 scored answers, 2 of 2 topics assessed, 0 exam-practice items/.test(txt), 'READY the inputs are listed with real counts');
+    t.check(/not a prediction of your exam mark/.test(txt), 'READY says it is not a prediction and nothing is guaranteed');
+    t.check(/Held back most by: [A-Z]/.test(txt), 'READY names the weakest measure in words, not an internal key');
+    t.eq(await page.locator('main .prov.estimated').count() >= 1, true, 'READY labelled as estimated');
+    t.eq(t.errors(page), [], 'READY no console errors');
+  }
+
   // ---------------------------------------------------------------- Not built yet: recorded, never counted as passing
   console.log('TODO  NFR-08 performance targets are not yet agreed or measured (the NFR-09 backup/restore drill is covered by test/backup.test.js)');
 });

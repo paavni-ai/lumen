@@ -91,8 +91,14 @@ function mastery(subject) {
   if (!subject) return emptyState('chart', 'Choose a subject', '');
   return live(() => api.get('/api/subjects/' + subject + '/twin'), ({ twin, retention, readiness }) => {
     const rd = readiness;
-    const scoreText = rd.score === null ? [h('b', null, 'No score yet. '), rd.note] : [h('b', null, 'About ' + Math.round(rd.score) + '%. '), rd.note];
-    const readyTop = h('div', { class: 'readiness' }, ring(rd.score === null ? null : rd.score / 100, { size: 132, sub: rd.enough ? 'estimate' : 'not enough data' }), h('div', null, h('p', null, scoreText), rd.weakest ? h('p', { class: 'small' }, 'Held back most by: ', h('b', null, rd.weakest)) : null));
+    // rd.score is a 0..1 fraction from the server (it was previously shown as "About 1%")
+    const scoreText = rd.score === null ? [h('b', null, 'No estimate yet. '), rd.note] : [h('b', null, 'Estimate: about ' + Math.round(rd.score * 100) + '%. '), rd.note];
+    const inp = rd.inputs ? h('p', { class: 'small muted', style: { margin: 0 } }, 'Based on ' + rd.inputs.scored_answers + ' scored answer' + (rd.inputs.scored_answers === 1 ? '' : 's') + ', ' + rd.inputs.topics_assessed + ' of ' + rd.inputs.topics_total + ' topics assessed, ' + rd.inputs.exam_items + ' exam-practice item' + (rd.inputs.exam_items === 1 ? '' : 's') + ' and ' + rd.inputs.study_days_14 + ' study day' + (rd.inputs.study_days_14 === 1 ? '' : 's') + ' in the last 14.') : null;
+    const weakLabel = rd.weakest ? (rd.components.find((c) => c.key === rd.weakest) || {}).label : null;
+    const readyTop = h('div', { class: 'readiness' }, ring(rd.score === null ? null : rd.score, { size: 132, sub: rd.enough ? 'estimate' : 'not enough data' }),
+      h('div', { class: 'stack', style: { gap: '6px' } }, h('p', { style: { margin: 0 } }, scoreText), rd.uncertainty ? h('p', { style: { margin: 0 } }, h('b', null, 'Uncertainty: '), rd.uncertainty) : null, inp,
+        weakLabel ? h('p', { class: 'small', style: { margin: 0 } }, 'Held back most by: ', h('b', null, weakLabel)) : null,
+        h('p', { class: 'small muted', style: { margin: 0 } }, 'This is not a prediction of your exam mark and nothing here is guaranteed. Your measured results are in Grades and what-if.')));
     const comps = h('div', { class: 'comp-grid' }, rd.components.map((c) => h('div', { class: 'comp' }, h('div', { class: 'row between' }, h('b', { class: 'small' }, c.label), h('span', { class: 'muted small' }, Math.round(c.weight * 100) + '% weight')), bar(c.value), h('p', { class: 'small muted' }, c.detail), h('p', { class: 'small' }, h('b', null, 'To improve: '), c.improve))));
     const readyCard = section('Exam readiness', h('div', { class: 'stack' }, readyTop, comps, provenance('estimated')));
     const skills = twin.skills; const sk = h('div', { class: 'row wrap' }, ['recognition', 'recall', 'application', 'explanation'].map((k) => { const s = skills[k]; return h('div', { class: 'comp', style: { minWidth: '150px' } }, h('b', { class: 'small', style: { textTransform: 'capitalize' } }, k), s ? h('div', null, bar(s.acc), h('span', { class: 'small muted' }, num(s.acc * 100) + '% from ' + s.n + ' item' + (s.n === 1 ? '' : 's'))) : h('p', { class: 'small muted' }, 'Not assessed yet')); }));

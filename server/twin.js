@@ -150,7 +150,7 @@ function readiness(uid, subjectId, tz = 0, tw = null) {
   const acts = streaks(uid, tz);
   const comps = [];
   comps.push({ key: 'coverage', label: 'Topic coverage', weight: 0.2, value: tw.total_topics ? tw.assessed / tw.total_topics : null,
-    detail: tw.total_topics ? tw.assessed + ' of ' + tw.total_topics + ' topics have enough scored evidence to judge' : 'No topics known yet - upload materials or practise', improve: 'Take quizzes or a diagnostic on topics you have not been assessed on.' });
+    detail: tw.total_topics ? tw.assessed + ' of ' + tw.total_topics + ' topics have enough scored evidence to judge' : 'No topics known yet - add topics in My Academics, then practise them', improve: 'Practise the topics you have not been tested on yet, in the Exam Centre or with flashcards.' });
   comps.push({ key: 'understanding', label: 'Demonstrated understanding', weight: 0.35, value: tw.overall,
     detail: tw.overall === null ? 'No topic has enough evidence yet' : 'Average mastery across the ' + tw.assessed + ' assessed topics', improve: 'Practise your weakest assessed topics, especially application questions.' });
   comps.push({ key: 'exam', label: 'Exam practice and technique', weight: 0.15, value: ex.length >= 3 ? ex.reduce((n, r) => n + r.awarded, 0) / ex.reduce((n, r) => n + r.max, 0) : null,
@@ -163,11 +163,22 @@ function readiness(uid, subjectId, tz = 0, tw = null) {
   const enough = tw.evidence_count >= 5 && have.length >= 3;
   const wsum = have.reduce((n, c) => n + c.weight, 0);
   const score = enough ? have.reduce((n, c) => n + c.weight * c.value, 0) / wsum : null;
+  // FR-PER-07 uncertainty: a stated range, not a single confident number.
+  //  - structural: measures we cannot compute yet could be anywhere from 0 to full, so they bound the range
+  //  - sampling: with few scored answers the measured parts themselves are shaky: +/- min(15, 30/sqrt(n)) points
+  let range = null;
+  if (enough) {
+    const known = have.reduce((n, c) => n + c.weight * c.value, 0), missingW = comps.filter((c) => c.value === null).reduce((n, c) => n + c.weight, 0);
+    const margin = Math.min(0.15, 0.30 / Math.sqrt(Math.max(1, tw.evidence_count)));
+    range = { low: Math.max(0, known - margin), high: Math.min(1, known + missingW + margin), margin, missing_weight: missingW };
+  }
   const weakest = have.slice().sort((a, b) => a.value - b.value)[0];
   const missing = comps.filter((c) => c.value === null).map((c) => c.label);
-  return { score, enough, components: comps, weakest: weakest ? weakest.key : null,
+  const inputs = { scored_answers: tw.evidence_count, topics_assessed: tw.assessed, topics_total: tw.total_topics, exam_items: ex.length, study_days_14: acts.active_last_14 };
+  return { score, enough, range, inputs, components: comps, weakest: weakest ? weakest.key : null,
+    uncertainty: range ? 'Likely between ' + Math.round(range.low * 100) + '% and ' + Math.round(range.high * 100) + '%. ' + (range.missing_weight ? 'The range is wide partly because ' + Math.round(range.missing_weight * 100) + '% of the weighting comes from measures not available yet (they could be anywhere from 0 to full). ' : '') + 'It also allows +/-' + Math.round(range.margin * 100) + ' points because it rests on ' + tw.evidence_count + ' scored answers; more practice narrows it.' : null,
     note: enough ? 'A weighted blend of the five measures below. It is an estimate of readiness based on your recorded practice, not a predicted exam result.' + (missing.length ? ' Not yet measured: ' + missing.join(', ') + '.' : '')
-      : 'Not enough evidence yet (needs at least 5 scored answers and 3 of the 5 measures). Take a diagnostic or a quiz so this score means something.' };
+      : 'Not enough evidence yet (needs at least 5 scored answers and 3 of the 5 measures), so no estimate is shown. Practise in the Exam Centre or review flashcards and it will appear.' };
 }
 
 module.exports = { SKILLS, SKILL_LABEL, norm, record, twin, retention, streaks, readiness, localDay, today, addDays, daysBetween, activityDays, knownTopics, dirty, toMs };
