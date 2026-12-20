@@ -73,6 +73,11 @@ const REWARDS = [
   { key: 'bg_lagoon', type: 'focusbg', name: 'Lagoon focus background', css: 'linear-gradient(160deg,#c9f3ee,#c6e2ff 60%,#d8d0ff)', unlock: { ach: 'deep_work', tier: 1 } },
   { key: 'bg_dusk', type: 'focusbg', name: 'Dusk focus background', css: 'linear-gradient(160deg,#3a2c6b,#5b3a8f 55%,#b4467f)', unlock: { level: 4 } },
   { key: 'bg_meadow', type: 'focusbg', name: 'Meadow focus background', css: 'linear-gradient(160deg,#e4f7c8,#bff0d4 55%,#c6e8ff)', unlock: { ach: 'deep_work', tier: 2 } },
+  // themed events (GAM-20): granted only by completing the event, never by level or badges
+  { key: 'emblem_laurel', type: 'emblem', name: 'Sprint Laurel', glyph: 'target', unlock: { event: 'sprint', title: 'Exam Season Sprint' } },
+  { key: 'emblem_slate', type: 'emblem', name: 'Clean Slate', glyph: 'check', unlock: { event: 'detox', title: 'Mistake Detox Week' } },
+  { key: 'bg_aurora', type: 'focusbg', name: 'Aurora focus background', css: 'linear-gradient(160deg,#c3f0e6,#c9d8ff 50%,#f0c9f2)', unlock: { event: 'deepfocus', title: 'Deep Focus Fortnight' } },
+  { key: 'emblem_quill', type: 'emblem', name: 'Quill', glyph: 'pen', unlock: { event: 'notebook', title: 'Notebook Week' } },
 ];
 
 const prefsOf = (uid) => {
@@ -228,11 +233,12 @@ function grantRewards(uid, level) {
   for (const r of REWARDS) {
     if (get('SELECT 1 AS x FROM user_rewards WHERE user_id=? AND reward_key=?', uid, r.key)) continue;
     const u = r.unlock;
+    if (u.event) continue;   // themed-event cosmetics are granted only by completing that event (server/themes.js)
     const ok = u.level ? level >= u.level : !!get('SELECT 1 AS x FROM achievements_earned WHERE user_id=? AND key=? AND tier>=?', uid, u.ach, u.tier);
     if (ok) run('INSERT INTO user_rewards (user_id, reward_key) VALUES (?,?)', uid, r.key);
   }
 }
-function unlockText(r) { const u = r.unlock; if (u.level) return 'Reach level ' + u.level + ' (' + LEVELS[u.level - 1].name + ')'; const a = ACHIEVEMENTS.find((x) => x.key === u.ach); return 'Earn ' + TIER_NAMES[u.tier - 1] + ' in ' + a.name; }
+function unlockText(r) { const u = r.unlock; if (u.event) return 'Complete the optional "' + u.title + '" themed event'; if (u.level) return 'Reach level ' + u.level + ' (' + LEVELS[u.level - 1].name + ')'; const a = ACHIEVEMENTS.find((x) => x.key === u.ach); return 'Earn ' + TIER_NAMES[u.tier - 1] + ' in ' + a.name; }
 
 // ---- rule-based quest suggestions from real, current data. No AI. ----
 function suggestions(uid, tz) {

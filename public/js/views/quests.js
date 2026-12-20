@@ -3,7 +3,7 @@ import { refreshGame } from '../game.js';
 import { modal } from '../ui.js';
 
 const METRIC_LABEL = { card_review: 'flashcards reviewed', mistake_review: 'mistakes revisited', task: 'tasks completed', practice: 'practice attempts', focus: 'focus sessions', note: 'notes written', focus_min: 'focus minutes', topic_done: 'topics completed' };
-const GLYPH = { spark: 'spark', book: 'book', flame: 'flame', target: 'target', cards: 'cards', timer: 'timer', chart: 'chart', map: 'map' };
+const GLYPH = { spark: 'spark', book: 'book', flame: 'flame', target: 'target', cards: 'cards', timer: 'timer', chart: 'chart', map: 'map', check: 'check', pen: 'pen' };
 
 function questCard(q, reload) {
   const pct = Math.min(100, Math.round((q.progress / q.goal) * 100));
@@ -23,7 +23,7 @@ function customChallenge(reload) {
 }
 
 export function questsView() {
-  return live(async () => ({ g: await api.get('/api/game/summary'), hist: await api.get('/api/game/history'), ledger: await api.get('/api/game/ledger') }), ({ g, hist, ledger }, reload) => {
+  return live(async () => ({ g: await api.get('/api/game/summary'), hist: await api.get('/api/game/history'), ledger: await api.get('/api/game/ledger'), ev: await api.get('/api/game/events') }), ({ g, hist, ledger, ev }, reload) => {
     const head = pageHead({ dept: 'home', title: 'Quests and progress', sub: 'Optional goals that reward real study. They never change a grade, and skipping them costs nothing.', actions: [h('button', { class: 'btn', onclick: () => customChallenge(reload) }, icon('plus', 16), 'Custom challenge'), h('a', { class: 'btn ghost', href: '#/settings' }, 'Progression settings')] });
     if (!g.prefs.enabled) return h('div', { class: 'view stack' }, head, emptyState('flame', 'Progression is switched off', 'XP, quests and badges are hidden. Your study records are unaffected.', h('a', { class: 'btn', href: '#/settings' }, 'Turn it back on')));
     const l = g.level;
@@ -38,12 +38,39 @@ export function questsView() {
       h('div', { class: 'row between' }, h('b', null, a.name), h('span', { class: 'tag' }, a.cat)), h('p', { class: 'muted small' }, a.desc),
       h('div', { class: 'medals' }, a.tiers.map((t) => h('span', { class: 'medal on t' + t.tier + (t.earned ? '' : ' off'), style: t.earned ? null : { background: 'transparent', border: '2px dashed var(--line)', color: 'var(--muted)' }, title: t.name + ' at ' + t.threshold + (t.earned ? ' - earned' : '') }, t.tier === 1 ? 'B' : t.tier === 2 ? 'S' : 'G'))),
       h('div', { class: 'bar' }, h('i', { style: { width: Math.round(a.pct) + '%' } })), h('span', { class: 'muted small' }, a.count + ' ' + a.metricLabel + (a.next ? ' - next tier at ' + a.next : ' - all tiers earned'))))));
-    const rewards = section('Cosmetics', h('div', { class: 'stack' }, h('p', { class: 'muted small' }, 'Cosmetic only. They unlock from levels and badges, and never change anything about your study.'),
+    const rewards = section('Cosmetics', h('div', { class: 'stack' }, h('p', { class: 'muted small' }, 'Cosmetic only. They unlock from levels, badges and optional themed events, and never change anything about your study.'),
       h('div', { class: 'row wrap' }, g.rewards.filter((r) => r.type === 'emblem').map((r) => h('button', { class: 'emblem' + (r.equipped ? ' eq' : '') + (r.locked ? ' lock' : ''), title: r.name + (r.locked ? ' - ' + r.unlock : r.equipped ? ' - equipped' : ''), disabled: r.locked, onclick: async () => { await act(null, async () => { await api.post('/api/game/rewards/' + r.key + '/equip', { equipped: !r.equipped }); await refreshGame(); reload(); }); } }, icon(GLYPH[r.glyph] || 'spark', 22)))),
       h('div', { class: 'row wrap' }, g.rewards.filter((r) => r.type === 'focusbg').map((r) => h('button', { class: 'bgpick' + (r.equipped ? ' eq' : '') + (r.locked ? ' lock' : ''), title: r.name + (r.locked ? ' - ' + r.unlock : ''), disabled: r.locked, style: { background: BG[r.key] || 'var(--accent-soft)' }, onclick: async () => { await act(null, async () => { await api.post('/api/game/rewards/' + r.key + '/equip', { equipped: !r.equipped }); await refreshGame(); reload(); }); } })))));
     const ledgerRows = ledger.rows.slice(0, 15);
     const hist2 = section('XP history', ledgerRows.length ? h('div', { class: 'tbl-wrap' }, h('table', { class: 'tbl' }, h('thead', null, h('tr', null, ['When', 'Activity', 'XP'].map((x) => h('th', null, x)))), h('tbody', null, ledgerRows.map((r) => h('tr', null, h('td', null, r.day), h('td', null, r.label || r.kind), h('td', { style: { color: r.xp < 0 ? 'var(--bad)' : null, fontWeight: 700 } }, (r.xp > 0 ? '+' : '') + r.xp)))))) : h('p', { class: 'muted' }, 'Nothing yet. Every XP you earn is listed here with the activity behind it.'), h('span', { class: 'prov measured' }, 'measured'));
-    return h('div', { class: 'view stack', style: { gap: '20px' } }, head, top, h('div', { class: 'split' }, h('div', { class: 'stack', style: { gap: '20px' } }, quests, badges), h('div', { class: 'stack', style: { gap: '20px' } }, pick, rewards, hist2)));
+    const events = themedEvents(ev, reload);
+    return h('div', { class: 'view stack', style: { gap: '20px' } }, head, top, events, h('div', { class: 'split' }, h('div', { class: 'stack', style: { gap: '20px' } }, quests, badges), h('div', { class: 'stack', style: { gap: '20px' } }, pick, rewards, hist2)));
   });
 }
-export const BG = { bg_dawn: 'linear-gradient(135deg,#ffd9c0,#ffb3d1)', bg_lagoon: 'linear-gradient(135deg,#bdf0f0,#8cc7ff)', bg_dusk: 'linear-gradient(135deg,#c9b8ff,#7f8cff)', bg_meadow: 'linear-gradient(135deg,#d3f7c8,#9fe0b4)' };
+export const BG = { bg_dawn: 'linear-gradient(135deg,#ffd9c0,#ffb3d1)', bg_lagoon: 'linear-gradient(135deg,#bdf0f0,#8cc7ff)', bg_dusk: 'linear-gradient(135deg,#c9b8ff,#7f8cff)', bg_aurora: 'linear-gradient(135deg,#c3f0e6,#c9d8ff 50%,#f0c9f2)', bg_meadow: 'linear-gradient(135deg,#d3f7c8,#9fe0b4)' };
+
+/* Themed events (GAM-20): optional, always joinable, cosmetic reward only, rest respected, history kept */
+const EV_STATE = { done: ['Finished', 'good'], expired: ['Ran out', ''], left: ['Left', ''] };
+function themedEvents(ev, reload) {
+  const goalLine = (g) => h('div', { class: 'stack', style: { gap: '4px' } }, h('div', { class: 'row between small' }, h('span', null, g.label), h('b', null, g.value + ' / ' + g.target)),
+    h('div', { class: 'bar', role: 'progressbar', 'aria-label': g.label, 'aria-valuemin': '0', 'aria-valuemax': String(g.target), 'aria-valuenow': String(g.value) }, h('i', { style: { width: Math.round((g.value / g.target) * 100) + '%' } })));
+  const active = ev.active.map((i) => h('div', { class: 'card flat stack', style: { gap: '10px' } },
+    h('div', { class: 'row between wrap' }, h('b', null, i.title), h('span', { class: 'muted small' }, 'Ends ' + niceDay(i.end_day) + (i.rest_days_inside ? ' (moved back ' + i.rest_days_inside + ' rest day' + (i.rest_days_inside === 1 ? '' : 's') + ')' : ''))),
+    i.goals.map(goalLine),
+    h('div', { class: 'row between wrap' }, h('span', { class: 'muted small' }, 'Unlocks: ' + i.reward.name + (i.reward.owned ? ' (you already have it)' : '')),
+      h('button', { class: 'btn sm ghost', type: 'button', onclick: async () => { if (await confirmDialog('Leave ' + i.title + '?', 'Nothing is lost. Your study still counts everywhere else, and you can join again any time.', 'Leave event')) await act(null, async () => { await api.post('/api/game/events/instances/' + i.id + '/leave'); reload(); }, 'You left the event.'); } }, 'Leave'))));
+  const full = ev.active.length >= ev.max_active;
+  const cat = ev.catalogue.map((c) => h('div', { class: 'card flat stack', style: { gap: '8px' } },
+    h('div', { class: 'row between wrap' }, h('b', null, c.title), badge(c.study_days + ' study days')),
+    h('p', { class: 'muted small', style: { margin: 0 } }, c.blurb),
+    h('ul', { class: 'kmlist small' }, c.goals.map((g) => h('li', null, g.target + ' ' + g.label))),
+    h('div', { class: 'row between wrap' }, h('span', { class: 'small' }, 'Cosmetic: ' + c.reward.name + (c.reward.owned ? ' (owned)' : '')),
+      c.active ? badge('In progress', 'info') : h('button', { class: 'btn sm soft', type: 'button', disabled: full, title: full ? 'You can run ' + ev.max_active + ' at once' : '', onclick: async (e) => { await act(e.currentTarget, async () => { await api.post('/api/game/events/' + c.key + '/join'); reload(); }, 'Joined ' + c.title + '. Only study from now on counts.'); } }, 'Join'))));
+  const hist = ev.history.length ? h('details', null, h('summary', { class: 'small' }, 'Past events (' + ev.history.length + ')'),
+    h('ul', { class: 'kmlist small', style: { marginTop: '8px' } }, ev.history.map((i) => h('li', null, h('b', null, i.title), ' - ', badge(EV_STATE[i.state][0], EV_STATE[i.state][1]), ' ', niceDay(i.start_day) + ' to ' + niceDay(i.end_day), i.reward_granted ? ' - unlocked ' + i.reward.name : '')))) : null;
+  return section('Themed events (optional)', h('div', { class: 'stack', style: { gap: '14px' } },
+    h('p', { class: 'muted small', style: { margin: 0 } }, ev.rules),
+    ev.active.length ? h('div', { class: 'grid g2', style: { gap: '12px' } }, active) : null,
+    full ? h('p', { class: 'muted small', style: { margin: 0 } }, 'You are running ' + ev.max_active + ' events, the most at once. Finish or leave one to join another.') : null,
+    h('div', { class: 'grid g2', style: { gap: '12px' } }, cat), hist));
+}

@@ -662,7 +662,40 @@ run('suiteA', async (t) => {
     t.eq(t.errors(page), [], 'VAULT no console errors');
   }
 
+  // ---------------------------------------------------------------- T-20 themed events (GAM-20)
+  {
+    const page = await t.page(); await t.signup(page, 't20@example.com');
+    const sub = (await API(page, 'POST', '/api/subjects', { name: 'History' })).body.subject;
+    await page.reload(); await page.waitForSelector('main#main');
+    await t.go(page, 'quests', 'text=Themed events (optional)');
+    const txt0 = await t.text(page, 'main');
+    t.check(/cosmetic only/i.test(txt0) && /Leaving costs nothing/.test(txt0), 'T-20 the rules say optional, cosmetic only, leaving costs nothing');
+    t.check(!/hurry|limited time|last chance|don.t miss|buy|purchase|\$\d|price|offer ends/i.test(txt0), 'T-20 no pressure or payment language anywhere on the page');
+    t.eq(await page.locator('.ph-dept ~ * .countdown, [data-countdown]').count(), 0, 'T-20 no countdown timers');
+    t.eq(await page.locator('button:has-text("Join")').count(), 4, 'T-20 all four events can be joined right now (no limited-time availability)');
+    // join Notebook Week through the UI, then skip (leave) Mistake Detox to prove leaving is free
+    await page.click('.card.flat:has(b:text-is("Mistake Detox Week")) button:has-text("Join")');
+    await page.waitForSelector('button:has-text("Leave")');
+    t.eq((await API(page, 'GET', '/api/game/events')).body.active.map((x) => x.template), ['detox'], 'T-20 the Join button joined exactly the event clicked');
+    await page.click('button:has-text("Leave")'); await page.waitForSelector('.modal');
+    t.check(/Nothing is lost/.test(await t.text(page, '.modal')), 'T-20 the leave dialog says nothing is lost');
+    await page.click('.modal button:has-text("Leave event")'); await page.waitForSelector('summary:has-text("Past events (1)")');
+    t.eq((await API(page, 'GET', '/api/game/events')).body.history.map((x) => [x.template, x.state]), [['detox', 'left']], 'T-20 leaving moves it to past events (history kept)');
+    await page.click('.card.flat:has(b:text-is("Notebook Week")) button:has-text("Join")');
+    await page.waitForSelector('[role=progressbar][aria-label="substantive notes"]');
+    t.eq(await page.getAttribute('[role=progressbar][aria-label="substantive notes"]', 'aria-valuenow'), '0', 'T-20 a joined event starts at zero');
+    const xpBefore = (await API(page, 'GET', '/api/game/ledger')).body.total;
+    for (let i = 0; i < 5; i++) await API(page, 'POST', '/api/notes', { title: 'Note ' + i, subject_id: sub.id, body: '<p>' + ('Reflection number ' + i + ' on the causes of the war and its consequences for ordinary people. ').repeat(4) + '</p>' });
+    const xpNotes = (await API(page, 'GET', '/api/game/ledger')).body.total - xpBefore;
+    await page.reload(); await page.waitForSelector('summary:has-text("Past events (2)")');
+    await page.click('summary:has-text("Past events")');
+    t.check(/Notebook Week.*Finished.*unlocked Quill/.test(await t.text(page, 'details')), 'T-20 five real notes finish the event and unlock the Quill cosmetic');
+    t.eq((await API(page, 'GET', '/api/game/ledger')).body.total - xpBefore, xpNotes, 'T-20 finishing the event added no XP beyond the notes themselves');
+    t.eq((await API(page, 'POST', '/api/game/rewards/emblem_quill/equip')).status, 200, 'T-20 the earned cosmetic can be equipped');
+    t.check(/Cosmetic: Quill \(owned\)/.test(await t.text(page, 'main')), 'T-20 the catalogue shows the cosmetic as owned');
+    t.eq(t.errors(page), [], 'T-20 no console errors');
+  }
+
   // ---------------------------------------------------------------- Not built yet: recorded, never counted as passing
-  console.log('TODO  T-20 optional themed challenge (GAM-20) is a W8 feature and is not built');
-  console.log('TODO  T-12 backup + restore drill and measured performance targets are operational, not browser tests');
+  console.log('TODO  NFR-08 performance targets are not yet agreed or measured (the NFR-09 backup/restore drill is covered by test/backup.test.js)');
 });

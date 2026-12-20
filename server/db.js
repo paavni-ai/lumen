@@ -347,6 +347,15 @@ CREATE TABLE journal_entries (
   body TEXT NOT NULL, created_at TEXT NOT NULL DEFAULT (datetime('now')), updated_at TEXT NOT NULL DEFAULT (datetime('now')));
 CREATE INDEX idx_journal_user ON journal_entries(user_id, day);
 `,
+`
+-- ===== W8: themed personal events (GAM-20): optional, deterministic, cosmetic reward only =====
+CREATE TABLE themed_events (
+  id INTEGER PRIMARY KEY, user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  template TEXT NOT NULL, start_day TEXT NOT NULL, state TEXT NOT NULL DEFAULT 'active' CHECK (state IN ('active','done','expired','left')),
+  end_day TEXT, joined_at TEXT NOT NULL DEFAULT (datetime('now')), closed_at TEXT, reward_granted INTEGER NOT NULL DEFAULT 0,
+  ledger_after INTEGER NOT NULL DEFAULT 0, joined_ms INTEGER NOT NULL DEFAULT 0);   -- watermarks: only activity after joining counts
+CREATE INDEX idx_themed_user ON themed_events(user_id, state);
+`,
 ];
 
 const current = db.prepare('PRAGMA user_version').get().user_version;
