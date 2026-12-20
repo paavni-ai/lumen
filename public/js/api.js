@@ -10,7 +10,7 @@ async function req(method, url, body) {
   return data;
 }
 export const api = {
-  get: (u) => req('GET', u), post: (u, b) => req('POST', u, b || {}), put: (u, b) => req('PUT', u, b || {}), del: (u) => req('DELETE', u),
+  get: (u) => req('GET', u), post: (u, b) => req('POST', u, b || {}), put: (u, b) => req('PUT', u, b || {}), del: (u, b) => req('DELETE', u, b),
   // XHR so we can report real upload progress.
   upload(url, files, onProgress) {
     return new Promise((resolve, reject) => {

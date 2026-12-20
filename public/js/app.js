@@ -1,64 +1,110 @@
-import { h, icon, clear } from './ui.js';
+import { h, icon, clear, modal, toast } from './ui.js';
 import { api } from './api.js';
-import { S, loadMe, runCleanups, go, dotFor, applyTheme } from './state.js';
+import { S, loadMe, runCleanups, go, applyTheme } from './state.js';
+import { DEPTS } from './kit.js';
+import { installApiHook, refreshGame, paintChip, G } from './game.js';
 import { authView } from './views/auth.js';
 import { onboardingView } from './views/onboarding.js';
-import { dashboardView } from './views/dashboard.js';
-import { subjectsView } from './views/subjects.js';
-import { subjectView } from './views/subject.js';
-import { goalsView } from './views/goals.js';
-import { settingsView } from './views/settings.js';
-import { adminView } from './views/admin.js';
-import { checkinView } from './views/checkin.js';
 
+installApiHook(api);
 const app = document.getElementById('app');
 let seq = 0;
 
-function nav(active) {
-  const links = [['#/', 'home', 'Dashboard', active === 'home'], ['#/subjects', 'book', 'Subjects', active === 'subjects'], ['#/goals', 'target', 'Goals', active === 'goals'], ['#/settings', 'gear', 'Settings', active === 'settings'], ...(S.user.role === 'admin' ? [['#/admin', 'user', 'Admin', active === 'admin']] : [])];
-  return links;
+const ORDER = ['home', 'academics', 'studio', 'exams', 'planner', 'performance', 'library', 'focus', 'personal'];
+const MOBILE = ['home', 'studio', 'exams', 'planner'];
+
+function navLink(key, active) {
+  const d = DEPTS[key];
+  return h('a', { href: d.href, class: key === active ? 'on' : '', style: { '--dept': d.color, '--dept-soft': d.soft }, 'aria-current': key === active ? 'page' : null }, h('span', { class: 'ni' }, icon(d.icon, 18)), h('span', null, d.label));
 }
-function shell(active, content, activeSubject) {
-  const links = nav(active);
+async function openNotifications() {
+  const body = h('div', { class: 'stack' }, h('div', { class: 'spinner', style: { margin: '20px auto' } }));
+  const close = modal('Reminders', body);
+  try {
+    const d = await api.get('/api/notifications');
+    clear(body);
+    if (!d.notifications.length) body.append(h('p', { class: 'muted' }, 'No reminders yet. They appear here when a task or exam you added is coming up.'));
+    else {
+      body.append(h('div', { class: 'row between' }, h('span', { class: 'muted small' }, d.unread + ' unread'), d.unread ? h('button', { class: 'btn sm ghost', onclick: async () => { await api.post('/api/notifications/read-all'); close(); updateBell(); } }, 'Mark all read') : null));
+      for (const n of d.notifications) body.append(h('div', { class: 'notif' + (n.read ? ' read' : '') },
+        h('div', { class: 'grow' }, h('b', null, n.title), h('div', { class: 'muted small' }, n.body || '', ' ', n.due_at)),
+        n.read ? null : h('button', { class: 'btn sm soft', onclick: async (e) => { await api.post('/api/notifications/' + n.id + '/read'); e.target.closest('.notif').classList.add('read'); e.target.remove(); updateBell(); } }, 'Done')));
+    }
+  } catch (e) { clear(body); body.append(h('p', { class: 'err' }, e.message)); }
+}
+async function updateBell() {
+  try { const d = await api.get('/api/notifications'); document.querySelectorAll('.bell-n').forEach((b) => { b.textContent = d.unread > 9 ? '9+' : String(d.unread); b.classList.toggle('hidden', !d.unread); }); } catch {}
+}
+function moreSheet() {
+  const body = h('div', { class: 'moregrid' }, ORDER.map((k) => { const d = DEPTS[k]; return h('a', { href: d.href, class: 'more-i', style: { '--dept': d.color, '--dept-soft': d.soft }, onclick: () => close() }, h('span', { class: 'ni' }, icon(d.icon, 22)), d.label); }),
+    h('a', { href: '#/quests', class: 'more-i', style: { '--dept': '#7c5cff', '--dept-soft': '#ece8ff' }, onclick: () => close() }, h('span', { class: 'ni' }, icon('flame', 22)), 'Quests'),
+    S.user.role === 'admin' ? h('a', { href: '#/admin', class: 'more-i', onclick: () => close() }, h('span', { class: 'ni' }, icon('user', 22)), 'Admin') : null);
+  const close = modal('All departments', body);
+}
+function shell(active, content) {
+  const d = DEPTS[active] || DEPTS.home;
   const side = h('aside', { class: 'side' },
-    h('div', { class: 'brand' }, h('div', { class: 'logo' }, icon('spark', 20)), 'Lumen'),
-    h('nav', { class: 'nav', 'aria-label': 'Main' }, links.map(([href, ic, label, on]) => h('a', { href, class: on ? 'on' : '' }, icon(ic, 19), label)),
-      S.subjects.length ? h('div', { class: 'nav-label' }, 'Subjects') : null,
-      S.subjects.map((s) => h('a', { href: '#/subject/' + s.id + '/library', class: activeSubject === s.id ? 'on' : '' }, h('span', { class: 'dot', style: { background: dotFor(s.id) } }), h('span', { style: { overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' } }, s.name)))),
-    h('div', { class: 'foot' }, h('p', { class: 'small muted' }, S.user.name)));
-  const top = h('div', { class: 'topbar' }, h('div', { class: 'brand', style: { padding: 0, fontSize: '1.2rem' } }, h('div', { class: 'logo', style: { width: '30px', height: '30px' } }, icon('spark', 17)), 'Lumen'), h('span', { class: 'small muted' }, S.user.name.split(' ')[0]));
-  const bar = h('nav', { class: 'tabbar', 'aria-label': 'Main' }, links.map(([href, ic, label, on]) => h('a', { href, class: on ? 'on' : '' }, icon(ic, 21), label)));
-  return h('div', { class: 'shell' }, side, h('div', null, top, h('main', { class: 'main', id: 'main' }, content)), bar);
+    h('a', { class: 'brand', href: '#/' }, h('div', { class: 'logo' }, icon('spark', 20)), 'Lumen'),
+    h('nav', { class: 'nav', 'aria-label': 'Departments' }, ORDER.map((k) => navLink(k, active)),
+      S.user.role === 'admin' ? h('a', { href: '#/admin', class: active === 'admin' ? 'on' : '' }, h('span', { class: 'ni', style: { background: 'var(--surface2)', color: 'var(--muted)' } }, icon('user', 18)), h('span', null, 'Admin')) : null),
+    h('div', { class: 'foot' }, h('div', { id: 'xpchip' }),
+      h('div', { class: 'row between', style: { padding: '10px 6px 0' } }, h('span', { class: 'small', style: { fontWeight: 600, overflow: 'hidden', textOverflow: 'ellipsis' } }, S.user.name),
+        h('div', { class: 'row', style: { gap: '2px' } },
+          h('button', { class: 'iconbtn bellbtn', 'aria-label': 'Reminders', title: 'Reminders', onclick: openNotifications }, icon('alert', 18), h('span', { class: 'bell-n hidden' })),
+          h('button', { class: 'iconbtn', 'aria-label': 'Sign out', title: 'Sign out', onclick: async () => { await api.post('/api/auth/logout'); S.user = null; G.summary = null; location.hash = '#/login'; location.reload(); } }, icon('logout', 18))))));
+  const top = h('div', { class: 'topbar' }, h('a', { class: 'brand', href: '#/', style: { padding: 0, fontSize: '1.2rem' } }, h('div', { class: 'logo', style: { width: '30px', height: '30px' } }, icon('spark', 17)), 'Lumen'),
+    h('div', { class: 'row' }, h('div', { id: 'xpchip-m' }), h('button', { class: 'iconbtn bellbtn', 'aria-label': 'Reminders', onclick: openNotifications }, icon('alert', 20), h('span', { class: 'bell-n hidden' }))));
+  const bar = h('nav', { class: 'tabbar', 'aria-label': 'Main' }, MOBILE.map((k) => { const x = DEPTS[k]; return h('a', { href: x.href, class: k === active ? 'on' : '', style: { '--dept': x.color, '--dept-soft': x.soft } }, icon(x.icon, 21), x.label.replace('Academic ', '').replace('Study ', 'Study').split(' ')[0]); }),
+    h('button', { class: 'tabmore', onclick: moreSheet, 'aria-label': 'More departments' }, icon('menu', 21), 'More'));
+  return h('div', { class: 'shell', style: { '--dept': d.color, '--dept-soft': d.soft } }, side, h('div', { class: 'content' }, top, h('main', { class: 'main', id: 'main' }, content)), bar);
 }
+
+// route table: first path segment -> department + lazy view loader
+const VIEWS = {
+  '': ['home', () => import('./views/home.js').then((m) => m.homeView())],
+  academics: ['academics', (p) => import('./views/academics.js').then((m) => m.academicsView(p))],
+  studio: ['studio', (p) => import('./views/studio.js').then((m) => m.studioView(p))],
+  exams: ['exams', (p) => import('./views/exams.js').then((m) => m.examsView(p))],
+  planner: ['planner', (p) => import('./views/planner.js').then((m) => m.plannerView(p))],
+  performance: ['performance', (p) => import('./views/performance.js').then((m) => m.performanceView(p))],
+  library: ['library', (p) => import('./views/library.js').then((m) => m.libraryView(p))],
+  focus: ['focus', () => import('./views/focus.js').then((m) => m.focusView())],
+  settings: ['personal', () => import('./views/personalise.js').then((m) => m.personaliseView())],
+  quests: ['home', () => import('./views/quests.js').then((m) => m.questsView())],
+  goals: ['academics', () => import('./views/goals.js').then((m) => m.goalsView())],
+  checkin: ['personal', () => import('./views/checkin.js').then((m) => m.checkinView())],
+  admin: ['admin', () => import('./views/admin.js').then((m) => m.adminView())],
+  subject: ['academics', (p) => import('./views/subject.js').then((m) => m.subjectView(Number(p[0]), p[1]))],
+};
 
 async function route() {
   const my = ++seq; runCleanups();
-  const hash = location.hash || '#/';
-  const parts = hash.replace(/^#\/?/, '').split('/').filter(Boolean);
+  const parts = (location.hash || '#/').replace(/^#\/?/, '').split('?')[0].split('/').filter(Boolean);
   const put = (node) => { if (my === seq) { app.replaceChildren(node); window.scrollTo(0, 0); } };
   try {
-    if (!S.user) {
-      try { await loadMe(); } catch (e) { if (e.status !== 401) throw e; }
-    }
+    if (!S.user) { try { await loadMe(); } catch (e) { if (e.status !== 401) throw e; } }
     if (!S.user) return put(authView(parts[0] === 'register' ? 'register' : 'login'));
     if (parts[0] === 'login' || parts[0] === 'register') return go('#/');
     if (!S.profile.onboarded) return put(onboardingView());
+    if (parts[0] === 'subjects') return go('#/academics');
+    if (!G.summary) await refreshGame();
+    applyTheme();
     app.setAttribute('aria-busy', 'true');
-    let node, active = '', sub = null;
-    if (!parts.length) { active = 'home'; node = await dashboardView(); }
-    else if (parts[0] === 'subjects') { active = 'subjects'; node = await subjectsView(); }
-    else if (parts[0] === 'goals') { active = 'goals'; node = await goalsView(); }
-    else if (parts[0] === 'admin' && S.user.role === 'admin') { active = 'admin'; node = await adminView(); }
-    else if (parts[0] === 'checkin') { active = 'settings'; node = await checkinView(); }
-    else if (parts[0] === 'settings') { active = 'settings'; node = settingsView(); }
-    else if (parts[0] === 'subject' && parts[1]) { sub = Number(parts[1]); node = await subjectView(sub, parts[2]); }
-    else { active = 'home'; node = h('div', { class: 'empty' }, h('h3', null, 'Page not found'), h('a', { href: '#/' }, 'Back to dashboard')); }
+    const key = parts[0] || '';
+    const v = VIEWS[key];
+    let active = 'home', node;
+    if (!v) node = h('div', { class: 'empty' }, h('h3', null, 'Page not found'), h('a', { href: '#/' }, 'Back to Home'));
+    else { active = v[0]; node = await v[1](parts.slice(1), parts); }
     app.removeAttribute('aria-busy');
-    put(shell(active, node, sub));
+    put(shell(active, node));
+    paintChip(); const chip = document.getElementById('xpchip'), chipM = document.getElementById('xpchip-m');
+    if (chipM && G.summary && G.summary.prefs.enabled) chipM.append(h('a', { href: '#/quests', class: 'mchip' }, icon('flame', 14), G.summary.streak.current + ' | Lv ' + G.summary.level.n));
+    updateBell();
   } catch (e) {
-    if (e.status === 404 && parts[0] === 'subject') { return put(shell('', h('div', { class: 'empty' }, h('h3', null, 'Subject not found'), h('a', { href: '#/subjects' }, 'Back to subjects')))); }
+    if (e.status === 404) return put(shell('home', h('div', { class: 'empty' }, h('h3', null, 'We could not find that'), h('p', null, e.message), h('a', { class: 'btn soft', href: '#/' }, 'Back to Home'))));
     put(h('div', { class: 'boot' }, h('div', { class: 'stack', style: { textAlign: 'center', alignItems: 'center' } }, h('h2', null, 'Something went wrong'), h('p', { class: 'muted' }, e.message), h('button', { class: 'btn', onclick: () => location.reload() }, 'Reload'))));
   }
 }
 window.addEventListener('hashchange', route);
+window.addEventListener('beforeunload', () => runCleanups());
 route();

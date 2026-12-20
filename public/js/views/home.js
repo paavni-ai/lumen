@@ -1,0 +1,67 @@
+import { h, icon, api, S, live, pageHead, section, tile, badge, niceDay, fmtMin, todayStr, emptyState, toast } from '../kit.js';
+import { ring, bar } from '../charts.js';
+import { G } from '../game.js';
+
+const greet = () => { const x = new Date().getHours(); return x < 5 ? 'Still up' : x < 12 ? 'Good morning' : x < 18 ? 'Good afternoon' : 'Good evening'; };
+const DOW = ['S', 'M', 'T', 'W', 'T', 'F', 'S'];
+
+function questRow(q) {
+  const pct = Math.min(100, Math.round((q.progress / q.goal) * 100));
+  return h('div', { class: 'quest' + (q.state === 'done' ? ' done' : '') },
+    h('div', { class: 'row between' }, h('span', { class: 'qt' }, q.title), badge('+' + q.xp + ' XP', q.state === 'done' ? 'good' : 'info')),
+    h('div', { class: 'bar' }, h('i', { style: { width: pct + '%' } })),
+    h('span', { class: 'muted small' }, q.state === 'done' ? 'Completed' : q.progress + ' of ' + q.goal + (q.period === 'custom' ? ' - by ' + niceDay(q.end_day) : q.period === 'week' ? ' this week' : ' today')));
+}
+function agendaItem(it) {
+  const link = it.type === 'event' ? '#/planner' : '#/planner';
+  return h('a', { class: 'li', href: link, style: { textDecoration: 'none', color: 'inherit' } },
+    h('i', { class: 'dotc', style: { background: it.color || 'var(--accent)' } }),
+    h('div', { class: 'grow' }, h('b', null, it.title), h('span', { class: 'muted small' }, [it.subject, it.start, it.kind !== 'task' && it.kind !== 'event' ? it.kind : null].filter(Boolean).join(' - '))),
+    it.day && it.day !== todayStr() ? badge(niceDay(it.day), it.status === 'overdue' ? 'bad' : '') : null);
+}
+
+export function homeView() {
+  return live(() => api.get('/api/home'), (d) => {
+    const g = d.game, s = d.study, ob = d.onboarding;
+    const first = d.counts.subjects === 0;
+    const hero = h('div', { class: 'hero2' },
+      h('p', { class: 'muted', style: { fontWeight: 600 } }, new Date().toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'long' })),
+      h('h1', null, greet() + ', ' + (d.user.name || '').split(' ')[0] + '.'),
+      h('p', { class: 'muted', style: { marginTop: '6px', maxWidth: '56ch' } }, first ? 'Your space is empty on purpose - everything here is built from what you add. Start with one subject.' : 'Here is where things stand today, based only on what you have recorded.'),
+      d.next ? h('div', { class: 'nextact' }, h('div', { class: 'ico' }, icon('spark', 22)), h('div', { class: 'grow' }, h('b', null, 'Suggested next step'), h('p', { class: 'muted' }, d.next.text)), h('a', { class: 'btn', href: d.next.link }, d.next.cta || 'Go')) : null);
+
+    const tiles = h('div', { class: 'tiles' },
+      g.visible ? tile('Streak', g.streak.current + (g.streak.current === 1 ? ' day' : ' days'), g.streak.best > g.streak.current ? 'Best ' + g.streak.best : g.streak.activeToday ? 'Counted today' : 'Study today to keep it', g.streak.current ? 'good' : '') : null,
+      g.visible ? tile('Level ' + g.level.n, g.xp + ' XP', g.level.name + (g.level.next ? ' - ' + (g.level.next.min - g.xp) + ' to next' : ''), '') : null,
+      tile('This week', fmtMin(s.weekMinutes) === '-' ? '0m' : fmtMin(s.weekMinutes), s.weeklyGoalMin ? 'Goal ' + fmtMin(s.weeklyGoalMin) : 'Set a goal in Personalisation'),
+      tile('Cards due', String(s.dueCards), s.newCards ? s.newCards + ' new' : 'in Study Studio', s.dueCards ? 'warn' : ''),
+      tile('Open mistakes', String(s.openMistakes), 'to revisit', s.openMistakes ? 'warn' : ''));
+
+    const steps = !ob.complete ? section('Get started', h('div', { class: 'stepper' }, ob.steps.map((st) => h('a', { class: 'step' + (st.done ? ' done' : ''), href: st.link }, h('span', { class: 'tick' }, st.done ? icon('check', 14) : null), h('span', { class: 'grow' }, st.label)))), null) : null;
+
+    const today = [...d.agenda.overdue.map((i) => ({ ...i, status: 'overdue', day: i.due_date, type: 'task' })), ...d.agenda.tasks.map((i) => ({ ...i, type: 'task', day: i.due_date })), ...d.agenda.events.map((i) => ({ ...i, type: 'event', day: todayStr(), start: i.start })), ];
+    const agenda = section('Today', today.length ? h('div', { class: 'list' }, today.map(agendaItem)) : h('div', null, h('p', { class: 'muted' }, 'Nothing is scheduled for today.'), d.counts.tasks === 0 ? h('a', { class: 'btn soft sm', href: '#/planner', style: { marginTop: '10px' } }, icon('plus', 15), 'Plan something') : null),
+      h('a', { href: '#/planner', class: 'small' }, 'Open planner'));
+    const coming = (d.agenda.upcoming.length || d.agenda.upcomingEvents.length || d.agenda.exams.length) ? section('Coming up', h('div', { class: 'list' },
+      d.agenda.exams.map((e) => h('div', { class: 'li' }, h('i', { class: 'dotc', style: { background: 'var(--bad)' } }), h('div', { class: 'grow' }, h('b', null, e.title || e.name || 'Exam'), h('span', { class: 'muted small' }, e.subject || '')), badge(niceDay(e.day || e.due_date || e.exam_date), 'bad'))),
+      d.agenda.upcoming.slice(0, 5).map((t) => h('div', { class: 'li' }, h('i', { class: 'dotc', style: { background: 'var(--warn)' } }), h('div', { class: 'grow' }, h('b', null, t.title), h('span', { class: 'muted small' }, t.subject || t.kind)), badge(niceDay(t.due_date)))),
+      d.agenda.upcomingEvents.slice(0, 4).map((t) => h('div', { class: 'li' }, h('i', { class: 'dotc', style: { background: 'var(--accent)' } }), h('div', { class: 'grow' }, h('b', null, t.title), h('span', { class: 'muted small' }, [t.start, t.end].filter(Boolean).join(' - '))), badge(niceDay(t.day)))))) : null;
+
+    const week = section('Study time this week', h('div', null,
+      h('div', { class: 'weekbars' }, s.week.map((x) => { const mx = Math.max(60, ...s.week.map((y) => y.minutes)); return h('div', { class: x.day === todayStr() ? 'today' : '', title: x.day + ': ' + x.minutes + ' min' }, h('i', { class: x.minutes ? 'on' : '', style: { height: Math.max(5, (x.minutes / mx) * 100) + '%' } }), h('span', null, DOW[new Date(x.day + 'T12:00:00').getDay()])); })),
+      h('p', { class: 'muted small', style: { marginTop: '10px' } }, s.weekMinutes ? fmtMin(s.weekMinutes) + ' of recorded focus and study time.' : 'No study time recorded yet. A focus session or timed block will show here.')));
+
+    const subs = d.subjects.length ? h('div', { class: 'grid', style: { gridTemplateColumns: 'repeat(auto-fill,minmax(240px,1fr))' } }, d.subjects.map((x) => h('a', { class: 'subcard', href: '#/academics/' + x.id, style: { '--c': x.color || 'var(--accent)' } },
+      h('h3', null, x.name),
+      x.completion === null ? h('p', { class: 'muted small' }, 'No topics yet - add some to track completion.') : h('div', null, bar(x.completion / 100, x.color || 'var(--accent)'), h('span', { class: 'muted small' }, x.completion + '% of topics done (' + x.topics + ' topics)')),
+      h('div', { class: 'minirow' }, x.due ? badge(x.due + ' cards due', 'warn') : null, x.openMistakes ? badge(x.openMistakes + ' mistakes', 'bad') : null, x.exam_date ? badge('Exam ' + niceDay(x.exam_date), 'info') : null, x.current !== null && x.target !== null ? badge(x.current + ' -> ' + x.target) : null)))) : emptyState('book', 'No subjects yet', 'Add your first subject to start organising notes, cards, tasks and practice.', h('a', { class: 'btn', href: '#/academics' }, 'Add a subject'));
+
+    const quests = g.visible ? section('Quests', h('div', { class: 'stack', style: { gap: '10px' } }, g.quests.length ? g.quests.map(questRow) : h('p', { class: 'muted' }, 'No active quests. Pick one you actually want - they are optional and never affect grades.')), h('a', { href: '#/quests', class: 'small' }, g.quests.length ? 'All quests and badges' : 'Choose a quest')) : null;
+    const shortcuts = h('div', { class: 'row wrap' }, d.shortcuts.map((x) => h('a', { class: 'chip', href: x.link }, x.label + (x.hint ? ' - ' + x.hint : ''))));
+    const goals = d.goals.length ? section('Goals', h('div', { class: 'stack' }, d.goals.map((x) => h('div', { class: 'li' }, h('div', { class: 'grow' }, h('b', null, x.title || x.name || 'Goal'), h('span', { class: 'muted small' }, (x.current_value ?? '-') + ' to ' + x.target_value + (x.unit ? ' ' + x.unit : ''))), x.target_date ? badge(niceDay(x.target_date)) : null))), h('a', { href: '#/goals', class: 'small' }, 'Manage goals')) : null;
+    const recent = d.recent.length ? section('Recently', h('div', { class: 'list' }, d.recent.slice(0, 6).map((r) => h('a', { class: 'li', href: r.link || '#/', style: { textDecoration: 'none', color: 'inherit' } }, h('div', { class: 'grow' }, h('b', null, r.title), h('span', { class: 'muted small' }, r.type))))), null) : null;
+
+    return h('div', { class: 'view stack', style: { gap: '20px' } }, hero, tiles, steps,
+      h('div', { class: 'split' }, h('div', { class: 'stack', style: { gap: '20px' } }, agenda, coming, h('div', null, h('h3', { style: { margin: '6px 0 12px' } }, 'Subjects'), subs), recent), h('div', { class: 'stack', style: { gap: '20px' } }, quests, week, goals, section('Shortcuts', shortcuts))));
+  });
+}

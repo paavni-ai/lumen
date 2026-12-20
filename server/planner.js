@@ -145,6 +145,7 @@ module.exports = function mount(api, H) {
     const sub = linkSubject(H, req, res, 'subject_id' in b ? b.subject_id : cur.subject_id); if (!sub.ok) return null;
     return { title, kind, start_date, start_time: st, end_time: et, rrule: r.rule ? JSON.stringify(r.rule) : null, subject_id: sub.subject?.id ?? null, notes: 'notes' in b ? (str(b.notes, 1000) || null) : (cur.notes ?? null) };
   }
+  api.get('/events/:id', (req, res) => { const e = own(H, 'events', req, res, 'Event'); if (!e) return; res.json({ event: eventOut(e), skips: all('SELECT day FROM event_skips WHERE event_id=? ORDER BY day', e.id).map((r) => r.day) }); });
   api.post('/events', (req, res) => {
     const f = eventFields(req, res, req.body || {}); if (!f) return;
     const id = run('INSERT INTO events (user_id, subject_id, title, kind, start_date, start_time, end_time, rrule, notes) VALUES (?,?,?,?,?,?,?,?,?)', req.user.id, f.subject_id, f.title, f.kind, f.start_date, f.start_time, f.end_time, f.rrule, f.notes).lastInsertRowid;

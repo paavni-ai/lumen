@@ -1,10 +1,19 @@
 import { api } from './api.js';
-export const S = { user: null, profile: null, ai: { configured: false }, subjects: [] };
+export const S = { user: null, profile: null, ai: { configured: false }, subjects: [], gam: null };
 export const cleanups = [];
 export function onLeave(fn) { cleanups.push(fn); }
 export function runCleanups() { while (cleanups.length) { try { cleanups.pop()(); } catch {} } }
 export const go = (hash) => { if (location.hash === hash) window.dispatchEvent(new HashChangeEvent('hashchange')); else location.hash = hash; };
-export function applyTheme() { document.documentElement.dataset.theme = (S.profile && S.profile.theme) || 'lavender'; }
+export function applyTheme() {
+  const r = document.documentElement;
+  r.dataset.theme = (S.profile && S.profile.theme) || 'lavender';
+  const a = S.profile && S.profile.accent;
+  if (a && /^#[0-9a-fA-F]{6}$/.test(a)) {
+    r.style.setProperty('--accent', a); r.style.setProperty('--accent-soft', 'color-mix(in srgb, ' + a + ' 15%, var(--surface))');
+    r.style.setProperty('--accent-deep', 'color-mix(in srgb, ' + a + ' 78%, var(--ink))');
+  } else for (const k of ['--accent', '--accent-soft', '--accent-deep']) r.style.removeProperty(k);
+  r.dataset.motion = S.gam && S.gam.reduced_motion ? 'reduced' : '';
+}
 export async function loadMe() {
   const me = await api.get('/api/me');
   S.user = me.user; S.profile = me.profile; S.ai = me.ai; applyTheme();
@@ -13,3 +22,5 @@ export async function loadMe() {
 export async function reloadSubjects() { S.subjects = (await api.get('/api/subjects')).subjects; }
 export const DOTS = ['var(--lav)', 'var(--pink)', 'var(--blue)', 'var(--mint)', 'var(--peach)', 'var(--butter)'];
 export const dotFor = (id) => DOTS[id % DOTS.length];
+export const SUBJECT_COLORS = ['#7c5cff', '#ff5fa2', '#2f7bff', '#12b886', '#ff9a1f', '#f2b705', '#f0544f', '#6b7a99'];
+export const colorOf = (s) => (s && s.color) || SUBJECT_COLORS[((s && s.id) || 0) % SUBJECT_COLORS.length];
