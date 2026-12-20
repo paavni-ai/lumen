@@ -27,6 +27,9 @@ BRD v2.1 says every requirement addition, scope change or material clarification
 | 14 | NFR-09 / storage | Uploaded files are stored relative to the data folder so a restored or moved folder keeps working. Backups are a consistent online snapshot with a checksum, and restore never deletes the existing data folder. |
 | 15 | Onboarding (UX) | First run is 5 optional steps with "Skip setup", and no subject is required. The wellbeing check-in is no longer part of onboarding. |
 
+| 16 | NFR-01/03/11 (from the independent security review) | Login is limited per account (10 per 15 min) and per address (30 per 15 min). Changing a password signs out every other session. Uploads accept at most 10 files, 10 short text fields and 20 parts. Office files (.docx/.pptx) are refused if any part expands past 30 MB or the whole past 120 MB. A document interrupted mid-processing is marked failed at boot, not retried. Restores refuse backups containing symbolic links. |
+| 17 | GAM-15 (from the independent correctness review) | Reopening a completed task or topic undoes its credit everywhere: XP, quest and badge progress, streak days and Study DNA use net completions (completions minus reversals). Complete/reopen cycles cannot farm progress. |
+
 ## Needs a product decision (not decided in the build)
 
 - **Wellbeing check-in:** it still exists under Personalisation but is not in BRD v2.1. Keep it (and add a requirement) or remove it.

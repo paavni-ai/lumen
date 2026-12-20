@@ -78,7 +78,7 @@ module.exports = function mount(api, H) {
     if (q.subject_id) { where.push('subject_id=?'); args.push(Number(q.subject_id)); }
     if (q.topic_id) { where.push('topic_id=?'); args.push(Number(q.topic_id)); }
     if (q.notebook_id) { where.push('notebook_id=?'); args.push(Number(q.notebook_id)); }
-    if (q.q) { const like = '%' + String(q.q).slice(0, 80).replace(/[%_]/g, (c) => '\\' + c) + '%'; where.push("(title LIKE ? ESCAPE '\\' OR body LIKE ? ESCAPE '\\')"); args.push(like, like); }
+    if (q.q) { const like = '%' + String(q.q).slice(0, 80).replace(/[%_\\]/g, (c) => '\\' + c) + '%'; where.push("(title LIKE ? ESCAPE '\\' OR body LIKE ? ESCAPE '\\')"); args.push(like, like); }
     res.json({ notes: all('SELECT id, notebook_id, subject_id, topic_id, title, words, pinned, updated_at, substr(replace(replace(body, char(10), \' \'), \'<\', \' \'), 1, 160) AS snippet FROM notes WHERE ' + where.join(' AND ') + ' ORDER BY pinned DESC, updated_at DESC LIMIT 300', ...args) });
   });
   api.get('/notes/:id', (req, res) => {
@@ -173,7 +173,7 @@ module.exports = function mount(api, H) {
     if (q.subject_id) { where.push('subject_id=?'); args.push(Number(q.subject_id)); }
     if (q.status === 'open') where.push('resolved=0'); if (q.status === 'resolved') where.push('resolved=1');
     if (ERROR_TYPES.includes(q.type)) { where.push('error_type=?'); args.push(q.type); }
-    if (q.q) { const like = '%' + String(q.q).slice(0, 80).replace(/[%_]/g, (c) => '\\' + c) + '%'; where.push("(question LIKE ? ESCAPE '\\' OR correct_answer LIKE ? ESCAPE '\\' OR topic LIKE ? ESCAPE '\\')"); args.push(like, like, like); }
+    if (q.q) { const like = '%' + String(q.q).slice(0, 80).replace(/[%_\\]/g, (c) => '\\' + c) + '%'; where.push("(question LIKE ? ESCAPE '\\' OR correct_answer LIKE ? ESCAPE '\\' OR topic LIKE ? ESCAPE '\\')"); args.push(like, like, like); }
     const rows = all('SELECT m.*, s.name AS subject FROM mistakes m JOIN subjects s ON s.id=m.subject_id WHERE ' + where.map((w) => (w.startsWith('(') ? w : 'm.' + w)).join(' AND ') + ' ORDER BY resolved, times_wrong DESC, last_seen DESC LIMIT 300', ...args);
     const by = all('SELECT error_type, COUNT(*) AS n, SUM(times_wrong) AS times FROM mistakes WHERE user_id=? GROUP BY error_type ORDER BY n DESC', req.user.id);
     const topics = all("SELECT topic, COUNT(*) AS n, SUM(times_wrong) AS times FROM mistakes WHERE user_id=? AND resolved=0 AND topic IS NOT NULL GROUP BY topic COLLATE NOCASE ORDER BY times DESC LIMIT 8", req.user.id);
