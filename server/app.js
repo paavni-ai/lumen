@@ -1,5 +1,6 @@
 const express = require('express');
 const multer = require('multer');
+const { storedPath, toStored } = require('./util');
 const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
@@ -182,7 +183,7 @@ api.put('/subjects/:id/baseline', (req, res) => {
 function deleteFiles(paths) { for (const p of paths) { try { fs.unlinkSync(p); } catch {} } }
 api.delete('/subjects/:id', (req, res) => {
   const s = ownSubject(req, res); if (!s) return;
-  const files = all('SELECT storage_path FROM documents WHERE subject_id=? AND user_id=?', s.id, req.user.id).map((d) => d.storage_path);
+  const files = all('SELECT storage_path FROM documents WHERE subject_id=? AND user_id=?', s.id, req.user.id).map((d) => storedPath(d.storage_path)).filter(Boolean);
   run('DELETE FROM subjects WHERE id=?', s.id);
   deleteFiles(files);
   res.json({ ok: true });
@@ -244,7 +245,7 @@ api.post('/subjects/:id/documents', (req, res, next) => {
       let buf; try { buf = fs.readFileSync(f.path); } catch { results.push({ filename: name, error: 'Upload failed.' }); continue; }
       const sn = ex.sniff(buf, Buffer.from(name, 'latin1').toString('utf8') === name ? name : name);
       if (sn.error || !buf.length) { deleteFiles([f.path]); results.push({ filename: name, error: sn.error || 'The file is empty.' }); continue; }
-      const r = run('INSERT INTO documents (user_id, subject_id, filename, mime, ftype, size, storage_path) VALUES (?,?,?,?,?,?,?)', req.user.id, s.id, name, f.mimetype, sn.type, f.size, f.path);
+      const r = run('INSERT INTO documents (user_id, subject_id, filename, mime, ftype, size, storage_path) VALUES (?,?,?,?,?,?,?)', req.user.id, s.id, name, f.mimetype, sn.type, f.size, toStored(f.path));
       ingest.enqueue(Number(r.lastInsertRowid));
       results.push({ filename: name, document: docOut(get('SELECT * FROM documents WHERE id=?', r.lastInsertRowid)) });
     }
@@ -267,7 +268,8 @@ api.get('/documents/:id/file', (req, res) => {
   const d = ownDoc(req, res); if (!d) return;
   res.set('Content-Disposition', 'attachment; filename*=UTF-8\'\'' + encodeURIComponent(d.filename));
   res.type('application/octet-stream');
-  res.sendFile(path.resolve(d.storage_path), (e) => { if (e && !res.headersSent) bad(res, 'File is missing.', 404); });
+  const fp = storedPath(d.storage_path); if (!fp) return bad(res, 'File is missing.', 404);
+  res.sendFile(fp, (e) => { if (e && !res.headersSent) bad(res, 'File is missing.', 404); });
 });
 api.post('/documents/:id/reprocess', (req, res) => {
   const d = ownDoc(req, res); if (!d) return;
@@ -280,7 +282,7 @@ api.delete('/documents/:id', (req, res) => {
   const d = ownDoc(req, res); if (!d) return;
   run('DELETE FROM documents WHERE id=?', d.id); // cascades chunks + concepts
   run('DELETE FROM topics WHERE subject_id=? AND manual=0 AND id NOT IN (SELECT DISTINCT topic_id FROM concepts WHERE topic_id IS NOT NULL)', d.subject_id);
-  deleteFiles([d.storage_path]);
+  deleteFiles([storedPath(d.storage_path)].filter(Boolean));
   res.json({ ok: true });
 });
 
@@ -417,7 +419,7 @@ admin.post('/users/:id/reset-password', (req, res) => {
 admin.delete('/users/:id', (req, res) => {
   const u = targetUser(req, res); if (!u) return;
   if (u.role === 'admin') return bad(res, 'Demote or remove admin rights before deleting an administrator.', 400);
-  const files = all('SELECT storage_path FROM documents WHERE user_id=?', u.id).map((d) => d.storage_path);
+  const files = all('SELECT storage_path FROM documents WHERE user_id=?', u.id).map((d) => storedPath(d.storage_path)).filter(Boolean);
   run('DELETE FROM users WHERE id=?', u.id); // cascades all of the student's data
   deleteFiles(files);
   res.json({ ok: true });

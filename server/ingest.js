@@ -20,7 +20,7 @@ async function processDocument(id) {
   try {
     setStatus(id, 'extracting');
     let buf;
-    try { buf = fs.readFileSync(doc.storage_path); } catch { return setStatus(id, 'failed', 'Stored file is missing.'); }
+    try { buf = fs.readFileSync(require('./util').storedPath(doc.storage_path)); } catch { return setStatus(id, 'failed', 'Stored file is missing.'); }
     const sn = ex.sniff(buf, doc.filename);
     if (sn.error) return setStatus(id, 'failed', sn.error);
 

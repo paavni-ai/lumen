@@ -28,6 +28,27 @@ Passwords: scrypt. Sessions: random token, only its SHA-256 stored, HttpOnly Sam
 - Analysis covers the first ~8 sections (~110k characters) of very long documents; all text stays searchable and the UI says so.
 - Retrieval is keyword (BM25), not embeddings.
 
+## Backup and restore (NFR-09)
+```
+npm run backup                              # -> backups/<ISO-timestamp>/ (safe while the server runs)
+npm run backup -- --out /mnt/nas/lumen/2026-12-20
+# restore: STOP THE SERVER FIRST
+npm run restore -- backups/2026-12-20T09-45-42.546Z            # into an empty/new data dir
+npm run restore -- backups/2026-12-20T09-45-42.546Z --force    # existing data dir is moved to data.pre-restore-<timestamp>
+```
+Both use `LUMEN_DATA_DIR` (default `./data`). Suggested daily cron (02:30, keeps output in a log):
+```
+30 2 * * * cd /path/to/lumen && mkdir -p backups && /usr/local/bin/node scripts/backup.js >> backups/backup.log 2>&1
+```
+- **Included:** `lumen.db` (all accounts, password hashes, subjects, tasks, XP ledger, every other table) and `uploads/` (original uploaded files), plus `manifest.json` (app version, schema version, SHA-256 of `lumen.db`, row count per table, upload file count and bytes).
+- **Not included:** `.env` (API keys, settings - keep it in your secrets store), `node_modules`, the app code (use git). Login sessions live in the db, so they are restored too.
+- **How:** the database is copied with SQLite `VACUUM INTO` from a separate read-only connection, which gives one committed snapshot even while the app writes (a plain file copy of a WAL database is not safe). Uploads are copied after that snapshot. A backup folder is built under a temporary name and only renamed into place when complete; an existing folder is never overwritten. Prune old backups yourself (e.g. keep 14 daily).
+- **Restore checks** the SHA-256, that the schema is not newer than this app, upload count/bytes against the manifest, and `PRAGMA integrity_check`; it refuses a non-empty data dir unless `--force`, and never deletes anything (the old dir is moved aside). Because upload paths are stored as absolute paths, restore re-points them at the new data dir.
+- **Limitation:** uploads are copied file by file, not atomically with the db. A file uploaded during the backup may be in `uploads/` without a db row (harmless); a document deleted during the backup can leave a row without its file - the backup prints a warning and records `documents_missing_file` in the manifest.
+
+**Recovery objectives (proposal):** RPO = backup interval (24 h with the cron above; run it hourly for 1 h). RTO = 15 minutes for a single-host restore (stop server, `npm run restore -- <dir> --force`, start), dominated by human steps; the machine time is seconds.
+**Drill (`test/backup.test.js`, run on every `npm test`):** register, subject, completed task (XP ledger row), uploaded file -> backup -> restore into a new dir -> fresh server process: login with the same password, subjects/tasks/XP ledger rows identical, file downloads byte-identical; tampered backup, newer-schema backup and restore into a populated dir without `--force` are all refused. Measured on a MacBook (Node 22.18, 412 KB db, 1 upload), 6 runs: backup 43-49 ms, restore 56-61 ms, server boot on restored data 121-139 ms. A backup taken while ~50 task writes were in flight was consistent (integrity ok, row counts match manifest) and restored cleanly. Re-measure with real data volumes before agreeing the RTO.
+
 
 ## AI providers
 

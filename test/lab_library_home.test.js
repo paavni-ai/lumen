@@ -116,7 +116,7 @@ test('account export contains only your records; deletion needs password + confi
   assert.equal((await b.del('/api/account')).status, 403);
   assert.equal((await b.post('/api/auth/login', { email: 'ben@example.com', password: 'correct horse' })).status, 200);
   const id = db.get("SELECT id FROM users WHERE email='ana@example.com'").id;
-  const files = db.all('SELECT storage_path FROM documents WHERE user_id=?', id).map((d) => d.storage_path);
+  const files = db.all('SELECT storage_path FROM documents WHERE user_id=?', id).map((d) => require('../server/util').storedPath(d.storage_path));
   assert.ok(files.length === 2 && files.every((f) => require('fs').existsSync(f)));
   const call = (body) => fetch(env.base + '/api/account', { method: 'DELETE', headers: { 'x-requested-with': 'lumen', 'content-type': 'application/json', cookie: a.cookie ? a.cookie() : '' }, body: JSON.stringify(body) });
   assert.equal((await a.request('DELETE', '/api/account', { password: 'wrong password', confirm: 'DELETE' })).status, 403);

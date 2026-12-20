@@ -16,4 +16,18 @@ function own(H, table, req, res, label, id) {
   return r;
 }
 const wordCount = (s) => (String(s || '').replace(/<[^>]+>/g, ' ').match(/[\p{L}\p{N}'’-]+/gu) || []).length;
-module.exports = { isDate, isTime, isColor, COLORS, linkSubject, own, wordCount };
+// Uploaded files: stored relative to the data dir ("uploads/<uid>/<name>") so the data folder can be moved or restored
+// elsewhere. Legacy rows hold an absolute path from wherever the data dir used to be; they are re-based onto the current
+// uploads folder. Anything that would resolve outside the uploads folder is refused (returns null).
+const path = require('path');
+function storedPath(p) {
+  const config = require('./config');
+  const root = path.resolve(config.dataDir, 'uploads');
+  if (typeof p !== 'string' || !p) return null;
+  let abs;
+  if (!path.isAbsolute(p)) abs = path.resolve(config.dataDir, p);
+  else { const m = p.match(/[\\/]uploads[\\/](.+)$/); abs = m ? path.resolve(root, m[1]) : path.resolve(p); }
+  return abs.startsWith(root + path.sep) ? abs : null;
+}
+const toStored = (abs) => { const config = require('./config'); const rel = path.relative(path.resolve(config.dataDir), path.resolve(abs)); return rel.startsWith('..') || path.isAbsolute(rel) ? abs : rel.split(path.sep).join('/'); };
+module.exports = { storedPath, toStored, isDate, isTime, isColor, COLORS, linkSubject, own, wordCount };
