@@ -44,3 +44,6 @@ Sign in as an admin, open **Admin > AI providers** and press **Test connection**
 Adding another provider means one file in `server/providers/` exporting the same small interface (see `groq.js`).
 
 Tests: `npm test` runs everything against a mock Claude server; `npm run test:groq` runs the same feature tests against a mock Groq server. Neither proves a real key works - only the admin connection test does.
+
+## Browser tests
+`npm run test:e2e` drives real Chrome through the BRD tests T-01 to T-19 (263 checks across `test/e2e_departments.js` and `test/e2e_flows_b.js`). Each suite boots a throwaway server with AI off. `test/e2e.js` is the retired tutor-era test.
