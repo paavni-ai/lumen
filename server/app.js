@@ -36,18 +36,21 @@ const THEMES = ['lavender', 'pink', 'blue', 'mint', 'peach', 'butter', 'minimal'
 const parse = (s, d) => { try { return JSON.parse(s); } catch { return d; } };
 
 // ---------- auth ----------
+const PRIVACY_VERSION = '2026-12-20';   // bump when public/privacy.html changes materially (learners must then re-accept)
 app.post('/api/auth/register', wrap(async (req, res) => {
   const name = str(req.body.name, 80), email = str(req.body.email, 200).toLowerCase(), pw = typeof req.body.password === 'string' ? req.body.password : '';
   if (!name) return bad(res, 'Please enter your name.');
   if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) return bad(res, 'Please enter a valid email address.');
   if (pw.length < 8) return bad(res, 'Password must be at least 8 characters.');
   if (pw.length > 200) return bad(res, 'Password is too long.');
+  // launch policy (docs/launch-policy.md): 13+ and the privacy notice accepted, recorded with its version
+  if (req.body.consent !== true) return bad(res, 'Please confirm you are 13 or older and have read the privacy notice.');
   if (!auth.rateLimit('reg:' + req.ip, 10, 3600e3)) return bad(res, 'Too many sign-ups from this address. Try again later.', 429);
   if (get('SELECT id FROM users WHERE email=?', email)) return bad(res, 'An account with this email already exists.', 409);
   const hash = await auth.hashPasswordAsync(pw);
   if (get('SELECT id FROM users WHERE email=?', email)) return bad(res, 'An account with this email already exists.', 409);   // re-check after the await
   const id = tx(() => {
-    const r = run('INSERT INTO users (email, name, password_hash) VALUES (?,?,?)', email, name, hash);
+    const r = run("INSERT INTO users (email, name, password_hash, consent_version, consent_at) VALUES (?,?,?,?,datetime('now'))", email, name, hash, PRIVACY_VERSION);
     run('INSERT INTO profiles (user_id) VALUES (?)', r.lastInsertRowid);
     return Number(r.lastInsertRowid);
   });

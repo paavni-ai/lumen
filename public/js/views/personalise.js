@@ -83,7 +83,7 @@ export function personaliseView() {
       err, h('div', null, save)));
 
     const checkin = section('Wellbeing check-in', h('div', { class: 'stack' }, h('p', { class: 'muted' }, 'A private reflection on how studying feels for you. Optional, editable, and never used for grades or progression.'), h('div', null, h('a', { class: 'btn soft', href: '#/checkin' }, 'Open check-in'))));
-    const data = section('Your data', h('div', { class: 'stack' }, h('p', { class: 'muted' }, 'Signed in as ' + S.user.email + '. Your records are private to this account.'),
+    const data = section('Your data', h('div', { class: 'stack' }, h('p', { class: 'muted' }, 'Signed in as ' + S.user.email + '. Your records are private to this account. ', h('a', { href: '/privacy.html', target: '_blank', rel: 'noopener' }, 'Read the privacy notice'), '.'),
       h('div', { class: 'row wrap' }, h('button', { class: 'btn soft', onclick: (e) => downloadExport(e.currentTarget) }, icon('download', 16), 'Export my data'), h('button', { class: 'btn ghost', onclick: async () => { await api.post('/api/auth/logout'); S.user = null; location.hash = '#/login'; location.reload(); } }, icon('logout', 16), 'Sign out'), S.user.role === 'admin' ? null : h('button', { class: 'btn danger', onclick: deleteAccount }, icon('trash', 16), 'Delete account')),
       S.user.role === 'admin' ? h('p', { class: 'muted small' }, 'Administrator accounts cannot be deleted here.') : null));
     root.replaceChildren(pageHead({ dept: 'personal', title: 'Personalisation', sub: 'Make Lumen your own. Nothing here changes a grade.' }), appearance, layoutCard, prog, notify, edu, checkin, passwordCard(), data);

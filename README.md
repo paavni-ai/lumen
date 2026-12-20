@@ -34,13 +34,14 @@ Passwords: scrypt. Sessions: random token, only its SHA-256 stored, HttpOnly Sam
 ```
 npm run backup                              # -> backups/<ISO-timestamp>/ (safe while the server runs)
 npm run backup -- --out /mnt/nas/lumen/2026-12-20
+npm run backup -- --prune-days 30            # also deletes Lumen backups older than 30 days (launch policy)
 # restore: STOP THE SERVER FIRST
 npm run restore -- backups/2026-12-20T09-45-42.546Z            # into an empty/new data dir
 npm run restore -- backups/2026-12-20T09-45-42.546Z --force    # existing data dir is moved to data.pre-restore-<timestamp>
 ```
 Both use `LUMEN_DATA_DIR` (default `./data`). Suggested daily cron (02:30, keeps output in a log):
 ```
-30 2 * * * cd /path/to/lumen && mkdir -p backups && /usr/local/bin/node scripts/backup.js >> backups/backup.log 2>&1
+30 2 * * * cd /path/to/lumen && mkdir -p backups && /usr/local/bin/node scripts/backup.js --prune-days 30 >> backups/backup.log 2>&1
 ```
 - **Included:** `lumen.db` (all accounts, password hashes, subjects, tasks, XP ledger, every other table) and `uploads/` (original uploaded files), plus `manifest.json` (app version, schema version, SHA-256 of `lumen.db`, row count per table, upload file count and bytes).
 - **Not included:** `.env` (API keys, settings - keep it in your secrets store), `node_modules`, the app code (use git). Login sessions live in the db, so they are restored too.
@@ -77,3 +78,6 @@ No Lumen feature uses AI. The old AI features (tutor, diagnostic, AI flashcard g
 | Account export | 71.8 | 72.8 | 2.3 MB |
 
 Proposed targets for sign-off (OD-11), measured the same way: p95 under 200 ms for every screen endpoint and under 3 s for export at this data size; list payloads under 250 KB. Today every endpoint is well inside these. Not yet measured: production hosting, network latency, concurrent users, and browser rendering time on low-end phones.
+
+## Launch policy
+Sign-up requires confirming the learner is 13 or older and has read the privacy notice (`/privacy.html`); the accepted version and time are stored. See `docs/launch-policy.md` (adopted draft, needs legal review before public launch) for age, consent, data, retention and breach decisions.

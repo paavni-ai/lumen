@@ -365,6 +365,11 @@ ALTER TABLE themed_events ADD COLUMN closed_ms INTEGER;
 -- the old AI features were removed (owner decision, 20 Dec 2026): documents that were waiting for AI are stored, viewable, not searchable
 UPDATE documents SET status='ready', status_detail='No selectable text was found. It is stored and can be opened, but its text is not searchable.' WHERE status='needs_ai';
 `,
+`
+-- launch policy (OD-05): which privacy notice version the learner accepted at sign-up, and when
+ALTER TABLE users ADD COLUMN consent_version TEXT;
+ALTER TABLE users ADD COLUMN consent_at TEXT;
+`,
 ];
 
 const current = db.prepare('PRAGMA user_version').get().user_version;

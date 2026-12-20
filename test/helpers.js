@@ -71,6 +71,7 @@ function client(base) {
   let cookie = '';
   async function call(method, url, body, extra = {}) {
     const headers = { 'x-requested-with': 'lumen', ...(cookie ? { cookie } : {}), ...extra };
+    if (url === '/api/auth/register' && body && typeof body === 'object' && !('consent' in body)) body = { ...body, consent: true };   // launch policy
     let b = body;
     if (body && !(body instanceof FormData)) { headers['content-type'] = 'application/json'; b = JSON.stringify(body); }
     const r = await fetch(base + url, { method, headers, body: b, redirect: 'manual' });

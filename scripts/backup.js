@@ -1,4 +1,5 @@
-// Usage: node scripts/backup.js [--out <folder>]
+// Usage: node scripts/backup.js [--out <folder>] [--prune-days N]
+//   --prune-days N  after a successful backup, delete OTHER Lumen backups (folders with a Lumen manifest) older than N days
 // Makes a consistent backup of the Lumen data dir (LUMEN_DATA_DIR or ./data) while the app may be running.
 // - lumen.db is copied with SQLite's online-safe `VACUUM INTO` from a separate read-only connection, so it is a
 //   single committed snapshot even while the server is writing (a plain file copy of a WAL database is not safe).
@@ -14,11 +15,13 @@ const config = require('../server/config');
 function fail(msg) { console.error('BACKUP FAILED: ' + msg); process.exit(1); }
 
 const args = process.argv.slice(2);
-let out = null;
+let out = null, pruneDays = null;
+const USAGE = 'Usage: node scripts/backup.js [--out <folder>] [--prune-days N]';
 for (let i = 0; i < args.length; i++) {
   if (args[i] === '--out') { out = args[++i]; if (!out) fail('--out needs a folder path.'); }
-  else if (args[i] === '--help' || args[i] === '-h') { console.log('Usage: node scripts/backup.js [--out <folder>]'); process.exit(0); }
-  else fail('Unknown argument: ' + args[i] + '\nUsage: node scripts/backup.js [--out <folder>]');
+  else if (args[i] === '--prune-days') { pruneDays = Number(args[++i]); if (!Number.isInteger(pruneDays) || pruneDays < 1 || pruneDays > 3650) fail('--prune-days needs a whole number of days from 1 to 3650.'); }
+  else if (args[i] === '--help' || args[i] === '-h') { console.log(USAGE); process.exit(0); }
+  else fail('Unknown argument: ' + args[i] + '\n' + USAGE);
 }
 
 const t0 = Date.now();
@@ -109,6 +112,21 @@ try {
   console.log('  uploads/  ' + stats.files + ' files, ' + stats.bytes + ' bytes');
   if (missing.length) console.warn('  WARNING: ' + missing.length + ' document row(s) have no file in the backup (deleted while backing up, or already missing in the data dir).');
   console.log('  took ' + manifest.duration_ms + ' ms');
+
+  // Retention (launch policy: backups kept 30 days). Only runs after this backup succeeded, never touches it, and only
+  // removes real folders (not links) whose manifest says they are Lumen backups older than the cut-off.
+  if (pruneDays !== null) {
+    const parent = path.dirname(out), cutoff = Date.now() - pruneDays * 864e5; let removed = 0;
+    for (const e of fs.readdirSync(parent, { withFileTypes: true })) {
+      if (!e.isDirectory()) continue;
+      const dir = path.join(parent, e.name); if (dir === out) continue;
+      let m; try { m = JSON.parse(fs.readFileSync(path.join(dir, 'manifest.json'), 'utf8')); } catch { continue; }
+      if (!m || !m.app || m.app.name !== pkg.name || !m.db || !m.db.sha256) continue;
+      const t = Date.parse(m.created_at); if (!Number.isFinite(t) || t >= cutoff) continue;
+      fs.rmSync(dir, { recursive: true, force: true }); removed++; console.log('  pruned ' + dir + ' (made ' + m.created_at + ')');
+    }
+    console.log('  retention: kept backups from the last ' + pruneDays + ' days, removed ' + removed);
+  }
 } catch (e) {
   cleanup();
   fail(e.message);

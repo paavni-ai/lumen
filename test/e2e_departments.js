@@ -13,6 +13,11 @@ run('suiteA', async (t) => {
     await page.fill('input[type=email]', 't01@example.com');
     await page.fill('input[type=password]', 'password123');
     await page.click('button:has-text("Create")');
+    await page.waitForSelector('.err:has-text("13 or older")');
+    t.check(true, 'T-01 sign-up without the age/privacy box is refused with a clear message');
+    t.eq(await page.getAttribute('label[for=consent] a', 'href'), '/privacy.html', 'T-01 the sign-up form links the privacy notice');
+    await page.check('#consent');
+    await page.click('button:has-text("Create")');
     await page.waitForSelector('text=Step 1 of');
     t.check(true, 'T-01 register through the form lands in onboarding');
     await page.click('text=Skip setup');
@@ -192,7 +197,7 @@ run('suiteA', async (t) => {
     t.eq((await API(a, 'DELETE', '/api/account', { password: 'password123', confirm: 'nope' })).status, 400, 'T-18 delete without the DELETE confirmation refused');
     t.eq((await API(a, 'DELETE', '/api/account', { password: 'password123', confirm: 'DELETE' })).status, 200, 'T-18 delete with password + confirmation succeeds');
     t.eq((await API(a, 'GET', '/api/game/summary')).status, 401, 'T-18 the deleted account\'s session no longer works');
-    const re = await API(a, 'POST', '/api/auth/register', { name: 'A2', email: 't18a@example.com', password: 'password123' });
+    const re = await API(a, 'POST', '/api/auth/register', { consent: true, name: 'A2', email: 't18a@example.com', password: 'password123' });
     t.eq(re.status, 201, 'T-18 the email can be registered again, so the old row is gone');
     t.eq((await ledger(a)).total, 0, 'T-18 the re-registered account starts at zero: gamification data was deleted');
   }

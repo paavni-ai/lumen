@@ -245,3 +245,19 @@ test('S5: a backup containing a symlink is refused (it could expose any file on 
   assert.notEqual(r.code, 0); assert.match(r.err, /symbolic link/);
   assert.deepEqual(fs.readdirSync(parent), [], 'nothing was restored');
 });
+
+test('retention: --prune-days removes only OLD LUMEN backups, never the new one or anything else', async () => {
+  const parent = tmp('lumen-ret-'); cleanupDirs.push(parent);
+  const mk = (name, manifest) => { const d = path.join(parent, name); fs.mkdirSync(d); if (manifest) fs.writeFileSync(path.join(d, 'manifest.json'), JSON.stringify(manifest)); return d; };
+  const old = new Date(Date.now() - 40 * 864e5).toISOString(), recent = new Date(Date.now() - 5 * 864e5).toISOString();
+  const lumen = (at) => ({ created_at: at, app: { name: 'lumen' }, db: { sha256: 'x' } });
+  const oldLumen = mk('old-lumen', lumen(old)), recentLumen = mk('recent-lumen', lumen(recent));
+  const oldOther = mk('old-other', { created_at: old, app: { name: 'something-else' }, db: { sha256: 'x' } }), noManifest = mk('no-manifest', null);
+  const link = path.join(parent, 'link-to-old'); fs.symlinkSync(oldLumen, link);
+  const r = await run('backup.js', ['--out', path.join(parent, 'new'), '--prune-days', '30'], env.dir);
+  assert.equal(r.code, 0, r.err);
+  assert.equal(fs.existsSync(oldLumen), false, 'an old Lumen backup is removed');
+  for (const d of [recentLumen, oldOther, noManifest, path.join(parent, 'new')]) assert.ok(fs.existsSync(d), 'kept: ' + path.basename(d));
+  assert.match(r.out, /removed 1/);
+  assert.notEqual((await run('backup.js', ['--out', path.join(parent, 'x'), '--prune-days', '0'], env.dir)).code, 0, 'zero days is refused');
+});

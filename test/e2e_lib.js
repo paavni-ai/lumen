@@ -41,7 +41,7 @@ async function start(name, opts = {}) {
   t.signup = async (page, email, { name = 'Tester', onboarded = true } = {}) => {
     await page.goto(env.base + '/');
     require('../server/auth').resetRateLimits();   // sign-up is limited to 10/hour/address in production; the harness runs in-process
-    const r = await t.api(page, 'POST', '/api/auth/register', { name, email, password: 'password123' });
+    const r = await t.api(page, 'POST', '/api/auth/register', { name, email, password: 'password123', consent: true });
     if (r.status !== 201 && r.status !== 200) throw new Error('register failed ' + r.status + ' ' + JSON.stringify(r.body));
     if (onboarded) await t.api(page, 'PUT', '/api/profile', { country: 'Australia', curriculum: 'HSC', level: 'Year 12', grading_system: 'Band 1-6', onboarded: true });
     await page.goto(env.base + '/#/'); await page.reload(); await page.waitForSelector('main#main, .wizard, .auth', { timeout: 10000 });

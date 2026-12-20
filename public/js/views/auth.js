@@ -10,16 +10,18 @@ export function authView(initialMode = 'login') {
     const name = h('input', { type: 'text', autocomplete: 'name', maxlength: 80 });
     const email = h('input', { type: 'email', autocomplete: 'email', required: true });
     const pw = h('input', { type: 'password', autocomplete: mode === 'login' ? 'current-password' : 'new-password', required: true });
+    const consent = h('input', { type: 'checkbox', id: 'consent' });
+    const consentRow = mode === 'register' ? h('label', { class: 'check', for: 'consent' }, consent, h('span', { class: 'small' }, 'I am 13 or older and I have read the ', h('a', { href: '/privacy.html', target: '_blank', rel: 'noopener' }, 'privacy notice'), '.')) : null;
     const btn = h('button', { class: 'btn', type: 'submit' }, mode === 'login' ? 'Sign in' : 'Create my account');
     const form = h('form', { class: 'stack', onsubmit: async (e) => {
       e.preventDefault(); err.textContent = ''; btn.disabled = true; btn.textContent = 'One moment...';
       try {
-        await api.post(mode === 'login' ? '/api/auth/login' : '/api/auth/register', mode === 'login' ? { email: email.value, password: pw.value } : { name: name.value, email: email.value, password: pw.value });
+        await api.post(mode === 'login' ? '/api/auth/login' : '/api/auth/register', mode === 'login' ? { email: email.value, password: pw.value } : { name: name.value, email: email.value, password: pw.value, consent: consent.checked });
         await loadMe(); go('#/');
       } catch (ex) { err.textContent = ex.message; btn.disabled = false; btn.textContent = mode === 'login' ? 'Sign in' : 'Create my account'; }
     } },
       mode === 'register' ? field('Your name', name) : null, field('Email', email),
-      field('Password', pw, mode === 'register' ? 'At least 8 characters' : null), err, btn);
+      field('Password', pw, mode === 'register' ? 'At least 8 characters' : null), consentRow, err, btn);
     root.replaceChildren(
       h('div', { class: 'pane' },
         h('div', { class: 'brand', style: { padding: 0 } }, h('div', { class: 'logo' }, icon('spark', 20)), 'Lumen'),
