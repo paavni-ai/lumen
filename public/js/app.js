@@ -4,10 +4,12 @@ import { S, loadMe, runCleanups, go, applyTheme } from './state.js';
 import { DEPTS } from './kit.js';
 import { installApiHook, refreshGame, paintChip, G } from './game.js';
 import { companionNode, companionRoute, companionEnabled } from './companion.js';
+import { openSearch, installSearchShortcut } from './search.js';
 import { authView } from './views/auth.js';
 import { onboardingView } from './views/onboarding.js';
 
 installApiHook(api);
+installSearchShortcut();
 const app = document.getElementById('app');
 let seq = 0;
 
@@ -47,6 +49,7 @@ function shell(active, content) {
   const d = DEPTS[active] || DEPTS.home;
   const side = h('aside', { class: 'side' },
     h('a', { class: 'brand', href: '#/' }, h('div', { class: 'logo' }, icon('spark', 20)), 'Lumen'),
+    h('button', { class: 'side-search', type: 'button', onclick: () => openSearch(), 'aria-keyshortcuts': 'Control+K Meta+K /' }, icon('search', 16), h('span', null, 'Search'), h('kbd', { 'aria-hidden': 'true' }, /Mac|iPhone|iPad/.test(navigator.platform) ? '\u2318K' : 'Ctrl K')),
     h('nav', { class: 'nav', 'aria-label': 'Departments' }, ORDER.map((k) => navLink(k, active)), h('div', { class: 'navsep', 'aria-hidden': 'true' }), navLink('play', active),
       S.user.role === 'admin' ? h('a', { href: '#/admin', class: active === 'admin' ? 'on' : '' }, h('span', { class: 'ni', style: { background: 'var(--surface2)', color: 'var(--muted)' } }, icon('user', 18)), h('span', null, 'Admin')) : null),
     h('div', { class: 'foot' }, h('div', { id: 'compslot' }), h('div', { id: 'xpchip' }),
@@ -55,7 +58,7 @@ function shell(active, content) {
           h('button', { class: 'iconbtn bellbtn', 'aria-label': 'Reminders', title: 'Reminders', onclick: openNotifications }, icon('alert', 18), h('span', { class: 'bell-n hidden' })),
           h('button', { class: 'iconbtn', 'aria-label': 'Sign out', title: 'Sign out', onclick: async () => { await api.post('/api/auth/logout'); S.user = null; G.summary = null; location.hash = '#/login'; location.reload(); } }, icon('logout', 18))))));
   const top = h('div', { class: 'topbar' }, h('a', { class: 'brand', href: '#/', style: { padding: 0, fontSize: '1.2rem' } }, h('div', { class: 'logo', style: { width: '30px', height: '30px' } }, icon('spark', 17)), 'Lumen'),
-    h('div', { class: 'row' }, h('div', { id: 'compslot-m' }), h('div', { id: 'xpchip-m' }), h('button', { class: 'iconbtn bellbtn', 'aria-label': 'Reminders', onclick: openNotifications }, icon('alert', 20), h('span', { class: 'bell-n hidden' }))));
+    h('div', { class: 'row' }, h('div', { id: 'compslot-m' }), h('div', { id: 'xpchip-m' }), h('button', { class: 'iconbtn', type: 'button', 'aria-label': 'Search everything', onclick: () => openSearch() }, icon('search', 20)), h('button', { class: 'iconbtn bellbtn', 'aria-label': 'Reminders', onclick: openNotifications }, icon('alert', 20), h('span', { class: 'bell-n hidden' }))));
   const bar = h('nav', { class: 'tabbar', 'aria-label': 'Main' }, MOBILE.map((k) => { const x = DEPTS[k]; return h('a', { href: x.href, class: k === active ? 'on' : '', 'aria-current': k === active ? 'page' : null, style: { '--dept': x.color, '--dept-soft': x.soft } }, icon(x.icon, 21), x.label.replace('Academic ', '').replace('Study ', 'Study').split(' ')[0]); }),
     h('button', { class: 'tabmore', type: 'button', 'aria-haspopup': 'dialog', onclick: moreSheet, 'aria-label': 'More departments' }, icon('menu', 21), 'More'));
   return h('div', { class: 'shell', style: { '--dept': d.color, '--dept-soft': d.soft } }, h('a', { class: 'skip', href: '#main', onclick: (e) => { e.preventDefault(); const m = document.getElementById('main'); m.setAttribute('tabindex', '-1'); m.focus(); } }, 'Skip to content'), side, h('div', { class: 'content' }, top, h('main', { class: 'main', id: 'main' }, content)), bar);

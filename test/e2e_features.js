@@ -38,4 +38,38 @@ run('features', async (t) => {
     t.check(await page.locator('.session-step:nth-child(4) a').count() === 1, 'SESSION the weak-topic step offers a real next action');
     t.eq(t.errors(page), [], 'SESSION no console errors');
   }
+  // ---------------------------------------------------------------- Search everything
+  {
+    const page = await t.page(); await t.signup(page, 'search@example.com');
+    const s = (await API(page, 'POST', '/api/subjects', { name: 'Biology' })).body.subject;
+    const note = (await API(page, 'POST', '/api/notes', { title: 'Cell membranes', body: '<p>The phospholipid bilayer controls entry.</p>', subject_id: s.id })).body.note;
+    await API(page, 'POST', '/api/subjects/' + s.id + '/flashcards', { front: 'What forms membranes?', back: 'A phospholipid bilayer' });
+    await API(page, 'POST', '/api/journal', { body: 'Phospholipids clicked today.' });
+    await page.reload(); await page.waitForSelector('.side-search');
+    // keyboard shortcut opens it, focus goes to the search box
+    await page.keyboard.press('Control+k'); await page.waitForSelector('.modal input[role=combobox]');
+    t.check(await page.evaluate(() => document.activeElement.getAttribute('role') === 'combobox'), 'SEARCH Ctrl+K opens search with the box focused');
+    await page.keyboard.type('phospholipid');
+    await page.waitForSelector('.search-item');
+    const groups = await page.$$eval('.search-group', (g) => g.map((x) => x.textContent.replace(/\s*\(.*/, '')));
+    t.eq(groups, ['Notes', 'Flashcards', 'Journal'], 'SEARCH results are grouped by type');
+    t.check(await page.locator('.search-item mark').count() >= 3, 'SEARCH the matched text is highlighted');
+    t.eq(await page.getAttribute('.search-item[aria-selected=true]', 'id'), await page.getAttribute('input[role=combobox]', 'aria-activedescendant'), 'SEARCH the active result is exposed to screen readers');
+    await page.keyboard.press('ArrowDown'); await page.keyboard.press('ArrowUp'); await page.keyboard.press('Enter');
+    await page.waitForSelector('input[aria-label="Note title"]');
+    t.eq(await page.inputValue('input[aria-label="Note title"]'), 'Cell membranes', 'SEARCH arrow keys + Enter open the note');
+    t.eq(await page.locator('.modal').count(), 0, 'SEARCH the dialog closes after opening a result');
+    // "/" opens it when not typing; Escape closes it
+    await page.click('main h1, main .ph-dept'); await page.keyboard.press('/'); await page.waitForSelector('.modal input[role=combobox]');
+    await page.keyboard.type('zzqqxx'); await page.waitForSelector('text=Nothing found');
+    t.check(true, 'SEARCH "/" opens search and an empty result says so');
+    await page.keyboard.press('Escape'); await page.waitForSelector('.modal', { state: 'detached' });
+    // the sidebar button works too
+    await page.click('.side-search'); await page.waitForSelector('.modal input[role=combobox]');
+    t.check(true, 'SEARCH the sidebar Search button opens it');
+    await page.keyboard.press('Escape');
+    t.eq(t.errors(page), [], 'SEARCH no console errors');
+    void note;
+  }
+
 });
