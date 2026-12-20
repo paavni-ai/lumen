@@ -1,24 +1,24 @@
-# Lumen - AI personal learning platform
+# Lumen - personal learning platform (nine departments, AI optional)
 
-Node + Express backend, SQLite (node:sqlite), vanilla ES-module front end (no build step).
+Node + Express backend, SQLite (node:sqlite), vanilla ES-module front end (no build step). Nine departments: Home, My Academics, Study Studio, Exam Centre, Academic Planner, Performance Lab, Resource Library, Focus Room, Personalisation. AI is optional and off by default (`AI_ENABLED`).
 
 ## Run
 ```
 cd ~/lumen
-cp .env.example .env      # then put your key in ANTHROPIC_API_KEY=
+cp .env.example .env      # AI is off by default; see 'AI providers' to enable
 npm start                 # http://localhost:3000
-npm test                  # API tests (mock Anthropic server)
-node test/e2e.js          # real-Chrome UI test (needs Google Chrome installed)
+npm test                  # backend tests (isolated temp data dir, mock AI servers)
+# test/e2e.js is STALE (targets the pre-v0.5 tutor UI); a replacement is planned
 ```
-Without an API key the app still runs: uploads are extracted and searchable, but the tutor and topic analysis report clearly that AI is not configured.
+With AI off (the default) the whole core product runs; AI-only features report clearly that AI is not enabled.
 
 ## Status by stage
 | Stage | State |
 |---|---|
-| 1 Auth, onboarding (any curriculum, free-text), subjects, baseline, goals, DB | Done + tested |
-| 2 Uploads (PDF/DOCX/PPTX/TXT/MD/CSV/images), extraction with page/slide refs, AI analysis into topics + concepts, library, delete | Done + tested (AI parts tested against a mock) |
-| 3 Document-grounded AI tutor with citations, personas, saved conversations | Done + tested (against a mock) |
-| 4-8 Flashcards/quizzes, past-paper analysis, exam simulator, adaptive strategy, gap detective, what-if, mistake bank, retention radar, readiness, reports/PDF | Not built yet |
+| W1-W7 backend (auth, academics, studio, exams, planner, performance, library, focus, home, game/quests, personalisation) | Done, covered by `npm test` (78 tests passing) |
+| Frontend for all nine departments (`public/js/views/`) | Present; no automated UI test yet (`test/e2e.js` is stale) |
+| W8 | Not started |
+| AI features (tutor, diagnostic, card generation, scan reading) | Optional, OFF by default via `AI_ENABLED` |
 
 ## Security model
 Passwords: scrypt. Sessions: random token, only its SHA-256 stored, HttpOnly SameSite=Lax cookie. Every query is scoped by user_id; cross-user access returns 404 (tested). State-changing API calls require an X-Requested-With header (CSRF). API key is read server-side only. Uploads are stored under random names, type-checked by content, and served only to their owner as attachments.

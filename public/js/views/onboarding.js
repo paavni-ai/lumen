@@ -2,34 +2,29 @@ import { h, icon, field, toast } from '../ui.js';
 import { api } from '../api.js';
 import { S, go, loadMe, applyTheme } from '../state.js';
 import { educationFields, examFields, prefsFields } from './forms.js';
-import { THEMES, PERSONAS } from '../curricula.js';
-import { checkinIntro, checkinForm, blankAnswers } from './checkin.js';
+import { THEMES } from '../curricula.js';
 
 export function onboardingView() {
   const d = { ...S.profile, learning_prefs: { ...(S.profile.learning_prefs || {}) }, tutor: { ...(S.profile.tutor || {}) } };
   const subjects = []; const goal = { title: '', subject: '', current: '', target: '', date: '', unit: '%' };
-  let step = 0; const TOTAL = 6; const ci = blankAnswers(); let ciDefs = null;
+  let step = 0; const TOTAL = 5;
   const root = h('div', { class: 'wizard view' });
 
   function draw() {
     const err = h('div', { class: 'err', role: 'alert' });
     let body, title, sub;
-    if (step === 0) { title = 'Where do you study?'; sub = 'Every education system marks differently. Tell us yours and the tutor will follow your rules, not a generic one.'; body = educationFields(d, draw); }
-    if (step === 1) { title = 'Exams and marking'; sub = 'Describe it in your own words - this is what keeps practice and feedback realistic.'; body = examFields(d); }
-    if (step === 2) { title = 'How you like to learn'; sub = 'You can change all of this later in Settings.'; body = [
+    if (step === 0) { title = 'Where do you study?'; sub = 'Every education system marks differently. Tell us yours so grade scales, terms and exam formats match how you actually study.'; body = educationFields(d, draw); }
+    if (step === 1) { title = 'Exams and marking'; sub = 'Describe it in your own words - this keeps grade calculations and exam practice realistic.'; body = examFields(d); }
+    if (step === 2) { title = 'How you like to study'; sub = 'You can change all of this later in Settings.'; body = [
       ...prefsFields(d),
-      h('div', { class: 'stack', style: { gap: '8px' } }, h('b', { class: 'small' }, 'Tutor style'),
-        h('div', { class: 'chips' }, PERSONAS.map(([k, label]) => h('button', { type: 'button', class: 'chip' + ((d.tutor.persona || 'friendly') === k ? ' on' : ''), onclick: (e) => { d.tutor.persona = k; e.target.parentNode.querySelectorAll('.chip').forEach((c) => c.classList.remove('on')); e.target.classList.add('on'); } }, label)))),
       h('div', { class: 'stack', style: { gap: '8px' } }, h('b', { class: 'small' }, 'Colour theme'),
         h('div', { class: 'row wrap' }, THEMES.map(([k, label, col]) => h('button', { type: 'button', class: 'swatch' + (d.theme === k ? ' on' : ''), title: label, 'aria-label': label, style: { background: col }, onclick: (e) => { d.theme = k; S.profile.theme = k; applyTheme(); draw(); } })))) ]; }
-    if (step === 3) { title = 'Getting to know you'; sub = 'Optional. This helps your tutor support you the way you need - emotionally as well as academically.'; body = ciDefs ? [checkinIntro(), ...checkinForm(ciDefs, ci)] : [h('div', { class: 'spinner' })]; if (!ciDefs) api.get('/api/checkin').then((r) => { ciDefs = r.defs; if (step === 3) draw(); }).catch(() => { ciDefs = { likert: [], choices: [], methods: [], texts: [] }; draw(); }); }
-    if (step === 4) { title = 'Your subjects'; sub = 'Add each subject or course you want help with. Exam dates let us plan backwards from them.'; body = subjectStep(err); }
-    if (step === 5) { title = 'What do you want to achieve?'; sub = 'Optional, but every recommendation is stronger when it is tied to a goal. We will show the gap and a realistic pace - never a guaranteed grade.'; body = goalStep(); }
+    if (step === 3) { title = 'Your subjects'; sub = 'Add the subjects or courses you are taking. You can add more later, or skip this and start from an empty space.'; body = subjectStep(err); }
+    if (step === 4) { title = 'What do you want to achieve?'; sub = 'Optional. Lumen shows the gap and the pace you need - never a guaranteed grade.'; body = goalStep(); }
 
     const next = h('button', { class: 'btn', onclick: async () => {
       err.textContent = '';
       if (step === 0 && (!d.country || !d.curriculum)) { err.textContent = 'Please choose your country and curriculum (type your own if it is not listed).'; return; }
-      if (step === 4 && !subjects.length) { err.textContent = 'Add at least one subject to continue.'; return; }
       if (step < TOTAL - 1) { step++; draw(); window.scrollTo(0, 0); return; }
       next.disabled = true; next.textContent = 'Setting up your space...';
       try { await finish(); } catch (ex) { err.textContent = ex.message; next.disabled = false; next.textContent = 'Finish'; }
@@ -39,7 +34,7 @@ export function onboardingView() {
       h('div', { class: 'stack', style: { gap: '22px' } },
         h('div', null, h('p', { class: 'muted small' }, 'Step ' + (step + 1) + ' of ' + TOTAL), h('h1', null, title), h('p', { class: 'muted', style: { marginTop: '6px' } }, sub)),
         h('div', { class: 'card stack' }, body), err,
-        h('div', { class: 'row between' }, step > 0 ? h('button', { class: 'btn ghost', onclick: () => { step--; draw(); } }, 'Back') : h('span'), h('div', { class: 'row' }, step === 3 ? h('button', { class: 'btn ghost', onclick: () => { Object.assign(ci, blankAnswers()); step++; draw(); } }, 'Skip for now') : null, next))));
+        h('div', { class: 'row between' }, step > 0 ? h('button', { class: 'btn ghost', onclick: () => { step--; draw(); } }, 'Back') : h('span'), h('div', { class: 'row' }, h('button', { class: 'btn ghost', type: 'button', onclick: async () => { try { await api.put('/api/profile', { onboarded: true }); await loadMe(); go('#/'); } catch (ex) { err.textContent = ex.message; } } }, 'Skip setup'), next))));
   }
 
   function subjectStep(err) {
@@ -76,7 +71,6 @@ export function onboardingView() {
     }
     const { country, region, institution, board, curriculum, level, exam_system, grading_system, language, learning_prefs, weekly_hours, theme, tutor } = d;
     await api.put('/api/profile', { country, region, institution, board, curriculum, level, exam_system, grading_system, language, learning_prefs, weekly_hours, theme, tutor, onboarded: true });
-    if (Object.keys(ci.likert).length || Object.keys(ci.choices).length || ci.methods.length || Object.values(ci.text).some((t) => t && t.trim())) { try { await api.put('/api/checkin', ci); } catch {} }
     await loadMe(); toast('Your space is ready.'); go('#/');
   }
   draw();

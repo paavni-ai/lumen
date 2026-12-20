@@ -8,7 +8,7 @@ export const blankAnswers = () => ({ likert: {}, choices: {}, methods: [], text:
 export function checkinIntro() {
   return h('div', { class: 'banner', style: { background: 'var(--accent-soft)', color: 'var(--ink)' } }, icon('user', 20),
     h('div', null, h('b', null, 'This is not a test and there are no right answers. '),
-      'Your answers help your tutor get your tone and pace right. They are private to you, every question is optional, and you can change them any time. This is not a medical or psychological assessment.'));
+      'Your answers let Lumen set a gentler tone and pace for suggestions. They are private to you, every question is optional, and you can change them any time. This is not a medical or psychological assessment.'));
 }
 
 // a is mutated in place. defs comes from GET /api/checkin.
@@ -42,7 +42,7 @@ export function checkinForm(defs, a) {
   return nodes;
 }
 export const supportNote = (summary) => summary && summary.needs_support
-  ? h('div', { class: 'banner', style: { background: 'var(--pink)', color: 'var(--ink)' } }, icon('user', 20), h('div', null, h('b', null, 'Thank you for being honest. '), 'Lots of students feel this much pressure. Your tutor will go gently and keep things in small steps. If it ever feels like too much, please talk to someone you trust, like a parent, a teacher or your school or university counsellor. You do not have to carry it alone.'))
+  ? h('div', { class: 'banner', style: { background: 'var(--pink)', color: 'var(--ink)' } }, icon('user', 20), h('div', null, h('b', null, 'Thank you for being honest. '), 'Lots of students feel this much pressure. Lumen will keep suggestions gentle and in small steps. If it ever feels like too much, please talk to someone you trust, like a parent, a teacher or your school or university counsellor. You do not have to carry it alone.'))
   : null;
 
 export async function checkinView() {
@@ -52,7 +52,7 @@ export async function checkinView() {
   const err = h('div', { class: 'err', role: 'alert' });
   const save = h('button', { class: 'btn', onclick: async () => {
     err.textContent = ''; save.disabled = true;
-    try { const s = await api.put('/api/checkin', a); toast('Saved. Your tutor will use this.'); note.replaceChildren(...[supportNote(s.summary)].filter(Boolean)); window.scrollTo(0, 0); } catch (e) { err.textContent = e.message; }
+    try { const s = await api.put('/api/checkin', a); toast('Saved. It stays private to you.'); note.replaceChildren(...[supportNote(s.summary)].filter(Boolean)); window.scrollTo(0, 0); } catch (e) { err.textContent = e.message; }
     save.disabled = false;
   } }, 'Save my answers');
   return h('div', { class: 'view stack', style: { gap: '18px', maxWidth: '760px' } },

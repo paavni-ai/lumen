@@ -1,3 +1,4 @@
+// STALE: targets the pre-v0.5 tutor UI; being replaced by test/e2e_departments.js
 // End-to-end UI test: real Chrome, real server, mocked Anthropic API. Run: node test/e2e.js
 const { chromium } = require('playwright-core');
 const path = require('path'); const fs = require('fs');

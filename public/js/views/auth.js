@@ -29,9 +29,9 @@ export function authView(initialMode = 'login') {
           h('p', { class: 'muted small' }, mode === 'login' ? 'New here? ' : 'Already have an account? ',
             h('a', { href: '#', onclick: (e) => { e.preventDefault(); mode = mode === 'login' ? 'register' : 'login'; draw(); } }, mode === 'login' ? 'Create an account' : 'Sign in')))),
       h('div', { class: 'art' },
-        h('h1', null, 'A tutor, strategist and exam coach that learns from your own materials.'),
-        [['upload', 'Upload notes, slides, scans and past papers - the tutor answers from them, with page references.'],
-         ['target', 'Set your goal and see the gap, the pace you need, and honest milestones.'],
+        h('h1', null, 'Your entire academic world, in one place.'),
+        [['upload', 'Notes, flashcards, practice exams, a planner and a focus room - nine connected departments that work with no paid AI.'],
+         ['target', 'Set goals and see honest progress. Optional levels, quests and streaks reward real study and never touch your grades.'],
          ['layers', 'Built for any curriculum - HSC, VCE, GCSE, A-level, IB, CBSE, AP, university and more.']]
           .map(([i, t]) => h('div', { class: 'feat' }, h('div', { class: 'ico' }, icon(i, 18)), h('p', null, t)))));
   }

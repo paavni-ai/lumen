@@ -26,7 +26,7 @@ export function examFields(d) {
   return [
     field('How are you examined?', h('textarea', { rows: 3, oninput: (e) => (d.exam_system = e.target.value), placeholder: 'e.g. Three-hour final papers in November, plus internal assessments worth 50%' }, d.exam_system || ''), 'Describe your assessment structure in your own words.'),
     field('Grading system and marking scale', h('textarea', { rows: 3, oninput: (e) => (d.grading_system = e.target.value), placeholder: preset ? preset.grading : 'e.g. percentage, letter grades, GPA out of 4.0' }, d.grading_system || ''),
-      'The tutor uses this so it never assumes another country\'s marking rules.'),
+      'Lumen uses this so it never assumes another country\'s marking rules.'),
     field('Preferred language for explanations', h('input', { type: 'text', value: d.language || 'English', oninput: (e) => (d.language = e.target.value), maxlength: 40 })),
   ];
 }
