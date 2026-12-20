@@ -38,6 +38,7 @@ async function updateBell() {
 function moreSheet() {
   const body = h('div', { class: 'moregrid' }, ORDER.map((k) => { const d = DEPTS[k]; return h('a', { href: d.href, class: 'more-i', 'aria-current': location.hash.startsWith(d.href) && d.href !== '#/' || (d.href === '#/' && (location.hash === '' || location.hash === '#/')) ? 'page' : null, style: { '--dept': d.color, '--dept-soft': d.soft }, onclick: () => close() }, h('span', { class: 'ni' }, icon(d.icon, 22)), d.label); }),
     h('a', { href: '#/quests', class: 'more-i', style: { '--dept': '#7c5cff', '--dept-soft': '#ece8ff' }, onclick: () => close() }, h('span', { class: 'ni' }, icon('flame', 22)), 'Quests'),
+    h('a', { href: '#/play', class: 'more-i', style: { '--dept': '#c026d3', '--dept-soft': '#fae8ff' }, onclick: () => close() }, h('span', { class: 'ni' }, icon('play', 22)), 'Play'),
     S.user.role === 'admin' ? h('a', { href: '#/admin', class: 'more-i', onclick: () => close() }, h('span', { class: 'ni' }, icon('user', 22)), 'Admin') : null);
   const close = modal('All departments', body);
 }
@@ -45,7 +46,7 @@ function shell(active, content) {
   const d = DEPTS[active] || DEPTS.home;
   const side = h('aside', { class: 'side' },
     h('a', { class: 'brand', href: '#/' }, h('div', { class: 'logo' }, icon('spark', 20)), 'Lumen'),
-    h('nav', { class: 'nav', 'aria-label': 'Departments' }, ORDER.map((k) => navLink(k, active)),
+    h('nav', { class: 'nav', 'aria-label': 'Departments' }, ORDER.map((k) => navLink(k, active)), h('div', { class: 'navsep', 'aria-hidden': 'true' }), navLink('play', active),
       S.user.role === 'admin' ? h('a', { href: '#/admin', class: active === 'admin' ? 'on' : '' }, h('span', { class: 'ni', style: { background: 'var(--surface2)', color: 'var(--muted)' } }, icon('user', 18)), h('span', null, 'Admin')) : null),
     h('div', { class: 'foot' }, h('div', { id: 'xpchip' }),
       h('div', { class: 'row between', style: { padding: '10px 6px 0' } }, h('span', { class: 'small', style: { fontWeight: 600, overflow: 'hidden', textOverflow: 'ellipsis' } }, S.user.name),
@@ -71,6 +72,7 @@ const VIEWS = {
   focus: ['focus', () => import('./views/focus.js').then((m) => m.focusView())],
   settings: ['personal', () => import('./views/personalise.js').then((m) => m.personaliseView())],
   quests: ['home', () => import('./views/quests.js').then((m) => m.questsView())],
+  play: ['play', (p) => import('./views/play.js').then((m) => m.playView(p))],
   goals: ['academics', () => import('./views/goals.js').then((m) => m.goalsView())],
   checkin: ['personal', () => import('./views/checkin.js').then((m) => m.checkinView())],
   admin: ['admin', () => import('./views/admin.js').then((m) => m.adminView())],

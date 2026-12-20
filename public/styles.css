@@ -416,3 +416,6 @@ kbd{font:inherit;font-size:.74rem;padding:1px 6px;border-radius:6px;background:v
 [data-theme=dark] .btn.danger,[data-theme=dark] .callout.bad{color:#f2a0b6}
 /* locked quests: marked by a dashed border and a 'Locked' label, never by dimming text below contrast */
 .quest.locked{border-style:dashed;background:transparent}
+
+/* separator before the Play hub in the sidebar */
+.navsep{height:1px;background:var(--line);margin:8px 10px}

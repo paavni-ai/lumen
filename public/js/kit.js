@@ -27,6 +27,8 @@ export const DEPTS = {
   library: { label: 'Resource Library', icon: 'layers', href: '#/library', color: '#1fb5d4', soft: '#d8f3fa' },
   focus: { label: 'Focus Room', icon: 'timer', href: '#/focus', color: '#ff9a1f', soft: '#ffecd0' },
   personal: { label: 'Personalisation', icon: 'gear', href: '#/settings', color: '#6b7a99', soft: '#e6e9f0' },
+  // not a department: the optional Play hub (quizzes from your own material + break games), part of the gamification layer
+  play: { label: 'Play', icon: 'play', href: '#/play', color: '#c026d3', soft: '#fae8ff' },
 };
 
 export function pageHead({ dept, title, sub, actions }) {
