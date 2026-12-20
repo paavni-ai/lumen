@@ -168,6 +168,169 @@ CREATE TABLE explain_back (
 ALTER TABLE documents ADD COLUMN audit TEXT;
 ALTER TABLE threads ADD COLUMN mode TEXT NOT NULL DEFAULT 'teach';
 `,
+`
+-- ===== Gamification (reward ledger is the single source of truth for XP) =====
+CREATE TABLE xp_ledger (
+  id INTEGER PRIMARY KEY, user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  event_key TEXT NOT NULL, kind TEXT NOT NULL, source_type TEXT, source_id INTEGER, subject_id INTEGER,
+  xp INTEGER NOT NULL, qty REAL NOT NULL DEFAULT 1, rule_version INTEGER NOT NULL, label TEXT,
+  day TEXT NOT NULL, at TEXT NOT NULL DEFAULT (datetime('now')), UNIQUE(user_id, event_key));
+CREATE INDEX idx_xp_user_day ON xp_ledger(user_id, day);
+CREATE INDEX idx_xp_user_kind ON xp_ledger(user_id, kind);
+CREATE TABLE quest_instances (
+  id INTEGER PRIMARY KEY, user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  template TEXT NOT NULL, period TEXT NOT NULL, period_key TEXT NOT NULL, subject_id INTEGER NOT NULL DEFAULT 0,
+  title TEXT NOT NULL, metric TEXT NOT NULL, goal REAL NOT NULL, progress REAL NOT NULL DEFAULT 0, xp INTEGER NOT NULL,
+  start_day TEXT NOT NULL, end_day TEXT NOT NULL, difficulty TEXT, state TEXT NOT NULL DEFAULT 'active',
+  created_at TEXT NOT NULL DEFAULT (datetime('now')), done_at TEXT,
+  UNIQUE(user_id, template, period_key, subject_id));
+CREATE INDEX idx_quest_user ON quest_instances(user_id, state);
+CREATE TABLE achievements_earned (
+  user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE, key TEXT NOT NULL, tier INTEGER NOT NULL,
+  earned_at TEXT NOT NULL DEFAULT (datetime('now')), evidence TEXT, seen INTEGER NOT NULL DEFAULT 0,
+  PRIMARY KEY (user_id, key, tier));
+CREATE TABLE user_rewards (
+  user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE, reward_key TEXT NOT NULL,
+  earned_at TEXT NOT NULL DEFAULT (datetime('now')), equipped INTEGER NOT NULL DEFAULT 0, seen INTEGER NOT NULL DEFAULT 0,
+  PRIMARY KEY (user_id, reward_key));
+CREATE TABLE rest_days (
+  user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE, day TEXT NOT NULL, kind TEXT NOT NULL DEFAULT 'rest',
+  PRIMARY KEY (user_id, day));
+CREATE TABLE level_seen (user_id INTEGER PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE, level INTEGER NOT NULL DEFAULT 1);
+ALTER TABLE profiles ADD COLUMN gam TEXT NOT NULL DEFAULT '{}';
+ALTER TABLE profiles ADD COLUMN widgets TEXT NOT NULL DEFAULT '{}';
+ALTER TABLE profiles ADD COLUMN accent TEXT;
+ALTER TABLE profiles ADD COLUMN prefs TEXT NOT NULL DEFAULT '{}';
+
+-- ===== My Academics =====
+CREATE TABLE programmes (
+  id INTEGER PRIMARY KEY, user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  name TEXT NOT NULL, level TEXT, is_current INTEGER NOT NULL DEFAULT 0, created_at TEXT NOT NULL DEFAULT (datetime('now')));
+CREATE TABLE periods (
+  id INTEGER PRIMARY KEY, user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  programme_id INTEGER NOT NULL REFERENCES programmes(id) ON DELETE CASCADE,
+  name TEXT NOT NULL, start_date TEXT NOT NULL, end_date TEXT NOT NULL, is_current INTEGER NOT NULL DEFAULT 0);
+CREATE TABLE grade_scales (
+  id INTEGER PRIMARY KEY, user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  name TEXT NOT NULL, bands TEXT NOT NULL, created_at TEXT NOT NULL DEFAULT (datetime('now')));
+ALTER TABLE subjects ADD COLUMN programme_id INTEGER REFERENCES programmes(id) ON DELETE SET NULL;
+ALTER TABLE subjects ADD COLUMN period_id INTEGER REFERENCES periods(id) ON DELETE SET NULL;
+ALTER TABLE subjects ADD COLUMN color TEXT;
+ALTER TABLE subjects ADD COLUMN archived INTEGER NOT NULL DEFAULT 0;
+ALTER TABLE subjects ADD COLUMN credits REAL;
+ALTER TABLE subjects ADD COLUMN scale_id INTEGER REFERENCES grade_scales(id) ON DELETE SET NULL;
+CREATE TABLE chapters (
+  id INTEGER PRIMARY KEY, user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  subject_id INTEGER NOT NULL REFERENCES subjects(id) ON DELETE CASCADE, name TEXT NOT NULL, sort INTEGER NOT NULL DEFAULT 0);
+ALTER TABLE topics ADD COLUMN chapter_id INTEGER REFERENCES chapters(id) ON DELETE SET NULL;
+ALTER TABLE topics ADD COLUMN sort INTEGER NOT NULL DEFAULT 0;
+ALTER TABLE topics ADD COLUMN done INTEGER NOT NULL DEFAULT 0;
+ALTER TABLE topics ADD COLUMN done_at TEXT;
+ALTER TABLE topics ADD COLUMN archived INTEGER NOT NULL DEFAULT 0;
+
+-- ===== Study Studio =====
+CREATE TABLE notebooks (
+  id INTEGER PRIMARY KEY, user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  subject_id INTEGER REFERENCES subjects(id) ON DELETE CASCADE, name TEXT NOT NULL, created_at TEXT NOT NULL DEFAULT (datetime('now')));
+CREATE TABLE notes (
+  id INTEGER PRIMARY KEY, user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  notebook_id INTEGER REFERENCES notebooks(id) ON DELETE SET NULL,
+  subject_id INTEGER REFERENCES subjects(id) ON DELETE CASCADE, topic_id INTEGER REFERENCES topics(id) ON DELETE SET NULL,
+  title TEXT NOT NULL, body TEXT NOT NULL DEFAULT '', words INTEGER NOT NULL DEFAULT 0, pinned INTEGER NOT NULL DEFAULT 0,
+  created_at TEXT NOT NULL DEFAULT (datetime('now')), updated_at TEXT NOT NULL DEFAULT (datetime('now')));
+CREATE INDEX idx_notes_user ON notes(user_id, subject_id);
+CREATE TABLE note_resources (
+  note_id INTEGER NOT NULL REFERENCES notes(id) ON DELETE CASCADE,
+  document_id INTEGER NOT NULL REFERENCES documents(id) ON DELETE CASCADE, PRIMARY KEY (note_id, document_id));
+CREATE TABLE entries (
+  id INTEGER PRIMARY KEY, user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  subject_id INTEGER NOT NULL REFERENCES subjects(id) ON DELETE CASCADE, topic TEXT,
+  kind TEXT NOT NULL, title TEXT NOT NULL, body TEXT NOT NULL DEFAULT '', extra TEXT,
+  created_at TEXT NOT NULL DEFAULT (datetime('now')));
+CREATE INDEX idx_entries_user ON entries(user_id, subject_id, kind);
+CREATE TABLE revision_lists (
+  id INTEGER PRIMARY KEY, user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  subject_id INTEGER REFERENCES subjects(id) ON DELETE CASCADE, title TEXT NOT NULL, created_at TEXT NOT NULL DEFAULT (datetime('now')));
+CREATE TABLE revision_items (
+  id INTEGER PRIMARY KEY, list_id INTEGER NOT NULL REFERENCES revision_lists(id) ON DELETE CASCADE,
+  user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE, label TEXT NOT NULL, ref_type TEXT, ref_id INTEGER,
+  done INTEGER NOT NULL DEFAULT 0, done_at TEXT, sort INTEGER NOT NULL DEFAULT 0);
+ALTER TABLE flashcards ADD COLUMN deck TEXT;
+ALTER TABLE mistakes ADD COLUMN reviews INTEGER NOT NULL DEFAULT 0;
+ALTER TABLE mistakes ADD COLUMN last_reviewed TEXT;
+ALTER TABLE mistakes ADD COLUMN topic_id INTEGER;
+
+-- ===== Academic Planner =====
+CREATE TABLE tasks (
+  id INTEGER PRIMARY KEY, user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  subject_id INTEGER REFERENCES subjects(id) ON DELETE CASCADE, topic TEXT,
+  title TEXT NOT NULL, kind TEXT NOT NULL DEFAULT 'task', due_date TEXT, due_time TEXT,
+  priority INTEGER NOT NULL DEFAULT 2, status TEXT NOT NULL DEFAULT 'todo', notes TEXT,
+  checklist TEXT NOT NULL DEFAULT '[]', planned_min INTEGER, done_at TEXT,
+  created_at TEXT NOT NULL DEFAULT (datetime('now')));
+CREATE INDEX idx_tasks_user ON tasks(user_id, due_date);
+CREATE TABLE events (
+  id INTEGER PRIMARY KEY, user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  subject_id INTEGER REFERENCES subjects(id) ON DELETE CASCADE, title TEXT NOT NULL, kind TEXT NOT NULL DEFAULT 'event',
+  start_date TEXT NOT NULL, start_time TEXT, end_time TEXT, rrule TEXT, notes TEXT,
+  created_at TEXT NOT NULL DEFAULT (datetime('now')));
+CREATE INDEX idx_events_user ON events(user_id, start_date);
+CREATE TABLE event_skips (event_id INTEGER NOT NULL REFERENCES events(id) ON DELETE CASCADE, day TEXT NOT NULL, PRIMARY KEY (event_id, day));
+CREATE TABLE notifications (
+  id INTEGER PRIMARY KEY, user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  kind TEXT NOT NULL, source_type TEXT NOT NULL, source_id INTEGER NOT NULL, title TEXT NOT NULL, body TEXT,
+  due_at TEXT NOT NULL, read INTEGER NOT NULL DEFAULT 0, created_at TEXT NOT NULL DEFAULT (datetime('now')),
+  UNIQUE(user_id, kind, source_type, source_id, due_at));
+CREATE INDEX idx_notif_user ON notifications(user_id, read, due_at);
+
+-- ===== Exam Centre =====
+CREATE TABLE banks (
+  id INTEGER PRIMARY KEY, user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  subject_id INTEGER NOT NULL REFERENCES subjects(id) ON DELETE CASCADE, name TEXT NOT NULL,
+  created_at TEXT NOT NULL DEFAULT (datetime('now')));
+CREATE TABLE bank_questions (
+  id INTEGER PRIMARY KEY, user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  bank_id INTEGER NOT NULL REFERENCES banks(id) ON DELETE CASCADE,
+  subject_id INTEGER NOT NULL REFERENCES subjects(id) ON DELETE CASCADE, topic TEXT,
+  type TEXT NOT NULL, stem TEXT NOT NULL, options TEXT NOT NULL DEFAULT '[]', answer TEXT, marks REAL NOT NULL DEFAULT 1,
+  explanation TEXT, difficulty TEXT NOT NULL DEFAULT 'medium', version INTEGER NOT NULL DEFAULT 1,
+  created_at TEXT NOT NULL DEFAULT (datetime('now')), updated_at TEXT NOT NULL DEFAULT (datetime('now')));
+CREATE INDEX idx_bq_user ON bank_questions(user_id, subject_id, topic);
+CREATE TABLE exams (
+  id INTEGER PRIMARY KEY, user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  subject_id INTEGER NOT NULL REFERENCES subjects(id) ON DELETE CASCADE, name TEXT NOT NULL,
+  duration_min INTEGER, question_ids TEXT NOT NULL DEFAULT '[]', created_at TEXT NOT NULL DEFAULT (datetime('now')));
+CREATE TABLE attempts (
+  id INTEGER PRIMARY KEY, user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  subject_id INTEGER NOT NULL REFERENCES subjects(id) ON DELETE CASCADE, exam_id INTEGER REFERENCES exams(id) ON DELETE SET NULL,
+  name TEXT NOT NULL, mode TEXT NOT NULL DEFAULT 'timed', snapshot TEXT NOT NULL, answers TEXT NOT NULL DEFAULT '{}',
+  scores TEXT NOT NULL DEFAULT '{}', state TEXT NOT NULL DEFAULT 'in_progress', duration_min INTEGER,
+  started_at TEXT NOT NULL DEFAULT (datetime('now')), deadline_at TEXT, submitted_at TEXT, timed_out INTEGER NOT NULL DEFAULT 0,
+  total REAL, max REAL, final_at TEXT);
+CREATE INDEX idx_attempts_user ON attempts(user_id, subject_id, state);
+
+-- ===== Resource Library =====
+CREATE TABLE folders (
+  id INTEGER PRIMARY KEY, user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  parent_id INTEGER REFERENCES folders(id) ON DELETE CASCADE, name TEXT NOT NULL, created_at TEXT NOT NULL DEFAULT (datetime('now')));
+ALTER TABLE documents ADD COLUMN folder_id INTEGER REFERENCES folders(id) ON DELETE SET NULL;
+ALTER TABLE documents ADD COLUMN tags TEXT NOT NULL DEFAULT '[]';
+ALTER TABLE documents ADD COLUMN title TEXT;
+ALTER TABLE documents ADD COLUMN topic_id INTEGER REFERENCES topics(id) ON DELETE SET NULL;
+
+-- ===== Focus Room =====
+CREATE TABLE routines (
+  id INTEGER PRIMARY KEY, user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  name TEXT NOT NULL, focus_min INTEGER NOT NULL, break_min INTEGER NOT NULL DEFAULT 5, rounds INTEGER NOT NULL DEFAULT 1,
+  created_at TEXT NOT NULL DEFAULT (datetime('now')));
+CREATE TABLE focus_sessions (
+  id INTEGER PRIMARY KEY, user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  subject_id INTEGER REFERENCES subjects(id) ON DELETE SET NULL, topic TEXT, label TEXT, routine_id INTEGER,
+  planned_sec INTEGER NOT NULL, credited_sec INTEGER NOT NULL DEFAULT 0, paused_ms INTEGER NOT NULL DEFAULT 0,
+  status TEXT NOT NULL DEFAULT 'running', started_ms INTEGER NOT NULL, paused_at_ms INTEGER, ended_ms INTEGER,
+  day TEXT NOT NULL, client_id TEXT, created_at TEXT NOT NULL DEFAULT (datetime('now')), UNIQUE(user_id, client_id));
+CREATE INDEX idx_focus_user ON focus_sessions(user_id, day);
+`,
 ];
 
 const current = db.prepare('PRAGMA user_version').get().user_version;

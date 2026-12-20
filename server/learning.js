@@ -3,6 +3,7 @@ const ai = require('./ai');
 const { get, all, run, tx } = require('./db');
 const T = require('./twin');
 const srs = require('./srs');
+const G = require('./game');
 const { search } = require('./retrieval');
 
 module.exports = function mount(api, H) {
@@ -60,7 +61,10 @@ module.exports = function mount(api, H) {
     const n = srs.schedule(c, rating, t);
     run("UPDATE flashcards SET ease=?, interval_days=?, reps=?, lapses=?, due_at=?, last_reviewed=datetime('now') WHERE id=?", n.ease, n.interval_days, n.reps, n.lapses, n.due_at, c.id);
     T.record(req.user.id, c.subject_id, [{ topic: c.topic || 'General', skill: 'recall', awarded: [0, 0.5, 1, 1][rating], max: 1, source: 'flashcard', ref_id: c.id }]);
-    res.json({ card: get('SELECT * FROM flashcards WHERE id=?', c.id), next_due: n.due_at });
+    // Only a genuinely due (or first-time) review earns progression, once per card per local day.
+    const wasDue = c.reps === 0 || (c.due_at && c.due_at <= t);
+    const game = wasDue ? G.award(req.user.id, 'card_review', { src: 'flashcard', id: c.id, subject_id: c.subject_id, tz: tz(req), key: 'card:' + c.id + ':' + t }) : null;
+    res.json({ card: get('SELECT * FROM flashcards WHERE id=?', c.id), next_due: n.due_at, game });
   });
 
   api.post('/subjects/:id/flashcards/generate', wrap(async (req, res) => {

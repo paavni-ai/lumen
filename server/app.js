@@ -76,6 +76,7 @@ function profileOf(uid) {
 }
 const H = { wrap, bad, str, num, parse, profileOf, get ownSubject() { return ownSubject; } };
 require('./learning')(api, H);
+require('./game').mount(api, H);
 api.get('/me', (req, res) => res.json({ user: req.user, profile: profileOf(req.user.id), ai: ai.publicStatus() }));
 
 api.put('/profile', (req, res) => {
