@@ -118,4 +118,38 @@ run('study', async (t) => {
     t.eq(t.errors(page), [], 'PLAN no console errors');
   }
 
+  // ---------------------------------------------------------------- Formulas (KaTeX bundled, nothing from the internet)
+  {
+    const page = await t.page(); const requests = []; page.on('request', (r) => requests.push(r.url()));
+    await t.signup(page, 'maths@example.com');
+    const s = (await API(page, 'POST', '/api/subjects', { name: 'Physics' })).body.subject;
+    await API(page, 'POST', '/api/subjects/' + s.id + '/flashcards', { front: 'Kinetic energy? It costs $5 and $10 to ask.', back: '$E_k = \\frac{1}{2}mv^2$' });
+    await API(page, 'POST', '/api/subjects/' + s.id + '/entries', { kind: 'formula', title: 'Quadratic formula', body: '$$x = \\frac{-b \\pm \\sqrt{b^2-4ac}}{2a}$$', extra: 'Use when $ax^2+bx+c=0$' });
+    await API(page, 'POST', '/api/subjects/' + s.id + '/entries', { kind: 'formula', title: 'Broken', body: '$\\frac{1}{$' });
+    const note = (await API(page, 'POST', '/api/notes', { title: 'Motion', body: '<p>Speed is $v = \\frac{d}{t}$ always.</p><pre>code $x$ stays</pre>', subject_id: s.id })).body.note;
+    t.check(!requests.some((u) => /katex/.test(u)), 'MATH the formula library is not loaded on pages without maths');
+    await page.reload(); await page.goto(t.env.base + '/#/studio/reference?subject=' + s.id); await page.waitForSelector('.katex');
+    t.check(await page.locator('.math-block .katex-display').count() >= 1, 'MATH a $$...$$ formula is drawn as a display formula');
+    t.check(await page.locator('.katex .mfrac').count() >= 1 && await page.locator('.katex .sqrt').count() >= 1, 'MATH fractions and square roots are really typeset');
+    t.check(await page.locator('.katex-mathml math').count() >= 1, 'MATH formulas carry MathML for screen readers');
+    t.check(/\\frac\{1\}\{/.test(await page.textContent('main')), 'MATH a formula with a mistake stays visible as written (nothing is hidden)');
+    t.check(requests.filter((u) => /katex/.test(u)).every((u) => u.startsWith(t.env.base + '/vendor/katex/')), 'MATH the library and fonts come only from Lumen itself');
+    // flashcards: maths on the back, prices on the front left alone
+    await page.goto(t.env.base + '/#/studio/cards?subject=' + s.id); await page.waitForSelector('.cardrow .katex');
+    t.check(/It costs \$5 and \$10 to ask\./.test(await page.textContent('.cardrow b')), 'MATH prices like $5 and $10 are not mistaken for maths');
+    await page.click('button:has-text("Study")'); await page.waitForSelector('.fc'); await page.keyboard.press(' '); await page.waitForSelector('.fc-back .katex');
+    t.check(true, 'MATH the answer side of a flashcard shows the drawn formula');
+    // notes: preview draws maths, leaves code blocks alone
+    await page.goto(t.env.base + '/#/studio/notes/' + note.id); await page.waitForSelector('button.rte-preview'); await page.click('button.rte-preview');
+    await page.waitForSelector('.modal .note-preview .katex');
+    t.check(/code \$x\$ stays/.test(await page.textContent('.modal .note-preview pre')), 'MATH the note preview draws maths but leaves code blocks as written');
+    await page.keyboard.press('Escape');
+    // printing
+    await page.goto(t.env.base + '/#/print/reference/' + s.id); await page.waitForSelector('.katex');
+    t.check(true, 'MATH printable formula sheets draw the formulas');
+    await page.goto(t.env.base + '/#/print/note/' + note.id); await page.waitForSelector('.pnote-body .katex');
+    t.check(true, 'MATH printable notes draw the formulas');
+    t.eq(t.errors(page), [], 'MATH no console errors (the app\'s security policy allows the bundled library)');
+  }
+
 });

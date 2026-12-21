@@ -1,6 +1,7 @@
 // Play > Quiz: gamified quizzes from your own flashcards and multiple-choice questions.
 // Checked on the server; scores are for fun; a small capped XP award for finishing (shown, never hidden).
 import { h, icon, api, S, section, badge, emptyState, toast, subjectOptions, query } from '../kit.js';
+import { rich } from '../rich.js';
 import { onLeave } from '../state.js';
 import { confetti, floatText, countUp, bump } from '../fx.js';
 
@@ -75,8 +76,8 @@ export function quizView() {
     function ask() {
       stopTimer(); paintTop();
       const q = qz.questions[i];
-      const opts = q.options.map((o, k) => h('button', { class: 'q-opt', type: 'button', 'data-k': String(k), onclick: () => answer(k) }, h('span', { class: 'q-key', 'aria-hidden': 'true' }, String(k + 1)), h('span', null, o)));
-      fill(card, h('p', { class: 'muted small', style: { margin: 0 } }, 'Question ' + (i + 1) + ' of ' + qz.total + (q.topic ? ' - ' + q.topic : '')), h('h2', { class: 'q-prompt' }, q.prompt), h('div', { class: 'q-opts' }, opts), h('div', { class: 'q-after' }));
+      const opts = q.options.map((o, k) => h('button', { class: 'q-opt', type: 'button', 'data-k': String(k), onclick: () => answer(k) }, h('span', { class: 'q-key', 'aria-hidden': 'true' }, String(k + 1)), h('span', null, rich(o))));
+      fill(card, h('p', { class: 'muted small', style: { margin: 0 } }, 'Question ' + (i + 1) + ' of ' + qz.total + (q.topic ? ' - ' + q.topic : '')), h('h2', { class: 'q-prompt' }, rich(q.prompt)), h('div', { class: 'q-opts' }, opts), h('div', { class: 'q-after' }));
       bump(card, 'q-in');
       opts[0].focus();
       answeredAt = performance.now();
@@ -100,7 +101,7 @@ export function quizView() {
       live.textContent = (r.mistake ? r.mistake.note + ' ' : '') + (r.correct ? 'Correct! Plus ' + r.gained + ' points.' + (combo >= 2 ? ' Combo ' + combo + '.' : '') : (k === -1 ? 'Time is up. ' : 'Not quite. ') + 'The answer was: ' + q.options[r.answer] + '.');
       const after = card.querySelector('.q-after');
       fill(after, 
-        h('p', { class: r.correct ? 'q-good' : 'q-bad' }, r.correct ? (combo >= 3 ? 'On fire! ' : 'Nice! ') + '+' + r.gained : (k === -1 ? 'Out of time. ' : 'Not quite. ') + 'Answer: ' + q.options[r.answer]),
+        h('p', { class: r.correct ? 'q-good' : 'q-bad' }, r.correct ? (combo >= 3 ? 'On fire! ' : 'Nice! ') + '+' + r.gained : (k === -1 ? 'Out of time. ' : 'Not quite. ') + 'Answer: ', r.correct ? null : rich(q.options[r.answer])),
         r.explanation ? h('p', { class: 'small muted', style: { margin: 0 } }, r.explanation) : null,
         r.mistake ? h('p', { class: 'q-mistake small' + (r.mistake.resolved ? ' resolved' : '') }, r.mistake.resolved ? '\u2728 ' : '', r.mistake.note) : null,
         h('button', { class: 'btn', type: 'button', onclick: () => { if (r.done || i + 1 >= qz.total) finish(); else { i++; busy = false; ask(); } } }, r.done || i + 1 >= qz.total ? 'See results' : 'Next', icon('play', 14)));
@@ -122,7 +123,7 @@ export function quizView() {
         h('p', { style: { margin: 0 } }, s.correct + ' of ' + s.answered + ' right - best combo ' + s.best_combo),
         h('p', { class: 'small muted', style: { margin: 0 } }, r.game ? '+' + r.game.xp + ' XP for finishing.' : s.answered < 5 ? 'Answer at least 5 to earn XP.' : 'XP for quizzes is capped at 30 a day - you have had today\'s.'),
         h('div', { class: 'row wrap', style: { justifyContent: 'center' } }, h('button', { class: 'btn', type: 'button', onclick: () => start(qz.mode, qz.subject_id) }, 'Play again'), h('button', { class: 'btn ghost', type: 'button', onclick: menu }, 'Back to quizzes')))),
-        section('Review', h('ol', { class: 'q-review' }, r.quiz.questions.filter((q) => q.your !== undefined).map((q) => h('li', { class: q.correct ? 'ok' : 'no' }, h('b', null, q.prompt), h('div', { class: 'small' }, (q.correct ? 'Right: ' : 'Answer: ') + q.options[q.answer] + (q.correct || q.your < 0 ? '' : ' (you chose ' + q.options[q.your] + ')')))))));
+        section('Review', h('ol', { class: 'q-review' }, r.quiz.questions.filter((q) => q.your !== undefined).map((q) => h('li', { class: q.correct ? 'ok' : 'no' }, h('b', null, rich(q.prompt)), h('div', { class: 'small' }, (q.correct ? 'Right: ' : 'Answer: ') + q.options[q.answer] + (q.correct || q.your < 0 ? '' : ' (you chose ' + q.options[q.your] + ')')))))));
       countUp(big, s.score, 900);
       if (s.new_best || s.boss_defeated || n === 3) confetti(big, { count: 34 });
       root.querySelector('.q-results button').focus();

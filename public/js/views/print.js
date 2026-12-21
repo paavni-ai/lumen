@@ -5,6 +5,8 @@
 // Every sheet also takes ?size=s|m|l. Options are written back into the URL with replaceState (no re-route),
 // so a link copied from the address bar reopens the same sheet. print.css hides the app shell and the toolbar on paper.
 import { h, icon, api, safeFragment, query, subjectName, fmtDate, seg } from '../kit.js';
+import { rich } from '../rich.js';
+import { hasMath, renderMathInDom } from '../math.js';
 import { onLeave } from '../state.js';
 
 const SIZES = [['s', 'S'], ['m', 'M'], ['l', 'L']];
@@ -88,7 +90,7 @@ async function referenceSheet(id, opts, back) {
     list.length
       ? h('div', { class: 'pref-list' }, list.map((e) => h('div', { class: 'pentry pentry-' + key },
         h('h3', { class: 'pentry-t' }, e.title, e.topic ? h('span', { class: 'ptag' }, e.topic) : null),
-        h('div', { class: 'pentry-b' + (key === 'formula' ? ' mono' : '') }, e.body),
+        h('div', { class: 'pentry-b' + (key === 'formula' && !hasMath(e.body) ? ' mono' : '') }, rich(e.body)),
         e.extra ? h('p', { class: 'pentry-x' }, h('b', null, extraLabel + ': '), e.extra) : null)))
       : h('p', { class: 'pempty' }, emptyText));
   const f = frame({
@@ -115,7 +117,7 @@ async function noteSheet(id, opts, back) {
     meta: () => [subject ? 'Subject: ' + subject : 'No subject', topic ? 'Topic: ' + topic : null, note.updated_at ? 'Last edited ' + fmtDate(note.updated_at) : null, plural(note.words || 0, 'word'), 'Generated ' + generated()],
     body: () => {
       const box = h('div', { class: 'pnote-body' });
-      box.append(safeFragment(note.body));
+      box.append(safeFragment(note.body)); renderMathInDom(box);
       return box.textContent.trim() ? box : h('p', { class: 'pempty' }, 'This note is empty. Write something in it first, then print it.');
     },
   });
@@ -166,8 +168,8 @@ async function cardsSheet(id, opts, back) {
         g.name ? h('tr', { class: 'pgroup' }, h('th', { scope: 'colgroup', colspan: '3' }, g.name, h('span', { class: 'pcount' }, String(g.items.length)))) : null,
         g.items.map((c) => { n++; return h('tr', null,
           h('td', { class: 'n' }, String(n)),
-          h('td', { class: 'q' }, c.front),
-          h('td', { class: 'a' }, fold ? h('span', { class: 'pnum-a', 'aria-hidden': 'true' }, n + '. ') : null, c.back)); }))));
+          h('td', { class: 'q' }, rich(String(c.front).replace(/\{\{[^{}]{1,200}\}\}/g, '_____'))),
+          h('td', { class: 'a' }, fold ? h('span', { class: 'pnum-a', 'aria-hidden': 'true' }, n + '. ') : null, rich(c.back))); }))));
   }
 
   const f = frame({
