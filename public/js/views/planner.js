@@ -1,4 +1,5 @@
 import { h, icon, api, S, live, pageHead, section, tile, badge, niceDay, formModal, toast, act, emptyState, seg, subjectOptions, field, dayDiff, todayStr, addDays, fmtMin, confirmDialog, modal, query, setQuery, tabsBar, subjectName, provenance } from '../kit.js';
+import { tickFx } from '../fx.js';
 import { colorOf } from '../state.js';
 
 const DOW = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
@@ -38,7 +39,7 @@ function taskRow(t, reload, opts = {}) {
   const overdue = t.status !== 'done' && t.due_date && t.due_date < todayStr();
   const prog = t.checklist && t.checklist.length ? t.checklist.filter((c) => c.done).length + '/' + t.checklist.length : null;
   return h('div', { class: 'taskrow' },
-    h('button', { class: 'cb' + (t.status === 'done' ? ' on' : ''), role: 'checkbox', 'aria-checked': String(t.status === 'done'), 'aria-label': (t.status === 'done' ? 'Mark not done: ' : 'Mark done: ') + t.title, onclick: async () => { await act(null, async () => { await api.post('/api/tasks/' + t.id + '/status', { status: t.status === 'done' ? 'todo' : 'done' }); reload(); }); } }, t.status === 'done' ? icon('check', 14) : null),
+    h('button', { class: 'cb' + (t.status === 'done' ? ' on' : ''), role: 'checkbox', 'aria-checked': String(t.status === 'done'), 'aria-label': (t.status === 'done' ? 'Mark not done: ' : 'Mark done: ') + t.title, onclick: async (e) => { const el = e.currentTarget; if (t.status !== 'done') tickFx(el); await act(null, async () => { await api.post('/api/tasks/' + t.id + '/status', { status: t.status === 'done' ? 'todo' : 'done' }); reload(); }); } }, t.status === 'done' ? icon('check', 14) : null),
     h('span', { class: 'pri p' + t.priority, title: PRI[t.priority] + ' priority' }),
     h('div', { class: 'grow', role: 'button', tabindex: '0', 'data-task': t.title, style: { cursor: 'pointer' }, onclick: () => taskForm(t, null, reload), onkeydown: (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); taskForm(t, null, reload); } } }, h('span', { class: 'sr-only' }, 'Edit task: '), h('b', { style: t.status === 'done' ? { textDecoration: 'line-through', color: 'var(--muted)' } : null }, t.title),
       h('div', { class: 'minirow' }, t.kind !== 'task' ? badge(t.kind, t.kind === 'exam' ? 'bad' : '') : null, t.subject_id ? h('span', { class: 'schip' }, h('i', { style: { background: (S.subjects.find((x) => x.id === t.subject_id) || {}).color || 'var(--accent)' } }), subjectName(t.subject_id)) : null, t.due_date ? h('span', { class: overdue ? 'hl-bad' : '', style: overdue ? { color: 'var(--bad)', fontWeight: 700 } : null }, (overdue ? 'Overdue - ' : '') + niceDay(t.due_date) + (t.due_time ? ' ' + t.due_time : '')) : h('span', null, 'No date'), t.planned_min ? h('span', null, fmtMin(t.planned_min) + ' planned') : null, prog ? h('span', null, 'Checklist ' + prog) : null)),

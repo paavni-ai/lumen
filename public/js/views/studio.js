@@ -1,5 +1,5 @@
 import { h, icon, api, S, live, pageHead, section, tile, badge, niceDay, formModal, toast, act, emptyState, subjectOptions, field, todayStr, confirmDialog, modal, query, setQuery, tabsBar, subjectName, safeFragment, ago, clear } from '../kit.js';
-import { drawLumi } from '../companion.js';
+import { lumiDressed } from '../companion.js';
 import { confetti } from '../fx.js';
 import { onLeave, colorOf } from '../state.js';
 
@@ -132,7 +132,7 @@ function studyMode(queue, done) {
     if (i >= queue.length) {
       // a small, kind celebration: Lumi cheers, stars for how much was remembered (never a telling-off)
       const pct = queue.length ? good / queue.length : 0, stars = pct >= 0.9 ? 3 : pct >= 0.6 ? 2 : 1;
-      const lumi = drawLumi(); lumi.setAttribute('class', 'lumi');
+      const lumi = lumiDressed(); lumi.setAttribute('class', 'lumi');
       const cheer = h('div', { class: 'done-lumi', 'data-mood': 'celebrate', 'aria-hidden': 'true' }, lumi);
       box.replaceChildren(h('div', { class: 'card stack done-card', style: { textAlign: 'center', alignItems: 'center' } }, cheer,
         h('div', { class: 'q-stars', role: 'img', 'aria-label': stars + ' of 3 stars' }, [1, 2, 3].map((k) => h('span', { class: 'q-star' + (k <= stars ? ' on' : ''), 'aria-hidden': 'true', style: { '--i': k } }, '\u2605'))),

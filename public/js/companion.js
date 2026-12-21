@@ -83,7 +83,7 @@ export function companionEnabled() { return prefs().companion !== false; }
 export function companionNode() {
   if (root) return root;
   const screen = document.createElement('div'); screen.className = 'comp-screen';
-  screen.append(...['s1', 's2', 's3', 's4'].map((c) => { const i = document.createElement('i'); i.className = 'comp-twinkle ' + c; return i; }), drawLumi());
+  screen.append(...['s1', 's2', 's3', 's4'].map((c) => { const i = document.createElement('i'); i.className = 'comp-twinkle ' + c; return i; }), lumiDressed());
   const name = document.createElement('span'); name.className = 'comp-name'; name.textContent = 'Lumi';
   const bubble = document.createElement('div'); bubble.className = 'comp-say';
   // container (not a button) so the speech bubble is never part of a control's name; the screen itself is the button
@@ -123,4 +123,35 @@ function react(d) {
   else if (d.achievements && d.achievements.length) say('New badge: ' + d.achievements[0].name + '!', 4500);
   else if (d.quests && d.quests.length) say('Quest complete! ' + d.quests[0].title, 4500);
   else if (d.xp > 0) say('+' + d.xp + ' XP! ' + pick(['Nice!', 'Yay!', 'So good!', 'Keep going!']), 3000);
+}
+
+// ---- Lumi's wardrobe: cosmetic accessories earned by level (never bought, never needed). Cumulative. ----
+export const WARDROBE = [
+  { level: 2, key: 'bow', name: 'Pink bow', svg: '<g class="acc acc-bow"><path d="M30 40l-9 -6v12z" fill="#ff8fbf"/><path d="M30 40l9 -6v12z" fill="#ff8fbf"/><circle cx="30" cy="40" r="3" fill="#ff6fa8"/></g>' },
+  { level: 3, key: 'glasses', name: 'Round glasses', svg: '<g class="acc acc-glasses" fill="none" stroke="#6a4bd8" stroke-width="2.2"><circle cx="46" cy="72" r="11"/><circle cx="74" cy="72" r="11"/><path d="M57 71q3 -3 6 0M35 70l-6 -2M85 70l6 -2"/></g>' },
+  { level: 4, key: 'scarf', name: 'Cosy scarf', svg: '<g class="acc acc-scarf"><path d="M27 92q33 14 66 0l1 8q-34 14 -68 0z" fill="#7fd3a6"/><path d="M78 98l4 16l9 -3l-5 -14z" fill="#6cc496"/><path d="M34 96l2 6M46 99l1 6M58 100v6M70 99l-1 6" stroke="#fff" stroke-width="2" opacity=".7"/></g>' },
+  { level: 5, key: 'cap', name: 'Graduation cap', svg: '<g class="acc acc-cap"><path d="M40 36l26 -12l26 12l-26 12z" fill="#3a2f6b"/><path d="M50 41v8q16 8 32 0v-8l-16 7z" fill="#4a3d85"/><path d="M92 36v14" stroke="#ffd36b" stroke-width="2"/><circle cx="92" cy="52" r="3" fill="#ffd36b"/></g>' },
+  { level: 6, key: 'glow', name: 'Golden glow', svg: '<circle class="acc acc-glow" cx="60" cy="72" r="50" fill="none" stroke="#ffd36b" stroke-width="3" stroke-dasharray="2 10" opacity=".8"/>' },
+];
+export function dressLumi(svg, level) {
+  const body = svg && svg.querySelector('.l-body'); if (!body) return;
+  body.querySelectorAll('.acc-wrap').forEach((n) => n.remove());
+  const lv = Number(level) || 1;
+  const wear = WARDROBE.filter((w) => lv >= w.level);
+  if (!wear.length) return;
+  const g = document.createElementNS(NS, 'g'); g.setAttribute('class', 'acc-wrap');
+  g.innerHTML = wear.map((w) => w.svg).join('');   // constant markup, no user data
+  if (wear.some((w) => w.key === 'cap')) svg.querySelector('.l-ahoge')?.setAttribute('opacity', '0');   // the cap sits where the hair curl is
+  if (wear.some((w) => w.key === 'glow')) body.prepend(g.querySelector('.acc-glow'));   // glow goes behind Lumi
+  body.append(g);
+}
+const levelNow = () => (G.summary && G.summary.level && G.summary.level.n) || 1;
+// keep every Lumi on screen dressed for the current level (also right after a level-up)
+window.addEventListener('lumen:reward', (e) => { if (e.detail && e.detail.leveledUp) setTimeout(() => document.querySelectorAll('svg.lumi').forEach((s) => dressLumi(s, (e.detail.level && e.detail.level.n) || levelNow())), 50); });
+export function lumiDressed() { const s = drawLumi(); dressLumi(s, levelNow()); return s; }
+// a Lumi wearing one accessory, for the wardrobe preview
+export function lumiWith(key) {
+  const s = drawLumi(), w = WARDROBE.find((x) => x.key === key), body = s.querySelector('.l-body');
+  if (w && body) { const g = document.createElementNS(NS, 'g'); g.setAttribute('class', 'acc-wrap'); g.innerHTML = w.svg; if (key === 'cap') s.querySelector('.l-ahoge')?.setAttribute('opacity', '0'); if (key === 'glow') body.prepend(g); else body.append(g); }
+  return s;
 }

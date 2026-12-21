@@ -254,4 +254,61 @@ run('features', async (t) => {
     t.eq(t.errors(page), [], 'SCENE no console errors');
   }
 
+  // ---------------------------------------------------------------- More fun: doodles, Lumi's wardrobe, focus garden, small delights
+  {
+    const page = await t.page({ width: 1366, height: 860 });
+    await page.clock.setFixedTime(new Date(2026, 11, 21, 15, 0, 0));
+    await t.signup(page, 'fun@example.com');
+    const db = require('../server/db'), uid = db.get("SELECT id FROM users WHERE email='fun@example.com'").id;
+    const s = (await API(page, 'POST', '/api/subjects', { name: 'Biology' })).body.subject;
+    // doodles: one per department page, decorative
+    const seen = [];
+    for (const r of ['academics', 'studio', 'exams', 'planner', 'performance', 'library', 'focus', 'settings', 'play']) {
+      await page.goto(t.env.base + '/#/' + r); await page.waitForSelector('.ph-doodle svg.doodle');
+      seen.push((await page.getAttribute('.ph-doodle svg', 'class')).replace('doodle dd-', ''));
+    }
+    t.eq(seen, ['academics', 'studio', 'exams', 'planner', 'performance', 'library', 'focus', 'personal', 'play'], 'FUN every department page has its own doodle');
+    t.eq(await page.getAttribute('.ph-doodle svg', 'aria-hidden'), 'true', 'FUN doodles are decorative for screen readers');
+    // wardrobe: level 1 wears nothing; reaching level 2 puts the bow on every Lumi immediately
+    await t.go(page, 'studio');
+    t.eq(await page.locator('.companion .acc-wrap').count(), 0, 'FUN at level 1 Lumi wears no accessories');
+    db.run("INSERT INTO xp_ledger (user_id, event_key, kind, xp, rule_version, label, day) VALUES (?,?,?,?,1,'seed',?)", uid, 'seed:90', 'note', 90, '2026-12-20');
+    const task = (await API(page, 'POST', '/api/tasks', { title: 'Level me up', due_date: '2026-12-21', subject_id: s.id })).body.task;
+    await t.go(page, 'planner', 'text=Level me up');
+    // record the pop as it happens (the list redraws right after, replacing the checkbox)
+    await page.evaluate(() => { window.__popped = false; new MutationObserver((ms) => { if (ms.some((m) => m.target.classList && m.target.classList.contains('cb-pop'))) window.__popped = true; }).observe(document.body, { subtree: true, attributes: true, attributeFilter: ['class'] }); });
+    await page.click('[aria-label="Mark done: Level me up"]');
+    t.check(await page.evaluate(() => window.__popped), 'FUN ticking a task off pops the checkbox');
+    await page.waitForSelector('.companion .acc-bow');
+    t.check(true, 'FUN levelling up to 2 puts the bow on Lumi straight away');
+    await t.go(page, 'quests', '.wardrobe');
+    t.eq(await page.$$eval('.wardrobe .wi', (x) => x.map((y) => y.classList.contains('lock') ? 'locked' : 'on')), ['on', 'locked', 'locked', 'locked', 'locked'], "FUN the wardrobe shows what is worn and what unlocks later");
+    t.check(/Unlocks at level 3/.test(await page.textContent('.wardrobe')), 'FUN locked items say which level unlocks them');
+    t.check(await page.locator('.badge.earned').count() >= 1, 'FUN earned badges get a slow shine');
+    // December fairy lights in Lumi's room
+    await t.go(page, '', '.scene');
+    t.check(await page.locator('.scene .sc-light').count() > 8, 'FUN fairy lights in Lumi\'s room in December');
+    // focus: the plant grows with real progress
+    const r = await API(page, 'POST', '/api/focus/start', { minutes: 20 });
+    db.run('UPDATE focus_sessions SET started_ms=? WHERE id=?', Date.now() - 10 * 60e3, r.body.session.id);
+    await page.goto(t.env.base + '/#/focus'); await page.reload(); await page.waitForSelector('.gplant');
+    t.eq([await page.getAttribute('.gplant', 'data-stage'), await page.getAttribute('.gplant', 'aria-label')], ['2', 'Focus plant: leaves are growing'], 'FUN halfway through a focus session the plant has leaves (and says so)');
+    t.check(!/\bnull\b/.test(await page.innerText('main')), 'FUN regression: no "null" printed under the focus timer');
+    await page.click('button:has-text("Finish")'); await page.waitForSelector('.garden');
+    t.check(/1 flower this week/.test(await t.text(page, 'main')), 'FUN finishing a session adds a flower to the focus garden');
+    // eye safety on the busiest pages: every loop is slow
+    for (const r2 of ['quests', 'focus', 'planner']) {
+      await t.go(page, r2); await page.waitForTimeout(400);
+      const loops = await page.evaluate(() => document.getAnimations().filter((a) => a.effect && a.effect.getTiming().iterations === Infinity).map((a) => a.effect.getTiming().duration));
+      t.check(loops.length > 0 && loops.every((d) => d >= 2000), 'FUN ' + r2 + ': every looping animation is slow (' + loops.length + ' loops, fastest ' + Math.min(...loops) + ' ms)');
+    }
+    await API(page, 'PUT', '/api/game/prefs', { reduced_motion: true });
+    for (const r2 of ['quests', 'focus', 'academics']) {
+      await page.goto(t.env.base + '/#/' + r2); await page.reload(); await page.waitForSelector('.ph-doodle');
+      t.eq(await page.evaluate(() => document.getAnimations().filter((a) => a.playState === 'running').length), 0, 'FUN reduce motion: nothing moves on ' + r2);
+    }
+    t.eq(t.errors(page), [], 'FUN no console errors');
+    void task;
+  }
+
 });

@@ -1,5 +1,6 @@
 import { h, icon, api, S, live, pageHead, section, tile, badge, niceDay, formModal, toast, act, confirmDialog, emptyState, todayStr } from '../kit.js';
 import { refreshGame } from '../game.js';
+import { WARDROBE, lumiWith } from '../companion.js';
 import { modal } from '../ui.js';
 
 const METRIC_LABEL = { card_review: 'flashcards reviewed', mistake_review: 'mistakes revisited', task: 'tasks completed', practice: 'practice attempts', focus: 'focus sessions', note: 'notes written', focus_min: 'focus minutes', topic_done: 'topics completed' };
@@ -34,17 +35,22 @@ export function questsView() {
     const pick = section('Pick a quest', h('div', { class: 'stack', style: { gap: '10px' } }, sugg.map((s) => h('div', { class: 'quest' + (s.available ? '' : ' locked') },
       h('div', { class: 'row between' }, h('span', { class: 'qt' }, s.title), badge('+' + s.xp + ' XP', 'info')), h('span', { class: 'muted small' }, s.available ? s.why : s.needs),
       h('div', null, h('button', { class: 'btn sm ' + (s.available ? 'soft' : 'ghost'), disabled: !s.available, onclick: async (e) => { await act(e.target, async () => { await api.post('/api/game/quests', { template: s.template }); await refreshGame(); reload(); }, 'Quest accepted.'); } }, s.available ? 'Accept' : 'Locked'))))), h('span', { class: 'prov calculated' }, 'Starter templates'));
-    const badges = section('Badges', h('div', { class: 'badges' }, g.achievements.map((a) => h('div', { class: 'badge' },
+    const badges = section('Badges', h('div', { class: 'badges' }, g.achievements.map((a) => h('div', { class: 'badge' + (a.tiers.some((t) => t.earned) ? ' earned' : '') },
       h('div', { class: 'row between' }, h('b', null, a.name), h('span', { class: 'tag' }, a.cat)), h('p', { class: 'muted small' }, a.desc),
       h('div', { class: 'medals' }, a.tiers.map((t) => h('span', { class: 'medal on t' + t.tier + (t.earned ? '' : ' off'), style: t.earned ? null : { background: 'transparent', border: '2px dashed var(--line)', color: 'var(--muted)' }, title: t.name + ' at ' + t.threshold + (t.earned ? ' - earned' : '') }, t.tier === 1 ? 'B' : t.tier === 2 ? 'S' : 'G'))),
       h('div', { class: 'bar' }, h('i', { style: { width: Math.round(a.pct) + '%' } })), h('span', { class: 'muted small' }, a.count + ' ' + a.metricLabel + (a.next ? ' - next tier at ' + a.next : ' - all tiers earned'))))));
+    const lv = g.level.n;
+    const wardrobe = section("Lumi's wardrobe", h('div', { class: 'stack', style: { gap: '10px' } },
+      h('p', { class: 'muted small', style: { margin: 0 } }, 'Lumi dresses up as you level up. Just for fun - it never changes anything about your study.'),
+      h('div', { class: 'wardrobe' }, WARDROBE.map((w) => h('div', { class: 'wi' + (lv >= w.level ? '' : ' lock') }, (() => { const s2 = lumiWith(w.key); s2.setAttribute('class', 'lumi'); s2.setAttribute('aria-hidden', 'true'); return s2; })(),
+        h('b', { class: 'small' }, w.name), h('span', { class: 'small muted' }, lv >= w.level ? 'Wearing it' : 'Unlocks at level ' + w.level))))));
     const rewards = section('Cosmetics', h('div', { class: 'stack' }, h('p', { class: 'muted small' }, 'Cosmetic only. They unlock from levels, badges and optional themed events, and never change anything about your study.'),
       h('div', { class: 'row wrap' }, g.rewards.filter((r) => r.type === 'emblem').map((r) => h('button', { class: 'emblem' + (r.equipped ? ' eq' : '') + (r.locked ? ' lock' : ''), title: r.name + (r.locked ? ' - ' + r.unlock : r.equipped ? ' - equipped' : ''), disabled: r.locked, onclick: async () => { await act(null, async () => { await api.post('/api/game/rewards/' + r.key + '/equip', { equipped: !r.equipped }); await refreshGame(); reload(); }); } }, icon(GLYPH[r.glyph] || 'spark', 22)))),
       h('div', { class: 'row wrap' }, g.rewards.filter((r) => r.type === 'focusbg').map((r) => h('button', { class: 'bgpick' + (r.equipped ? ' eq' : '') + (r.locked ? ' lock' : ''), title: r.name + (r.locked ? ' - ' + r.unlock : ''), disabled: r.locked, style: { background: BG[r.key] || 'var(--accent-soft)' }, onclick: async () => { await act(null, async () => { await api.post('/api/game/rewards/' + r.key + '/equip', { equipped: !r.equipped }); await refreshGame(); reload(); }); } })))));
     const ledgerRows = ledger.rows.slice(0, 15);
     const hist2 = section('XP history', ledgerRows.length ? h('div', { class: 'tbl-wrap' }, h('table', { class: 'tbl' }, h('thead', null, h('tr', null, ['When', 'Activity', 'XP'].map((x) => h('th', null, x)))), h('tbody', null, ledgerRows.map((r) => h('tr', null, h('td', null, r.day), h('td', null, r.label || r.kind), h('td', { style: { color: r.xp < 0 ? 'var(--bad)' : null, fontWeight: 700 } }, (r.xp > 0 ? '+' : '') + r.xp)))))) : h('p', { class: 'muted' }, 'Nothing yet. Every XP you earn is listed here with the activity behind it.'), h('span', { class: 'prov measured' }, 'measured'));
     const events = themedEvents(ev, reload);
-    return h('div', { class: 'view stack', style: { gap: '20px' } }, head, top, events, h('div', { class: 'split' }, h('div', { class: 'stack', style: { gap: '20px' } }, quests, badges), h('div', { class: 'stack', style: { gap: '20px' } }, pick, rewards, hist2)));
+    return h('div', { class: 'view stack', style: { gap: '20px' } }, head, top, events, h('div', { class: 'split' }, h('div', { class: 'stack', style: { gap: '20px' } }, quests, badges), h('div', { class: 'stack', style: { gap: '20px' } }, pick, wardrobe, rewards, hist2)));
   });
 }
 export const BG = { bg_dawn: 'linear-gradient(135deg,#ffd9c0,#ffb3d1)', bg_lagoon: 'linear-gradient(135deg,#bdf0f0,#8cc7ff)', bg_dusk: 'linear-gradient(135deg,#c9b8ff,#7f8cff)', bg_aurora: 'linear-gradient(135deg,#c3f0e6,#c9d8ff 50%,#f0c9f2)', bg_meadow: 'linear-gradient(135deg,#d3f7c8,#9fe0b4)' };

@@ -1,4 +1,5 @@
 // Small, tasteful effects shared across the app. Every one of them is a no-op (or instant) under reduced motion
+import { S } from './state.js';
 // (OS setting or Personalisation > Reduce motion) and none carries information that is not also shown as text.
 export const reduced = () => document.documentElement.getAttribute('data-motion') === 'reduced' || (window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches);
 const COLORS = ['#ff6fa8', '#ffd36b', '#7c5cff', '#4fd1c5', '#ff9a56', '#8fd3ff'];
@@ -37,3 +38,12 @@ export function countUp(el, to, ms = 600) {
 }
 // restart a CSS animation class on an element (shake, pop, ...)
 export function bump(el, cls) { if (!el || reduced()) return; el.classList.remove(cls); void el.offsetWidth; el.classList.add(cls); setTimeout(() => el.classList.remove(cls), 700); }
+
+// ticking something off: the box pops, a small burst of colour (no-op under reduced motion)
+export function tickFx(el) {
+  if (!el || reduced()) return;
+  const g = S.gam;
+  if (g && (g.quiet || g.celebrate === false || g.enabled === false)) return;   // quiet mode: no celebrations
+  el.classList.add('cb-pop'); setTimeout(() => el.classList.remove('cb-pop'), 500);
+  confetti(el, { count: 9, spread: 300 });
+}

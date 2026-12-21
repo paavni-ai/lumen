@@ -1,4 +1,5 @@
-import { h, icon, api, S, live, pageHead, section, tile, badge, fmtMin, todayStr, emptyState, toast, act, formModal, subjectOptions, field } from '../kit.js';
+import { h, icon, api, S, live, pageHead, section, tile, badge, fmtMin, todayStr, emptyState, toast, act, formModal, subjectOptions, field, addDays } from '../kit.js';
+import { growingPlant, setStage, gardenRow } from '../garden.js';
 import { onLeave } from '../state.js';
 import { ring } from '../charts.js';
 import { G, celebrate } from '../game.js';
@@ -38,13 +39,14 @@ export function focusView() {
     const s = state.session, paused = s.status === 'paused';
     const big = h('div', { class: 'bigtime', 'aria-live': 'off' }, clock(remaining()));
     const rg = h('div', { id: 'focusring' });
-    const drawRing = () => { const pct = 1 - Math.max(0, remaining()) / s.planned_sec; rg.replaceChildren(ring(Math.min(1, pct), { size: 220, label: 'Progress', sub: paused ? 'Paused' : 'Focusing', color: 'var(--accent)' })); };
+    const plant = growingPlant();
+    const drawRing = () => { const pct = 1 - Math.max(0, remaining()) / s.planned_sec; rg.replaceChildren(ring(Math.min(1, pct), { size: 220, label: 'Progress', sub: paused ? 'Paused' : 'Focusing', color: 'var(--accent)' })); setStage(plant, Math.min(0.99, pct)); };
     drawRing();
     timer = setInterval(() => { const r = remaining(); big.textContent = clock(r); drawRing(); document.title = (paused ? 'Paused ' : '') + clock(r) + ' - Lumen'; if (r <= 0 && !paused && !busy) { busy = true; finish(true); } }, 1000);
     onLeave(() => { clearInterval(timer); document.title = 'Lumen - your personal study space'; });
     return h('div', { class: 'stage', style: { '--stage': stageBg() } },
       h('div', { class: 'row' }, badge(s.label || 'Focus', 'info'), s.subject_id ? badge((S.subjects.find((x) => x.id === s.subject_id) || {}).name || '') : null, plan.routine ? badge('Round ' + plan.round + ' of ' + plan.routine.rounds) : null),
-      rg, big,
+      h('div', { class: 'focus-grow' }, rg, h('div', { class: 'gplant-box' + (paused ? ' paused' : '') }, plant, h('span', { class: 'small muted' }, 'Your plant grows while you focus'))), big,
       h('div', { class: 'row wrap', style: { justifyContent: 'center' } },
         h('button', { class: 'btn soft', onclick: async (e) => { await act(e.target, async () => { await api.post('/api/focus/' + s.id + '/' + (paused ? 'resume' : 'pause')); clearInterval(timer); await load(); }); } }, icon(paused ? 'play' : 'timer', 16), paused ? 'Resume' : 'Pause'),
         h('button', { class: 'btn', onclick: () => finish(false) }, icon('check', 16), 'Finish'),
@@ -78,6 +80,12 @@ export function focusView() {
       { key: 'name', label: 'Name', type: 'text', max: 60, required: true }, { key: 'focus_min', label: 'Focus minutes', type: 'number', value: 25, min: 5, max: 180 }, { key: 'break_min', label: 'Break minutes', type: 'number', value: 5, min: 0, max: 60 }, { key: 'rounds', label: 'Rounds', type: 'number', value: 4, min: 1, max: 12 }],
       async (v) => { await api.post('/api/routines', v); toast('Routine saved.'); load(); }) }, icon('plus', 15), 'New routine'), mine.length ? h('span', { class: 'muted small' }, 'Yours first, then starter templates.') : h('span', { class: 'muted small' }, 'The routines shown are starter templates, not your history.'))));
   }
+  function garden() {
+    const weekAgo = addDays(todayStr(), -6), n = hist.sessions.filter((x) => x.status === 'done' && x.credited_sec >= 60 && x.day >= weekAgo).length;
+    return section('Your focus garden', h('div', { class: 'stack', style: { gap: '8px' } },
+      n ? gardenRow(n) : null,
+      h('p', { class: n ? 'small' : 'muted', style: { margin: 0 } }, n ? n + ' flower' + (n === 1 ? '' : 's') + ' this week - one for every focus session you finished.' + (n > 14 ? ' (Showing 14.)' : '') : 'Finish a focus session and your first flower grows here.')));
+  }
   function history() {
     const days = hist.days, mx = Math.max(30, ...days.map((d) => d.minutes));
     return section('Last 14 days', h('div', { class: 'stack' }, hist.totalMinutes ? h('div', { class: 'weekbars' }, days.map((d) => h('div', { class: d.day === todayStr() ? 'today' : '', title: d.day + ': ' + d.minutes + ' min' }, h('i', { class: d.minutes ? 'on' : '', style: { height: Math.max(5, d.minutes / mx * 100) + '%' } }), h('span', null, d.day.slice(8))))) : h('p', { class: 'muted' }, 'No focus time recorded in the last 14 days.'),
@@ -93,7 +101,7 @@ export function focusView() {
     if (state.session) main = runningView();
     else if (plan.breakEnd && plan.breakEnd > Date.now()) main = breakView();
     else main = startForm(null);
-    root.replaceChildren(head, main, tiles, state.session ? null : routines(), history());
+    root.replaceChildren(...[head, main, tiles, state.session ? null : garden(), state.session ? null : routines(), history()].filter(Boolean));   // replaceChildren would print 'null'
   }
   load(); onLeave(() => clearInterval(timer));
   return root;

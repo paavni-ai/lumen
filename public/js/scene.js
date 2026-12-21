@@ -3,7 +3,7 @@
 // nothing that flashes. Reduced motion (OS or in-app) stops every animation; the scene still reads as a picture.
 import { h } from './kit.js';
 import { onLeave } from './state.js';
-import { drawLumi } from './companion.js';
+import { lumiDressed } from './companion.js';
 import { G } from './game.js';
 
 const NS = 'http://www.w3.org/2000/svg';
@@ -39,10 +39,16 @@ function drawRoom(part) {
   svg.append(svgEl('rect', { class: 'sc-shelf', x: 22, y: 70, width: 110, height: 6, rx: 3 }));
   for (const [x, w, hh, c] of [[30, 12, 34, 'b1'], [44, 10, 28, 'b2'], [56, 14, 36, 'b3'], [72, 9, 24, 'b4']]) svg.append(svgEl('rect', { class: 'sc-book ' + c, x, y: 70 - hh, width: w, height: hh, rx: 2 }));
   svg.append(svgEl('g', { class: 'sc-trophy' }, svgEl('path', { d: 'M104 44h18v8a9 9 0 0 1 -18 0z' }), svgEl('rect', { x: 110, y: 60, width: 6, height: 6 }), svgEl('rect', { x: 105, y: 65, width: 16, height: 5, rx: 2 })));
+  // December: a string of soft fairy lights along the top of the room
+  if (new Date().getMonth() === 11) {
+    svg.append(svgEl('path', { class: 'sc-string', d: 'M8 10q40 18 80 4t80 4t80 -2t96 6', fill: 'none' }));
+    [[20, 15], [44, 20], [68, 19], [92, 14], [116, 15], [140, 19], [164, 18], [188, 16], [212, 15], [236, 16], [262, 15], [290, 13], [318, 15], [346, 18]].forEach(([x, y], i) =>
+      svg.append(svgEl('circle', { class: 'sc-light c' + (i % 4), cx: x, cy: y + 3, r: 3.2, style: 'animation-delay:' + ((i % 4) * 1.1).toFixed(1) + 's' })));
+  }
   // lamp glow at night
   if (part === 'night' || part === 'dusk') svg.append(svgEl('circle', { class: 'sc-glow', cx: 300, cy: 150, r: 70, fill: 'url(#scLamp)' }));
   // Lumi behind the desk
-  const lumi = drawLumi(); lumi.setAttribute('x', 106); lumi.setAttribute('y', 50); lumi.setAttribute('width', 122); lumi.setAttribute('height', 122); lumi.removeAttribute('class'); lumi.classList.add('lumi');
+  const lumi = lumiDressed(); lumi.setAttribute('x', 106); lumi.setAttribute('y', 50); lumi.setAttribute('width', 122); lumi.setAttribute('height', 122); lumi.removeAttribute('class'); lumi.classList.add('lumi');
   svg.append(lumi);
   // desk, open book with a turning page, mug with steam, plant, lamp
   svg.append(svgEl('rect', { class: 'sc-desk', x: 40, y: 156, width: 290, height: 16, rx: 8 }), svgEl('rect', { class: 'sc-desk-leg', x: 58, y: 170, width: 10, height: 40 }), svgEl('rect', { class: 'sc-desk-leg', x: 302, y: 170, width: 10, height: 40 }));

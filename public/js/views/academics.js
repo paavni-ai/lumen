@@ -1,4 +1,5 @@
 import { h, icon, api, S, live, pageHead, section, tile, badge, niceDay, formModal, toast, act, emptyState, subjectOptions, field, dayDiff, todayStr, confirmDialog, modal, clear } from '../kit.js';
+import { tickFx } from '../fx.js';
 import { reloadSubjects, colorOf, SUBJECT_COLORS } from '../state.js';
 import { addSubjectModal } from './subjects.js';
 import { bar } from '../charts.js';
@@ -100,7 +101,7 @@ function topicForm(id, chapterId, chapters, reload) {
 async function moveChapter(st, i, dir, reload) { const ids = st.chapters.map((c) => c.id); [ids[i], ids[i + dir]] = [ids[i + dir], ids[i]]; await act(null, async () => { await api.post('/api/subjects/' + st.chapters[0].subject_id + '/chapters/order', { ids }); reload(); }); }
 function topicRow(t, st, reload) {
   return h('div', { class: 'li' + (t.done ? ' done' : '') },
-    h('button', { class: 'cb' + (t.done ? ' on' : ''), role: 'checkbox', 'aria-checked': String(!!t.done), 'aria-label': (t.done ? 'Mark not done: ' : 'Mark done: ') + t.name, onclick: async () => { await act(null, async () => { await api.put('/api/topics/' + t.id, { done: !t.done }); reload(); }); } }, t.done ? icon('check', 14) : null),
+    h('button', { class: 'cb' + (t.done ? ' on' : ''), role: 'checkbox', 'aria-checked': String(!!t.done), 'aria-label': (t.done ? 'Mark not done: ' : 'Mark done: ') + t.name, onclick: async (e) => { if (!t.done) tickFx(e.currentTarget); await act(null, async () => { await api.put('/api/topics/' + t.id, { done: !t.done }); reload(); }); } }, t.done ? icon('check', 14) : null),
     h('div', { class: 'grow' }, h('b', null, t.name), t.done_at ? h('span', { class: 'muted small' }, 'Done ' + niceDay(t.done_at.slice(0, 10))) : null),
     h('button', { class: 'btn sm ghost', onclick: () => topicHub(t, reload) }, 'Open'),
     h('button', { class: 'iconbtn', 'aria-label': 'Rename topic', onclick: () => formModal('Edit topic', [{ key: 'name', label: 'Name', type: 'text', value: t.name, required: true, max: 120 }, { key: 'chapter_id', label: 'Chapter', type: 'select', value: t.chapter_id || '', options: [['', 'No chapter'], ...st.chapters.map((c) => [String(c.id), c.name])] }], async (v) => { await api.put('/api/topics/' + t.id, { name: v.name, chapter_id: v.chapter_id ? Number(v.chapter_id) : null }); toast('Saved.'); reload(); }) }, icon('edit', 16)),

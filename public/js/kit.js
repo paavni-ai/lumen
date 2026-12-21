@@ -1,4 +1,5 @@
 // Shared UI building blocks for every department. Everything renders through h() so user content stays text.
+import { doodle } from './doodles.js';
 import { h, icon, modal, toast, field, emptyState, clear, confirmDialog, fmtDate, fmtSize, renderMarkdown } from './ui.js';
 import { api } from './api.js';
 import { S } from './state.js';
@@ -36,6 +37,7 @@ export function pageHead({ dept, title, sub, actions }) {
   return h('header', { class: 'pagehead2', style: { '--dept': d.color, '--dept-soft': d.soft } },
     h('div', { class: 'ph-ico' }, icon(d.icon, 24)),
     h('div', { class: 'grow' }, h('p', { class: 'ph-dept' }, d.label), h('h1', null, title), sub ? h('p', { class: 'muted', style: { marginTop: '4px' } }, sub) : null),
+    h('div', { class: 'ph-doodle' }, doodle(dept in DEPTS ? dept : 'home')),
     actions ? h('div', { class: 'row wrap ph-actions' }, actions) : null);
 }
 export const section = (title, body, actions, cls) => h('section', { class: 'card' + (cls ? ' ' + cls : '') }, h('div', { class: 'row between wrap', style: { marginBottom: '12px' } }, h('h3', { style: { margin: 0 } }, title), actions ? h('div', { class: 'row wrap' }, actions) : null), body);
