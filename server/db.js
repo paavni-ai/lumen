@@ -405,6 +405,13 @@ DROP TABLE quiz_sessions;
 ALTER TABLE quiz_sessions_v2 RENAME TO quiz_sessions;
 CREATE INDEX idx_quiz_user ON quiz_sessions(user_id, state);
 `,
+`
+-- Trash: deleted notes, cards, tasks, mistakes, journal entries and formula/vocab entries are kept for 30 days
+CREATE TABLE trash (
+  id INTEGER PRIMARY KEY, user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  type TEXT NOT NULL, title TEXT NOT NULL, subject TEXT, data TEXT NOT NULL, deleted_at TEXT NOT NULL DEFAULT (datetime('now')));
+CREATE INDEX idx_trash_user ON trash(user_id, deleted_at);
+`,
 ];
 
 const current = db.prepare('PRAGMA user_version').get().user_version;

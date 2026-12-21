@@ -56,6 +56,17 @@ function levelUp(level) {
 export function installApiHook(apiObj) {
   for (const m of ['post', 'put', 'del']) {
     const orig = apiObj[m].bind(apiObj);
-    apiObj[m] = async (...a) => { const r = await orig(...a); if (r && r.game) celebrate(r.game); return r; };
+    apiObj[m] = async (...a) => { const r = await orig(...a); if (r && r.game) celebrate(r.game); if (m === 'del' && r && Number.isInteger(r.trash)) undoToast(r.trash); return r; };
   }
+}
+
+// After any delete that went to the trash: a toast with Undo (keyboard reachable, stays 8 s, pauses on hover/focus).
+function undoToast(trashId) {
+  const t = h('div', { class: 'toast undo', role: 'status' }, h('span', null, 'Moved to the trash.'),
+    h('button', { class: 'btn sm', type: 'button', onclick: async () => { try { await api.post('/api/trash/' + trashId + '/restore'); t.remove(); toast('Restored.'); window.dispatchEvent(new HashChangeEvent('hashchange')); } catch (e) { t.remove(); toast(e.message, true); } } }, 'Undo'),
+    h('a', { href: '#/trash', class: 'small', onclick: () => t.remove() }, 'Open trash'));
+  document.getElementById('toasts').append(t);
+  let timer, hold = false; const arm = () => { clearTimeout(timer); timer = setTimeout(() => (hold ? arm() : t.remove()), 8000); };
+  for (const [on, off] of [['mouseenter', 'mouseleave'], ['focusin', 'focusout']]) { t.addEventListener(on, () => { hold = true; }); t.addEventListener(off, () => { hold = false; arm(); }); }
+  arm();
 }

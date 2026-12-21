@@ -39,7 +39,7 @@ module.exports = function mount(api, H) {
     run('UPDATE flashcards SET front=?, back=?, topic=?, difficulty=?, deck=? WHERE id=?', f.front, f.back, f.topic, f.difficulty, f.deck, c.id);
     res.json({ card: get('SELECT * FROM flashcards WHERE id=?', c.id) });
   });
-  api.delete('/flashcards/:id', (req, res) => { const c = own('flashcards', req, res, 'Card'); if (!c) return; run('DELETE FROM flashcards WHERE id=?', c.id); res.json({ ok: true }); });
+  api.delete('/flashcards/:id', (req, res) => { const c = own('flashcards', req, res, 'Card'); if (!c) return; const trash = require('./trash').toTrash(req.user.id, 'card', c); run('DELETE FROM flashcards WHERE id=?', c.id); res.json({ ok: true, trash }); });
 
   // Queue: overdue/due first (most-lapsed first), then up to 10 new cards.
   api.get('/subjects/:id/flashcards/queue', (req, res) => {

@@ -99,7 +99,7 @@ module.exports = function mount(api, H) {
     const n = get('SELECT * FROM notes WHERE id=?', c.id);
     res.json({ note: noteOut(n), game: noteReward(req, n) });
   });
-  api.delete('/notes/:id', (req, res) => { const n = own(H, 'notes', req, res, 'Note'); if (!n) return; run('DELETE FROM notes WHERE id=?', n.id); res.json({ ok: true }); });
+  api.delete('/notes/:id', (req, res) => { const n = own(H, 'notes', req, res, 'Note'); if (!n) return; const trash = require('./trash').toTrash(req.user.id, 'note', n); run('DELETE FROM notes WHERE id=?', n.id); res.json({ ok: true, trash }); });
   api.post('/notes/:id/resources', (req, res) => {
     const n = own(H, 'notes', req, res, 'Note'); if (!n) return;
     const d = get('SELECT id FROM documents WHERE id=? AND user_id=?', Number(req.body?.document_id), req.user.id); if (!d) return bad(res, 'Resource not found.', 404);
@@ -131,7 +131,7 @@ module.exports = function mount(api, H) {
     run('UPDATE entries SET title=?, body=?, extra=?, topic=? WHERE id=?', title, body, 'extra' in b ? str(b.extra, 2000) || null : e.extra, 'topic' in b ? str(b.topic, 120) || null : e.topic, e.id);
     res.json({ entry: get('SELECT * FROM entries WHERE id=?', e.id) });
   });
-  api.delete('/entries/:id', (req, res) => { const e = own(H, 'entries', req, res, 'Entry'); if (!e) return; run('DELETE FROM entries WHERE id=?', e.id); res.json({ ok: true }); });
+  api.delete('/entries/:id', (req, res) => { const e = own(H, 'entries', req, res, 'Entry'); if (!e) return; const trash = require('./trash').toTrash(req.user.id, 'entry', e); run('DELETE FROM entries WHERE id=?', e.id); res.json({ ok: true, trash }); });
 
   // ---- revision lists ----
   const REF = { topic: 'topics', note: 'notes', document: 'documents', task: 'tasks' };
@@ -202,7 +202,7 @@ module.exports = function mount(api, H) {
     run('UPDATE mistakes SET question=?, student_answer=?, correct_answer=?, explanation=?, topic=?, error_type=?, severity=? WHERE id=?', question, 'student_answer' in b ? str(b.student_answer, 2000) || null : m.student_answer, 'correct_answer' in b ? str(b.correct_answer, 2000) || null : m.correct_answer, 'explanation' in b ? str(b.explanation, 2000) || null : m.explanation, 'topic' in b ? str(b.topic, 120) || null : m.topic, et, 'severity' in b ? Math.min(3, Math.max(1, Number(b.severity) || 1)) : m.severity, m.id);
     res.json({ mistake: mOut(get('SELECT * FROM mistakes WHERE id=?', m.id)) });
   });
-  api.delete('/mistakes/:id', (req, res) => { const m = own(H, 'mistakes', req, res, 'Mistake'); if (!m) return; run('DELETE FROM mistakes WHERE id=?', m.id); res.json({ ok: true }); });
+  api.delete('/mistakes/:id', (req, res) => { const m = own(H, 'mistakes', req, res, 'Mistake'); if (!m) return; const trash = require('./trash').toTrash(req.user.id, 'mistake', m); run('DELETE FROM mistakes WHERE id=?', m.id); res.json({ ok: true, trash }); });
   // Revisiting earns progression (once per mistake per day). A mistake is only resolved after two correct recalls on different days.
   api.post('/mistakes/:id/review', (req, res) => {
     const m = own(H, 'mistakes', req, res, 'Mistake'); if (!m) return;

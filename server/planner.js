@@ -130,7 +130,7 @@ module.exports = function mount(api, H) {
     list[i].done = !!req.body?.done; run('UPDATE tasks SET checklist=? WHERE id=?', JSON.stringify(list), t.id);
     res.json({ task: taskOut(get('SELECT * FROM tasks WHERE id=?', t.id)) });
   });
-  api.delete('/tasks/:id', (req, res) => { const t = own(H, 'tasks', req, res, 'Task'); if (!t) return; if (t.status === 'done') G.reverse(req.user.id, 'task', t.id, req.tz); run('DELETE FROM tasks WHERE id=?', t.id); res.json({ ok: true }); });
+  api.delete('/tasks/:id', (req, res) => { const t = own(H, 'tasks', req, res, 'Task'); if (!t) return; const trash = require('./trash').toTrash(req.user.id, 'task', t); if (t.status === 'done') G.reverse(req.user.id, 'task', t.id, req.tz); run('DELETE FROM tasks WHERE id=?', t.id); res.json({ ok: true, trash }); });
 
   // ---- events / timetable ----
   function eventFields(req, res, b, cur = {}) {

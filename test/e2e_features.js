@@ -311,4 +311,33 @@ run('features', async (t) => {
     void task;
   }
 
+  // ---------------------------------------------------------------- Trash (30-day recovery) with Undo
+  {
+    const page = await t.page(); await t.signup(page, 'trash@example.com');
+    const s = (await API(page, 'POST', '/api/subjects', { name: 'Biology' })).body.subject;
+    await API(page, 'POST', '/api/tasks', { title: 'Delete me by mistake', due_date: today(), subject_id: s.id });
+    await API(page, 'POST', '/api/journal', { body: 'An entry I will bin.' });
+    await page.reload(); await t.go(page, 'planner', 'text=Delete me by mistake');
+    await page.focus('[data-task="Delete me by mistake"]'); await page.keyboard.press('Enter'); await page.waitForSelector('.modal');
+    await page.click('.modal button:has-text("Delete")'); await page.waitForSelector('.modal:has-text("trash")');
+    t.check(/moves to the trash/.test(await page.textContent('.modal:has-text("Delete task?")')), 'TRASH the confirm says it goes to the trash, not that it is gone');
+    await page.click('.modal:has-text("Delete task?") .btn.danger, .modal:has-text("Delete task?") button:has-text("Delete")');
+    await page.waitForSelector('.toast.undo');
+    t.eq((await API(page, 'GET', '/api/tasks')).body.tasks.length, 0, 'TRASH the task is gone from the planner');
+    // Undo from the toast, by keyboard
+    await page.focus('.toast.undo button'); await page.keyboard.press('Enter');
+    await page.waitForSelector('text=Delete me by mistake');
+    t.eq((await API(page, 'GET', '/api/tasks')).body.tasks.map((x) => x.title), ['Delete me by mistake'], 'TRASH Undo brings it straight back');
+    // the Trash page: restore and delete forever
+    await page.goto(t.env.base + '/#/studio/journal'); await page.waitForSelector('article');
+    await page.click('button[aria-label^="Delete entry from"]'); await page.waitForSelector('.modal'); await page.click('.modal button:has-text("Delete")');
+    await page.waitForSelector('.toast.undo'); await page.click('.toast.undo a');
+    await page.waitForSelector('.trash-row');
+    t.check(/Journal entry/.test(await page.textContent('.trash-row')) && /30 days left/.test(await page.textContent('.trash-row')), 'TRASH the Trash page lists it with the days left');
+    await page.click('.trash-row button:has-text("Restore")'); await page.waitForSelector('text=The trash is empty');
+    t.eq((await API(page, 'GET', '/api/journal')).body.entries.length, 1, 'TRASH Restore puts the journal entry back');
+    await t.go(page, 'settings', 'a:has-text("Open the trash")'); t.check(true, 'TRASH Personalisation links to the trash');
+    t.eq(t.errors(page), [], 'TRASH no console errors');
+  }
+
 });

@@ -113,7 +113,7 @@ export function taskForm(t, subject, reload, day) {
     if (t) await api.put('/api/tasks/' + t.id, body); else await api.post('/api/tasks', body);
     toast(t ? 'Task updated.' : 'Task added.'); reload();
   }, { submit: t ? 'Save task' : 'Add task' });
-  if (t) { const f = document.querySelector('.modal form .row:last-child'); if (f) f.prepend(h('button', { type: 'button', class: 'btn danger', style: { marginRight: 'auto' }, onclick: async () => { if (await confirmDialog('Delete task?', '"' + t.title + '" will be removed.')) { await act(null, async () => { await api.del('/api/tasks/' + t.id); close(); reload(); }, 'Task deleted.'); } } }, 'Delete')); }
+  if (t) { const f = document.querySelector('.modal form .row:last-child'); if (f) f.prepend(h('button', { type: 'button', class: 'btn danger', style: { marginRight: 'auto' }, onclick: async () => { if (await confirmDialog('Delete task?', '"' + t.title + '" moves to the trash, where it stays for 30 days.')) { await act(null, async () => { await api.del('/api/tasks/' + t.id); close(); reload(); }, 'Task deleted.'); } } }, 'Delete')); }
 }
 async function eventDetail(it, reload) {
   const body = h('div', { class: 'stack' }, h('p', null, h('b', null, it.title)), h('p', { class: 'muted' }, niceDay(it.day) + (it.start ? ', ' + it.start + (it.end ? '-' + it.end : '') : '') + (it.subject ? ' - ' + it.subject : '')),

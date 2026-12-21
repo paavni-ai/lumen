@@ -785,3 +785,10 @@ a.subcard:hover,.badge:hover,.emblem:hover:not(.lock),.bgpick:hover:not(.lock){t
 .sc-light.c0{fill:#ffb3cf}.sc-light.c1{fill:#ffd36b}.sc-light.c2{fill:#a9cdf5}.sc-light.c3{fill:#a6e0c6}
 @keyframes scLight{0%,100%{opacity:.55}50%{opacity:1}}
 .sc-light{animation:scLight 4.4s ease-in-out infinite}
+
+/* ===== trash ===== */
+.trash-list{list-style:none;margin:0;padding:0;display:grid;gap:8px}
+.trash-row{display:flex;gap:12px;align-items:center;padding:12px 14px;border-radius:14px;border:1px solid var(--line);background:var(--surface)}
+.trash-title{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.toast.undo{display:flex;gap:12px;align-items:center}
+.toast.undo a{color:inherit}

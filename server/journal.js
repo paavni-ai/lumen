@@ -51,6 +51,6 @@ module.exports = function mount(api, H) {
     run("UPDATE journal_entries SET subject_id=?, day=?, kind=?, body=?, updated_at=datetime('now') WHERE id=?", f.subject_id, f.day, f.kind, f.body, e.id);
     res.json({ entry: out(get('SELECT j.*, s.name AS subject FROM journal_entries j LEFT JOIN subjects s ON s.id=j.subject_id WHERE j.id=?', e.id)) });
   });
-  api.delete('/journal/:id', (req, res) => { const e = own(H, 'journal_entries', req, res, 'Entry'); if (!e) return; run('DELETE FROM journal_entries WHERE id=?', e.id); res.json({ ok: true }); });
+  api.delete('/journal/:id', (req, res) => { const e = own(H, 'journal_entries', req, res, 'Entry'); if (!e) return; const trash = require('./trash').toTrash(req.user.id, 'journal', e); run('DELETE FROM journal_entries WHERE id=?', e.id); res.json({ ok: true, trash }); });
 };
 module.exports.KINDS = KINDS;

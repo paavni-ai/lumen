@@ -82,6 +82,7 @@ const VIEWS = {
   quests: ['home', () => import('./views/quests.js').then((m) => m.questsView())],
   play: ['play', (p) => import('./views/play.js').then((m) => m.playView(p))],
   session: ['home', () => import('./views/session.js').then((m) => m.sessionView())],
+  trash: ['personal', () => import('./views/trash.js').then((m) => m.trashView())],
   print: ['studio', (p) => import('./views/print.js').then((m) => m.printView(p))],
   goals: ['academics', () => import('./views/goals.js').then((m) => m.goalsView())],
   checkin: ['personal', () => import('./views/checkin.js').then((m) => m.checkinView())],
