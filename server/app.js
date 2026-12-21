@@ -105,6 +105,8 @@ require('./calfeed').mount(api, H);
 require('./cardsio').mount(api, H);
 require('./countdown').mount(api, H);
 require('./trash').mount(api, H);
+require('./studyplan').mount(api, H);
+require('./images').mount(api, H);
 api.put('/prefs', (req, res) => {
   const cur = parse(get('SELECT prefs FROM profiles WHERE user_id=?', req.user.id)?.prefs, {}), b = req.body || {}, nx = { ...cur };
   if ('notify' in b) nx.notify = !!b.notify;

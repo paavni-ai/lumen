@@ -87,4 +87,35 @@ run('study', async (t) => {
     t.eq(t.errors(page), [], 'ADDON no console errors');
   }
 
+  // ---------------------------------------------------------------- Exam study plan (on the countdown page)
+  {
+    const page = await t.page(); await t.signup(page, 'plan@example.com');
+    const s = (await API(page, 'POST', '/api/subjects', { name: 'Maths' })).body.subject;
+    await API(page, 'PUT', '/api/subjects/' + s.id, { exam_date: plus(9) });
+    for (const n of ['Algebra', 'Calculus', 'Statistics']) await API(page, 'POST', '/api/subjects/' + s.id + '/topics', { name: n });
+    await API(page, 'POST', '/api/subjects/' + s.id + '/links', { topic: 'Calculus', requires: 'Algebra' });
+    await page.reload(); await page.goto(t.env.base + '/#/academics/' + s.id + '/countdown'); await page.waitForSelector('button:has-text("Plan my study")');
+    await page.click('button:has-text("Plan my study")'); await page.waitForSelector('.modal .plan-days');
+    const txt = await page.textContent('.modal');
+    t.check(/3 topics over 7 study days/.test(txt) && /Light review/.test(txt), 'PLAN the preview shows topics, study days and a light review day');
+    const names = await page.$$eval('.modal .plan-days li span', (x) => x.map((y) => y.textContent));
+    t.check(names.indexOf('Algebra') < names.indexOf('Calculus'), 'PLAN the prerequisite (Algebra) is planned before Calculus');
+    t.eq((await API(page, 'GET', '/api/tasks')).body.tasks.length, 0, 'PLAN nothing is saved while previewing');
+    await page.click('.modal button:has-text("Add to my planner")'); await page.waitForSelector('text=study tasks done');
+    t.check(/0 of 4 study tasks done/.test(await t.text(page, 'main')), 'PLAN the plan is added: 3 topics + a light review');
+    const tasks = (await API(page, 'GET', '/api/tasks')).body.tasks;
+    t.eq(tasks.filter((x) => x.kind === 'revision').length, 4, 'PLAN four revision tasks are in the Planner');
+    // miss a day: make the first task overdue; the page offers a kind re-plan
+    require('../server/db').run('UPDATE tasks SET due_date=? WHERE id=?', plus(-1), tasks.find((x) => x.title === 'Study: Algebra').id);
+    await page.reload(); await page.waitForSelector('text=Missed a day?');
+    t.check(/1 overdue/.test(await t.text(page, 'main')), 'PLAN a missed day is shown as overdue, kindly');
+    await page.click('button:has-text("Re-plan from tomorrow")'); await page.waitForSelector('.modal .plan-days');
+    await page.click('.modal button:has-text("Replace my plan")'); await page.waitForFunction(() => !/overdue/.test(document.querySelector('main').innerText));
+    t.eq((await API(page, 'GET', '/api/subjects/' + s.id + '/study-plan')).body.overdue, 0, 'PLAN re-planning spreads everything over the days left');
+    await page.click('button:has-text("Remove plan")'); await page.waitForSelector('.modal'); await page.click('.modal button:has-text("Remove plan")');
+    await page.waitForSelector('button:has-text("Plan my study")');
+    t.eq((await API(page, 'GET', '/api/tasks')).body.tasks.length, 0, 'PLAN removing the plan clears its tasks');
+    t.eq(t.errors(page), [], 'PLAN no console errors');
+  }
+
 });
