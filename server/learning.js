@@ -4,6 +4,7 @@ const T = require('./twin');
 const srs = require('./srs');
 const G = require('./game');
 
+const { hasCloze, clozeFilled, clozeAnswers } = require('./util');
 module.exports = function mount(api, H) {
   const { wrap, bad, str, num, parse, ownSubject } = H;
   const tz = (req) => req.tz || 0;
@@ -22,7 +23,10 @@ module.exports = function mount(api, H) {
     res.json({ decks: all("SELECT deck AS name, COUNT(*) AS n FROM flashcards WHERE user_id=? AND subject_id=? AND deck IS NOT NULL GROUP BY deck COLLATE NOCASE ORDER BY deck", req.user.id, s.id), cards, counts: { total: cards.length, due: cards.filter((c) => c.last_reviewed && c.due_at <= t).length, fresh: cards.filter((c) => !c.last_reviewed).length, struggling: cards.filter((c) => c.lapses >= 2).length }, today: t });
   });
   function cardFields(b) {
-    const front = str(b.front, 1000), back = str(b.back, 2000);
+    const front = str(b.front, 1000); let back = str(b.back, 2000);
+    // fill-in-the-blank: "The {{mitochondria}} makes ATP" needs no separate answer (the full sentence becomes the back)
+    if (front && !back && hasCloze(front)) back = clozeFilled(front).slice(0, 2000);
+    if (hasCloze(front) && !clozeAnswers(front).length) return { error: 'A blank cannot be empty: write the answer inside {{ }}.' };
     if (!front || !back) return { error: 'Both the question and the answer are needed.' };
     const diff = ['easy', 'medium', 'hard'].includes(b.difficulty) ? b.difficulty : 'medium';
     return { front, back, topic: str(b.topic, 120) || null, difficulty: diff, deck: str(b.deck, 60) || null };

@@ -125,3 +125,27 @@ test('mistake quiz: honest refusal when there is not enough to make options', as
   const r = await a.post('/api/quiz/start', { mode: 'mistakes', subject_id: s.id });
   assert.equal(r.status, 422); assert.match(r.body.error, /at least 3 other corrections/);
 });
+
+test('fill-in-the-blank cards: back is optional; the blank is never given away in quiz prompts, the vault or search', async () => {
+  const a = client(env.base); await a.post('/api/auth/register', { name: 'CZ', email: 'cz@example.com', password: 'password123' });
+  const s = (await a.post('/api/subjects', { name: 'Bio' })).body.subject;
+  const mk = async (front, back) => a.post('/api/subjects/' + s.id + '/flashcards', back === undefined ? { front } : { front, back });
+  const c1 = await mk('The {{mitochondria}} makes ATP');
+  assert.equal(c1.status, 201); assert.equal(c1.body.card.back, 'The mitochondria makes ATP', 'the full sentence becomes the back');
+  await mk('Plants make food by {{photosynthesis}}'); await mk('DNA is copied in {{replication}}'); await mk('Water crosses membranes by {{osmosis}}');
+  assert.equal((await mk('An empty blank {{ }}')).status, 400);
+  assert.equal((await mk('No blank and no back')).status, 400);
+  const qz = (await a.post('/api/quiz/start', { mode: 'quick', subject_id: s.id })).body.quiz;
+  assert.equal(qz.total, 4);
+  for (const q of qz.questions) {
+    assert.ok(q.prompt.includes('_____') && !/\{\{|mitochondria|photosynthesis|replication|osmosis/.test(q.prompt), 'prompt is blanked: ' + q.prompt);
+    assert.deepEqual([...q.options].sort(), ['mitochondria', 'osmosis', 'photosynthesis', 'replication'], 'options are the blanks of the other cards');
+  }
+  const q0 = qz.questions[0], want = ['mitochondria', 'photosynthesis', 'replication', 'osmosis'].find((w) => new RegExp(w === 'mitochondria' ? 'makes ATP' : w === 'photosynthesis' ? 'Plants' : w === 'replication' ? 'DNA' : 'Water').test(q0.prompt));
+  const r = (await a.post('/api/quiz/' + qz.id + '/answer', { qid: q0.id, choice: q0.options.indexOf(want) })).body;
+  assert.equal(r.correct, true); assert.ok(r.explanation.includes(want), 'the full sentence is shown after answering');
+  const vault = JSON.stringify((await a.get('/api/subjects/' + s.id + '/vault')).body);
+  assert.ok(vault.includes('The _____ makes ATP') && !vault.includes('mitochondria'), 'the vault shows the blanked front');
+  const found = (await a.get('/api/search?q=makes ATP')).body.results.find((x) => x.type === 'card');
+  assert.equal(found.title, 'The _____ makes ATP');
+});

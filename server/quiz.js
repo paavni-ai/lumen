@@ -3,6 +3,7 @@
 // faked. Fun layer only: a small, capped XP award per finished quiz; nothing here touches grades, mastery or SRS.
 const { get, all, run } = require('./db');
 const G = require('./game');
+const { hasCloze, clozeBlank, clozeFilled, clozeAnswers } = require('./util');
 
 const MODES = {
   quick: { size: 10, label: 'Quick quiz' },
@@ -22,11 +23,17 @@ function buildPool(uid, subjectId, topic, seed) {
   const cards = all('SELECT id, subject_id, topic, front, back FROM flashcards WHERE ' + where.join(' AND '), ...args).filter((c) => clean(c.front) && clean(c.back));
   const backs = [...new Set(all('SELECT back FROM flashcards WHERE user_id=?' + (subjectId ? ' AND subject_id=?' : ''), ...(subjectId ? [uid, subjectId] : [uid])).map((c) => clean(c.back, 160)).filter(Boolean))];
   const qs = [];
-  if (backs.length >= MIN_POOL) for (const c of cards) {
-    const right = clean(c.back, 160), wrong = shuffle(backs.filter((b) => b.toLowerCase() !== right.toLowerCase()), seed + c.id).slice(0, 3);
+  // fill-in-the-blank cards: the prompt shows blanks, the right option is what goes in them, wrong options are other cards' blanks
+  const blanks = [...new Set(all('SELECT front FROM flashcards WHERE user_id=?' + (subjectId ? ' AND subject_id=?' : ''), ...(subjectId ? [uid, subjectId] : [uid])).flatMap((c) => (hasCloze(c.front) ? [clean(clozeAnswers(c.front).join(' / '), 160)] : [])))];
+  for (const c of cards) {
+    const cloze = hasCloze(c.front);
+    const right = cloze ? clean(clozeAnswers(c.front).join(' / '), 160) : clean(c.back, 160);
+    const source = cloze && blanks.length >= MIN_POOL ? blanks : backs;
+    if (source.length < MIN_POOL && backs.length < MIN_POOL) continue;
+    const wrong = shuffle((source.length >= MIN_POOL ? source : backs).filter((b) => b.toLowerCase() !== right.toLowerCase()), seed + c.id).slice(0, 3);
     if (wrong.length < 3) continue;
     const options = shuffle([right, ...wrong], seed * 7 + c.id);
-    qs.push({ id: 'c' + c.id, prompt: clean(c.front), options, answer: options.indexOf(right), topic: c.topic || null, source: 'card', explanation: null });
+    qs.push({ id: 'c' + c.id, prompt: clean(cloze ? clozeBlank(c.front) : c.front), options, answer: options.indexOf(right), topic: c.topic || null, source: 'card', explanation: cloze ? clean(clozeFilled(c.front), 400) : null });
   }
   const bq = all("SELECT id, stem, options, answer, topic, explanation FROM bank_questions WHERE type='mcq' AND " + where.join(' AND '), ...args);
   for (const q of bq) {

@@ -1,4 +1,6 @@
 import { h, icon, api, S, live, pageHead, section, tile, badge, niceDay, formModal, toast, act, emptyState, subjectOptions, field, todayStr, confirmDialog, modal, query, setQuery, tabsBar, subjectName, safeFragment, ago, clear } from '../kit.js';
+import { studyMode, clozeBlank, hasCloze } from './study.js';
+import { rich } from '../rich.js';
 import { readAloudButton } from '../speak.js';
 import { lumiDressed } from '../companion.js';
 import { confetti } from '../fx.js';
@@ -102,7 +104,7 @@ function cardsTab(subject) {
   let deck = '', mode = 'browse';
   return live(async () => ({ fc: await api.get('/api/subjects/' + subject + '/flashcards'), q: await api.get('/api/subjects/' + subject + '/flashcards/queue' + (deck ? '?deck=' + encodeURIComponent(deck) : '')) }), ({ fc, q }, reload) => {
     const cardForm = (c) => formModal(c ? 'Edit card' : 'New flashcard', [
-      { key: 'front', label: 'Front (question)', type: 'textarea', rows: 3, value: c ? c.front : '', required: true, max: 1000 }, { key: 'back', label: 'Back (answer)', type: 'textarea', rows: 4, value: c ? c.back : '', required: true, max: 2000 },
+      { key: 'front', label: 'Front (question)', type: 'textarea', rows: 3, value: c ? c.front : '', required: true, max: 1000, hint: 'Fill-in-the-blank: wrap the answer in double braces, like The {{mitochondria}} makes ATP. Then the back is optional.' }, { key: 'back', label: 'Back (answer)', type: 'textarea', rows: 4, value: c ? c.back : '', max: 2000 },
       { key: 'topic', label: 'Topic', type: 'text', value: c ? c.topic || '' : '', max: 120 }, { key: 'deck', label: 'Deck', type: 'text', value: c ? c.deck || '' : deck, max: 60, hint: 'Optional grouping, like "Chapter 3".' },
       { key: 'difficulty', label: 'Difficulty', type: 'select', value: c ? c.difficulty : 'medium', options: [['easy', 'Easy'], ['medium', 'Medium'], ['hard', 'Hard']] }],
       async (v) => { if (c) await api.put('/api/flashcards/' + c.id, v); else await api.post('/api/subjects/' + subject + '/flashcards', v); toast(c ? 'Card updated.' : 'Card added.'); reload(); });
@@ -119,38 +121,10 @@ function cardsTab(subject) {
         counts.total ? h('a', { class: 'btn sm ghost', href: '/api/subjects/' + subject + '/flashcards/export.csv' + (deck ? '?deck=' + encodeURIComponent(deck) : ''), download: '' }, icon('download', 15), 'Export CSV' + (deck ? ' (this deck)' : '')) : null,
         counts.total ? h('a', { class: 'btn sm ghost', href: '#/print/cards/' + subject }, 'Print cards') : null,
         counts.total ? h('a', { class: 'btn sm ghost', href: '#/print/cards/' + subject + '?fold=1' }, 'Fold-and-quiz sheet') : null),
-      cards.length ? section('Cards', h('div', null, cards.map((c) => h('div', { class: 'cardrow' }, h('div', { class: 'grow' }, h('b', null, c.front), h('div', { class: 'cardback' }, c.back), h('div', { class: 'minirow', style: { marginTop: '6px' } }, c.topic ? badge(c.topic) : null, c.deck ? badge(c.deck, 'info') : null, badge(!c.last_reviewed ? 'New' : c.due_at <= fc.today ? 'Due now' : 'Due ' + niceDay(c.due_at), c.last_reviewed && c.due_at <= fc.today ? 'warn' : ''), c.lapses ? badge('Forgot ' + c.lapses + 'x', 'bad') : null)),
+      cards.length ? section('Cards', h('div', null, cards.map((c) => h('div', { class: 'cardrow' }, h('div', { class: 'grow' }, h('b', null, rich(clozeBlank(c.front))), hasCloze(c.front) ? h('span', { class: 'pill', style: { marginLeft: '6px' } }, 'Fill in the blank') : null, h('div', { class: 'cardback' }, rich(c.back)), h('div', { class: 'minirow', style: { marginTop: '6px' } }, c.topic ? badge(c.topic) : null, c.deck ? badge(c.deck, 'info') : null, badge(!c.last_reviewed ? 'New' : c.due_at <= fc.today ? 'Due now' : 'Due ' + niceDay(c.due_at), c.last_reviewed && c.due_at <= fc.today ? 'warn' : ''), c.lapses ? badge('Forgot ' + c.lapses + 'x', 'bad') : null)),
         h('button', { class: 'iconbtn', 'aria-label': 'Edit card', onclick: () => cardForm(c) }, icon('edit', 16)), h('button', { class: 'iconbtn', 'aria-label': 'Delete card', onclick: async () => { if (await confirmDialog('Delete card?', 'It moves to the trash for 30 days. Restoring it brings its review history back.')) await act(null, async () => { await api.del('/api/flashcards/' + c.id); reload(); }, 'Card deleted.'); } }, icon('trash', 16)))))) : emptyState('cards', counts.total ? 'No cards in this deck' : 'No flashcards yet', 'Write a question on the front and the answer on the back. Cards you forget come back sooner; cards you know come back later.', h('button', { class: 'btn', onclick: () => cardForm(null) }, 'Add your first card')));
   });
 }
-function studyMode(queue, done) {
-  let i = 0, shown = false, again = 0, good = 0;
-  const box = h('div', { class: 'stack', style: { gap: '16px' } });
-  const keys = (e) => { if (!box.isConnected) return; if (e.target.closest('input,textarea,select')) return; if (e.key === ' ') { e.preventDefault(); if (!shown) { shown = true; draw(); } } else if (shown && ['1', '2', '3', '4'].includes(e.key)) rate(Number(e.key) - 1); };
-  document.addEventListener('keydown', keys); onLeave(() => document.removeEventListener('keydown', keys));
-  async function rate(r) { const c = queue[i]; try { await api.post('/api/flashcards/' + c.id + '/review', { rating: r }); r < 2 ? again++ : good++; i++; shown = false; draw(); } catch (e) { toast(e.message, true); } }
-  function draw() {
-    if (i >= queue.length) {
-      // a small, kind celebration: Lumi cheers, stars for how much was remembered (never a telling-off)
-      const pct = queue.length ? good / queue.length : 0, stars = pct >= 0.9 ? 3 : pct >= 0.6 ? 2 : 1;
-      const lumi = lumiDressed(); lumi.setAttribute('class', 'lumi');
-      const cheer = h('div', { class: 'done-lumi', 'data-mood': 'celebrate', 'aria-hidden': 'true' }, lumi);
-      box.replaceChildren(h('div', { class: 'card stack done-card', style: { textAlign: 'center', alignItems: 'center' } }, cheer,
-        h('div', { class: 'q-stars', role: 'img', 'aria-label': stars + ' of 3 stars' }, [1, 2, 3].map((k) => h('span', { class: 'q-star' + (k <= stars ? ' on' : ''), 'aria-hidden': 'true', style: { '--i': k } }, '\u2605'))),
-        h('h2', { style: { margin: 0 } }, stars === 3 ? 'Brilliant round!' : stars === 2 ? 'Nice work!' : 'Round done - well done for showing up!'),
-        h('p', { class: 'muted', style: { margin: 0 } }, good + ' remembered, ' + again + ' to see again soon. Cards you rated Again will return sooner.'),
-        h('button', { class: 'btn', onclick: done }, 'Back to cards')));
-      setTimeout(() => confetti(cheer, { count: stars * 12 }), 120);
-      return;
-    }
-    const c = queue[i];
-    box.replaceChildren(h('div', { class: 'row between' }, h('span', { class: 'muted' }, 'Card ' + (i + 1) + ' of ' + queue.length + (c.topic ? ' - ' + c.topic : '')), h('div', { class: 'row', style: { gap: '6px' } }, readAloudButton(() => (shown ? c.back : c.front)), h('button', { class: 'btn sm ghost', onclick: done }, 'End session'))),
-      h('div', { class: 'fc', role: shown ? null : 'button', tabindex: shown ? null : '0', 'aria-label': shown ? null : 'Show answer', onclick: () => { if (!shown) { shown = true; draw(); } }, onkeydown: (e) => { if (!shown && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); shown = true; draw(); } } }, h('div', { class: shown ? 'fc-back fc-turn' : 'fc-front' }, h('div', { style: { whiteSpace: 'pre-wrap' } }, shown ? c.back : c.front))),
-      shown ? h('div', { class: 'ratings' }, RATE.map(([r, l, d, tone], k) => h('button', { class: 'rate ' + tone, onclick: () => rate(r) }, h('span', null, l), h('small', null, d + ' (' + (k + 1) + ')')))) : h('div', { class: 'row', style: { justifyContent: 'center' } }, h('button', { class: 'btn', onclick: () => { shown = true; draw(); } }, 'Show answer'), h('span', { class: 'muted small' }, 'or press ', h('kbd', null, 'Space'))));
-  }
-  draw(); return box;
-}
-
 /* ---------- Formulas, vocabulary, study guides ---------- */
 function referenceTab(subject) {
   if (!subject) return emptyState('book', 'Choose a subject', 'Formulas and guides belong to a subject.');

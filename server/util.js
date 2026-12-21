@@ -35,4 +35,10 @@ function storedPath(p) {
   return abs;
 }
 const toStored = (abs) => { const config = require('./config'); const rel = path.relative(path.resolve(config.dataDir), path.resolve(abs)); return rel.startsWith('..') || path.isAbsolute(rel) ? abs : rel.split(path.sep).join('/'); };
-module.exports = { storedPath, toStored, isDate, isTime, isColor, COLORS, linkSubject, own, wordCount };
+// Fill-in-the-blank cards: the front may contain {{answer}} parts. Never show the raw front where it would give the answer away.
+const CLOZE = /\{\{([^{}]{1,200})\}\}/g;
+const hasCloze = (s) => /\{\{[^{}]{1,200}\}\}/.test(String(s || ''));
+const clozeBlank = (s) => String(s || '').replace(CLOZE, '_____');
+const clozeFilled = (s) => String(s || '').replace(CLOZE, '$1');
+const clozeAnswers = (s) => [...String(s || '').matchAll(CLOZE)].map((m) => m[1].trim()).filter(Boolean);
+module.exports = { hasCloze, clozeBlank, clozeFilled, clozeAnswers, storedPath, toStored, isDate, isTime, isColor, COLORS, linkSubject, own, wordCount };

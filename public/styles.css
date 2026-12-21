@@ -805,3 +805,16 @@ html[data-font=easy]{--sans:Verdana,"Trebuchet MS",Tahoma,Arial,sans-serif;--ser
 html[data-font=easy] body{letter-spacing:.03em;word-spacing:.1em}
 html[data-font=easy] :is(h1,h2,h3,.stat,.q-final,.cd-num){letter-spacing:.01em}
 .readaloud[aria-pressed=true]{background:var(--accent-soft);color:var(--accent-deep)}
+
+/* ===== flashcard study: typed answers and fill-in-the-blank ===== */
+.fc-text{white-space:pre-wrap;overflow-wrap:anywhere}
+.cloze-blank{letter-spacing:.08em;color:var(--accent-deep);font-weight:700}
+.cloze-ans{background:#dff6ea;color:#14532d;border-radius:6px;padding:0 6px}
+.cloze-ans.miss{background:#ffe3e8;color:#7f1d33}
+[data-theme=dark] .cloze-ans{background:#173b2c;color:#a7f0cc}[data-theme=dark] .cloze-ans.miss{background:#3d1c27;color:#f6b6c5}
+.fc-input{width:min(460px,100%);margin:0 auto;display:block;text-align:center;font-size:1.1rem;padding:12px 14px}
+.fc-input.inline{display:inline-block;width:auto;margin:0 4px;padding:4px 8px;font:inherit;text-align:center;border-radius:10px}
+.fc-verdict{padding:12px 14px;border-radius:14px;text-align:center}
+.fc-verdict.ok{background:#dff6ea;color:#14532d}.fc-verdict.no{background:#ffe3e8;color:#7f1d33}
+[data-theme=dark] .fc-verdict.ok{background:#173b2c;color:#a7f0cc}[data-theme=dark] .fc-verdict.no{background:#3d1c27;color:#f6b6c5}
+.rate.suggested{outline:3px solid var(--accent);outline-offset:2px}

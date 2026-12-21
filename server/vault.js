@@ -41,7 +41,7 @@ function mount(api, H) {
     const topics = all('SELECT id, name, done, archived FROM topics WHERE user_id=? AND subject_id=? ORDER BY archived, sort, id', u, sid);
     const items = [
       ...all('SELECT id, title, topic_id, words, updated_at FROM notes WHERE user_id=? AND subject_id=?', u, sid).map((r) => ({ type: 'notes', id: r.id, title: r.title, topic_id: r.topic_id, meta: { words: r.words, updated_at: r.updated_at } })),
-      ...all('SELECT id, front, topic, deck, due_at, last_reviewed FROM flashcards WHERE user_id=? AND subject_id=?', u, sid).map((r) => ({ type: 'cards', id: r.id, title: r.front, label: r.topic, meta: { deck: r.deck, reviewed: !!r.last_reviewed } })),
+      ...all('SELECT id, front, topic, deck, due_at, last_reviewed FROM flashcards WHERE user_id=? AND subject_id=?', u, sid).map((r) => ({ type: 'cards', id: r.id, title: require('./util').clozeBlank(r.front), label: r.topic, meta: { deck: r.deck, reviewed: !!r.last_reviewed } })),
       ...all('SELECT id, filename, title, topic_id, ftype, size FROM documents WHERE user_id=? AND subject_id=?', u, sid).map((r) => ({ type: 'resources', id: r.id, title: r.title || r.filename, topic_id: r.topic_id, meta: { ftype: r.ftype, size: r.size } })),
       ...all('SELECT id, stem, topic, type, marks FROM bank_questions WHERE user_id=? AND subject_id=?', u, sid).map((r) => ({ type: 'questions', id: r.id, title: r.stem, label: r.topic, meta: { qtype: r.type, marks: r.marks } })),
       ...all('SELECT id, question, topic, topic_id, resolved FROM mistakes WHERE user_id=? AND subject_id=?', u, sid).map((r) => ({ type: 'mistakes', id: r.id, title: r.question, topic_id: r.topic_id, label: r.topic, meta: { resolved: !!r.resolved } })),
