@@ -33,6 +33,7 @@ const bad = (res, msg, code = 400) => res.status(code).json({ error: msg });
 const str = (v, max = 300) => (typeof v === 'string' ? v.trim().slice(0, max) : '');
 const num = (v) => (v === '' || v === null || v === undefined || isNaN(Number(v)) ? null : Number(v));
 const isDate = (v) => typeof v === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v) && !isNaN(Date.parse(v));
+const WORLDS = ['none', 'wizard', 'quest', 'crown', 'scouts', 'sorcery', 'regency', 'cafe', 'precinct'];   // original genre worlds (public/js/worlds.js)
 const THEMES = ['lavender', 'pink', 'blue', 'mint', 'peach', 'butter', 'minimal', 'dark', 'auto'];   // auto = follow the device (lavender / dark)
 const parse = (s, d) => { try { return JSON.parse(s); } catch { return d; } };
 
@@ -107,7 +108,19 @@ api.put('/prefs', (req, res) => {
   const cur = parse(get('SELECT prefs FROM profiles WHERE user_id=?', req.user.id)?.prefs, {}), b = req.body || {}, nx = { ...cur };
   if ('notify' in b) nx.notify = !!b.notify;
   if ('lead_days' in b) { const n = Number(b.lead_days); if (!(Number.isInteger(n) && n >= 0 && n <= 14)) return bad(res, 'Reminder lead time is 0 to 14 days.'); nx.lead_days = n; }
-  if ('accent' in b && b.accent !== null && !/^#[0-9a-fA-F]{6}$/.test(b.accent)) return bad(res, 'Pick a valid accent colour.');   // validated here, written after every check passes
+  if ('accent' in b && b.accent !== null && !/^#[0-9a-fA-F]{6}$/.test(b.accent)) return bad(res, 'Pick a valid accent colour.');
+  // special worlds (original genre themes), daily motivation card, reading comfort
+  if ('world' in b) { if (!WORLDS.includes(b.world)) return bad(res, 'Unknown world.'); nx.world = b.world; }
+  if ('motivation' in b) nx.motivation = !!b.motivation;
+  if ('reading' in b) {
+    const r = b.reading;
+    if (!r || typeof r !== 'object' || Array.isArray(r) || Object.keys(r).some((k) => !['size', 'spacing', 'font'].includes(k))) return bad(res, 'Invalid reading settings.');
+    const out = { ...(cur.reading || {}) };
+    if ('size' in r) { if (!['s', 'm', 'l', 'xl'].includes(r.size)) return bad(res, 'Invalid text size.'); out.size = r.size; }
+    if ('spacing' in r) { if (!['normal', 'relaxed', 'wide'].includes(r.spacing)) return bad(res, 'Invalid line spacing.'); out.spacing = r.spacing; }
+    if ('font' in r) { if (!['default', 'easy'].includes(r.font)) return bad(res, 'Invalid font.'); out.font = r.font; }
+    nx.reading = out;
+  }   // validated here, written after every check passes
   if ('widgets' in b) {
     // FR-HOME-06 / FR-PREF-04: {} resets to the default; otherwise only known widget ids, no duplicates.
     const WIDGET_IDS = ['agenda', 'coming', 'subjects', 'recent', 'quests', 'week', 'goals', 'shortcuts'];

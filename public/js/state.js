@@ -10,6 +10,11 @@ export function applyTheme() {
   const dark = window.matchMedia && matchMedia('(prefers-color-scheme: dark)').matches;
   r.dataset.theme = chosen === 'auto' ? (dark ? 'dark' : 'lavender') : chosen;
   r.dataset.themeChoice = chosen;
+  let prefs = {}; try { prefs = JSON.parse((S.profile && S.profile.prefs) || '{}') || {}; } catch { prefs = {}; }
+  S.prefs = prefs;
+  const rd = prefs.reading || {};
+  r.dataset.textSize = rd.size || 'm'; r.dataset.lineSpacing = rd.spacing || 'normal'; r.dataset.font = rd.font || 'default';
+  if (prefs.world && prefs.world !== 'none') r.dataset.world = prefs.world; else delete r.dataset.world;
   const a = S.profile && S.profile.accent;
   if (a && /^#[0-9a-fA-F]{6}$/.test(a)) {
     r.style.setProperty('--accent', a); r.style.setProperty('--accent-soft', 'color-mix(in srgb, ' + a + ' 15%, var(--surface))');

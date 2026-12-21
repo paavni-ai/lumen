@@ -77,7 +77,7 @@ const VIEWS = {
   planner: ['planner', (p) => import('./views/planner.js').then((m) => m.plannerView(p))],
   performance: ['performance', (p) => import('./views/performance.js').then((m) => m.performanceView(p))],
   library: ['library', (p) => import('./views/library.js').then((m) => m.libraryView(p))],
-  focus: ['focus', () => import('./views/focus.js').then((m) => m.focusView())],
+  focus: ['focus', (p) => (p[0] === 'flight' ? import('./views/flight.js').then((m) => m.flightView(p.slice(1))) : import('./views/focus.js').then((m) => m.focusView()))],
   settings: ['personal', () => import('./views/personalise.js').then((m) => m.personaliseView())],
   quests: ['home', () => import('./views/quests.js').then((m) => m.questsView())],
   play: ['play', (p) => import('./views/play.js').then((m) => m.playView(p))],
