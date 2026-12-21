@@ -7,6 +7,7 @@ import { companionNode, companionRoute, companionEnabled } from './companion.js'
 import { openSearch, installSearchShortcut } from './search.js';
 import { installShortcuts, showShortcuts } from './shortcuts.js';
 import { installReminders } from './reminders.js';
+import { applyWorldExtras } from './worldfx.js';
 import { authView } from './views/auth.js';
 import { onboardingView } from './views/onboarding.js';
 
@@ -65,7 +66,7 @@ function shell(active, content) {
     h('div', { class: 'row' }, h('div', { id: 'compslot-m' }), h('div', { id: 'xpchip-m' }), h('button', { class: 'iconbtn', type: 'button', 'aria-label': 'Search everything', onclick: () => openSearch() }, icon('search', 20)), h('button', { class: 'iconbtn bellbtn', 'aria-label': 'Reminders', onclick: openNotifications }, icon('alert', 20), h('span', { class: 'bell-n hidden' }))));
   const bar = h('nav', { class: 'tabbar', 'aria-label': 'Main' }, MOBILE.map((k) => { const x = DEPTS[k]; return h('a', { href: x.href, class: k === active ? 'on' : '', 'aria-current': k === active ? 'page' : null, style: { '--dept': x.color, '--dept-soft': x.soft } }, icon(x.icon, 21), x.label.replace('Academic ', '').replace('Study ', 'Study').split(' ')[0]); }),
     h('button', { class: 'tabmore', type: 'button', 'aria-haspopup': 'dialog', onclick: moreSheet, 'aria-label': 'More departments' }, icon('menu', 21), 'More'));
-  return h('div', { class: 'shell', style: { '--dept': d.color, '--dept-soft': d.soft } }, h('a', { class: 'skip', href: '#main', onclick: (e) => { e.preventDefault(); const m = document.getElementById('main'); m.setAttribute('tabindex', '-1'); m.focus(); } }, 'Skip to content'), side, h('div', { class: 'content' }, top, h('main', { class: 'main', id: 'main' }, content)), bar);
+  return h('div', { class: 'shell', style: { '--dept': d.color, '--dept-soft': d.soft } }, h('a', { class: 'skip', href: '#main', onclick: (e) => { e.preventDefault(); const m = document.getElementById('main'); m.setAttribute('tabindex', '-1'); m.focus(); } }, 'Skip to content'), side, h('div', { class: 'content' }, top, S.staleServer ? h('div', { class: 'stale-bar', role: 'alert' }, icon('alert', 18), h('div', null, h('b', null, 'Lumen needs a restart. '), 'It was updated, but the server that is running is still the old one, so new features (like worlds, quizzes or the trash) will not work until you restart it. In Terminal: stop Lumen (Ctrl+C in its window), then run ', h('code', null, 'npm start'), '. If it says the port is in use, it tells you the exact command to stop the old one.')) : null, h('main', { class: 'main', id: 'main' }, content)), bar);
 }
 
 // route table: first path segment -> department + lazy view loader
@@ -118,9 +119,10 @@ async function route() {
     let active = 'home', node;
     if (!v) node = h('div', { class: 'empty' }, h('h3', null, 'Page not found'), h('a', { href: '#/' }, 'Back to Home'));
     else { active = v[0]; node = await v[1](parts.slice(1), parts); }
+    if (node && node.classList) node.classList.add('wsheet');   // in a special world every page sits on a frosted sheet over the wallpaper
     app.removeAttribute('aria-busy');
     put(shell(active, node));
-    placeCompanion(key || 'home');
+    placeCompanion(key || 'home'); applyWorldExtras();
     if ((key || 'home') === 'home' && !document.querySelector('.modal')) import('./motivation.js').then((m) => m.showDailyMotivation({ world: S.prefs && S.prefs.world, name: (S.user.name || '').split(' ')[0], quiet: !!(G.summary && G.summary.prefs && G.summary.prefs.quiet) }));
     paintChip(); const chip = document.getElementById('xpchip'), chipM = document.getElementById('xpchip-m');
     if (chipM && G.summary && G.summary.prefs.enabled) chipM.append(h('a', { href: '#/quests', class: 'mchip' }, icon('flame', 14), G.summary.streak.current + ' | Lv ' + G.summary.level.n));

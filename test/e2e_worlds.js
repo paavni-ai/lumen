@@ -116,7 +116,9 @@ run('worlds', async (t) => {
       t.check(r.bodyBare >= 4.5 && r.bodyCard >= 4.5 && r.bodyTint >= 4.5, 'CONTRAST ' + tag + ' body text ' + Math.min(r.bodyBare, r.bodyCard, r.bodyTint).toFixed(2) + ':1 (>= 4.5)');
       t.check(r.mutedBare >= 4.5 && r.mutedCard >= 4.5 && r.mutedTint >= 4.5, 'CONTRAST ' + tag + ' muted text ' + Math.min(r.mutedBare, r.mutedCard, r.mutedTint).toFixed(2) + ':1 (>= 4.5)');
       t.check(r.btn >= 4.5, 'CONTRAST ' + tag + ' .btn text ' + r.btn.toFixed(2) + ':1 (>= 4.5)');
-      t.check(r.scrollWidth === classic.scrollWidth && r.mainW === classic.mainW && r.mainH === classic.mainH, 'LAYOUT ' + tag + ' page size unchanged from Classic (' + r.scrollWidth + 'px wide)');
+      // a world adds a band of wallpaper above the page and a sheet under it, so it may get taller - but never wider
+      if (w === 'none') t.check(r.scrollWidth === classic.scrollWidth && r.mainW === classic.mainW && r.mainH === classic.mainH, 'LAYOUT ' + tag + ' page size unchanged from Classic (' + r.scrollWidth + 'px wide)');
+      else t.check(r.scrollWidth === classic.scrollWidth && r.mainW === classic.mainW && r.mainH >= classic.mainH && r.mainH - classic.mainH <= 420, 'LAYOUT ' + tag + ' same width as Classic, only taller by the wallpaper band (+' + Math.round(r.mainH - classic.mainH) + 'px)');
     }
   }
   // light worlds use white text on the accent; dark uses the theme's dark ink (both pass contrast)

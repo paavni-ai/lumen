@@ -834,3 +834,8 @@ html[data-font=easy] :is(h1,h2,h3,.stat,.q-final,.cd-num){letter-spacing:.01em}
 .card-thumb{width:56px;height:56px;object-fit:cover;border-radius:10px;flex:none;border:1px solid var(--line)}
 .fc-front,.fc-back{flex-direction:column;gap:14px}
 .fc-img{max-width:min(100%,420px);max-height:240px;object-fit:contain;border-radius:14px}
+
+/* the running server is older than the app's screens */
+.stale-bar{display:flex;gap:12px;align-items:flex-start;margin:14px 22px 0;padding:12px 16px;border-radius:14px;background:#fff1c9;color:#5c4300;border:1px solid #e6c65a;line-height:1.5}
+.stale-bar code{background:rgba(0,0,0,.08);padding:1px 6px;border-radius:6px;font-weight:700}
+[data-theme=dark] .stale-bar{background:#4a3d10;color:#ffe9a3;border-color:#7a6418}

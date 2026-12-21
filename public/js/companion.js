@@ -4,6 +4,7 @@
 import { G } from './game.js';
 import { S } from './state.js';
 import { worldAccessory } from './worlds.js';
+import { worldExtra } from './worldfx.js';
 
 const NS = 'http://www.w3.org/2000/svg';
 const LINES = {
@@ -153,12 +154,13 @@ window.addEventListener('lumen:reward', (e) => { if (e.detail && e.detail.levele
 // the active special world adds its own accessory on top (worn instead of the hair-curl star when it sits on the head)
 export function worldDress(svg) {
   const body = svg && svg.querySelector('.l-body'); if (!body) return;
-  body.querySelectorAll('.world-acc').forEach((n) => n.remove());
+  body.querySelectorAll('.world-acc, .world-extra').forEach((n) => n.remove());
   const key = S.prefs && S.prefs.world, markup = key ? worldAccessory(key) : '';
   if (!markup) return;
   const g = document.createElementNS(NS, 'g'); g.setAttribute('class', 'world-acc'); g.innerHTML = markup;   // constant markup from worlds.js
   if (key !== 'scouts') { body.querySelectorAll('.acc-cap').forEach((n) => n.remove()); svg.querySelector('.l-ahoge')?.setAttribute('opacity', '0'); }   // head-wear: one hat at a time, and it covers the hair curl
   body.append(g);
+  const extra = worldExtra(key); if (extra) body.append(extra);   // the world's own little animation (sparkles, lantern, aura, steam...)
 }
 export function lumiDressed() { const s = drawLumi(); dressLumi(s, levelNow()); worldDress(s); return s; }
 // re-dress every Lumi on screen (after the world changes)

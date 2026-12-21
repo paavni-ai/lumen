@@ -25,6 +25,8 @@ export function applyTheme() {
 export async function loadMe() {
   const me = await api.get('/api/me');
   S.user = me.user; S.profile = me.profile; S.ai = me.ai; applyTheme();
+  // the server that answered is older than the screens the browser just loaded (it was not restarted after an update)
+  S.staleServer = !me.build || !!me.build.stale;
   S.subjects = (await api.get('/api/subjects')).subjects;
 }
 export async function reloadSubjects() { S.subjects = (await api.get('/api/subjects')).subjects; }

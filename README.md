@@ -106,3 +106,13 @@ Sign-up requires confirming the learner is 13 or older and has read the privacy 
 - **Pictures**: PNG/JPEG/GIF/WebP in notes (Picture button) and on flashcards; owner-only, checked by content, max 5 MB.
 - **Focus flight** (`#/focus/flight`): choose a destination, tear the boarding pass, study for the flight; landing stamps a passport kept in the browser.
 - **Special worlds** (Personalisation): eight original genre looks (no franchise names, characters or art). **Thought for today**: one original message a day.
+  Each world changes far more than colour: an original collage wallpaper (`public/worlds/<key>.svg`, drawn by `node scripts/make-wallpapers.js`), a redecorated study room, a different Lumi movement with an animated extra, slow drifting shapes and themed confetti. Pages sit on a frosted sheet so text never lies on the wallpaper. Every loop is 2 seconds or slower, and Reduce motion keeps only the still wallpaper.
+
+## If a new feature "does nothing": restart Lumen
+
+The browser loads pages from disk, but the server keeps running the code it started with. After an update, an old server that is still running will silently ignore new settings. Lumen now guards against this:
+
+- The page shows a **"Lumen needs a restart"** banner when the running server is older than the files on disk.
+- `npm start` checks the port **before** it opens the database. If an older Lumen is still running it prints the exact `kill <pid>` command and stops, having changed nothing.
+
+Tests: `test/build.test.js` and `test/e2e_worldfx.js` (174 browser checks for the worlds and the restart guard).

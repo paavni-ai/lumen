@@ -5,7 +5,8 @@ import { educationFields, examFields, prefsFields } from './forms.js';
 import { THEMES } from '../curricula.js';
 import { layoutModal } from '../widgets.js';
 import { calendarFeedCard } from './calfeed.js';
-import { worldsCard } from '../worlds.js';
+import { worldsCard, WORLDS } from '../worlds.js';
+import { applyWorldExtras } from '../worldfx.js';
 import { redressAll } from '../companion.js';
 
 const parse = (v, d) => { if (v && typeof v === 'object') return v; try { return JSON.parse(v || ''); } catch { return d; } };
@@ -67,7 +68,12 @@ export function personaliseView() {
       field('Line spacing', (() => { const s = seg([['normal', 'Normal'], ['relaxed', 'Relaxed'], ['wide', 'Wide']], rd.spacing || 'normal', (v) => saveReading({ spacing: v })); s.setAttribute('aria-label', 'Line spacing'); return s; })()),
       toggleRow('Easy-read font', 'A plain, wide-set font with extra letter and word spacing, which many readers with dyslexia find easier.', rd.font === 'easy', (v) => saveReading({ font: v ? 'easy' : 'default' })),
       h('p', { class: 'small muted', style: { margin: 0 } }, 'Tip: notes and flashcards have a "Read aloud" button that uses your device\'s own voice.')));
-    const worlds = worldsCard(prefs.world || 'none', async (key) => { await savePrefs({ world: key }); applyTheme(); redressAll(); toast(key === 'none' ? 'Back to classic Lumen.' : 'World changed.'); draw(); });
+    const worlds = worldsCard(prefs.world || 'none', async (key) => {
+      try { await savePrefs({ world: key }); } catch (e) { toast(e.message, true); return; }
+      // never pretend: if the server did not store it, say why instead of 'World changed'
+      if ((prefs.world || 'none') !== key) { toast('The world could not be saved. Lumen\'s server is older than this page - restart Lumen (stop it, then npm start) and try again.', true); return; }
+      applyTheme(); applyWorldExtras(); redressAll(); toast(key === 'none' ? 'Back to classic Lumen.' : 'Welcome to ' + (WORLDS.find((w) => w.key === key) || {}).name + '.'); draw();
+    });
     const thought = section('Thought for today', h('div', { class: 'stack' },
       toggleRow('Show a thought for today', 'A short, kind message from Lumi the first time you open Home each day. It closes by itself.', prefs.motivation !== false, async (v) => { await savePrefs({ motivation: v }); applyTheme(); draw(); }),
       h('div', null, h('button', { class: 'btn sm soft', type: 'button', onclick: () => import('../motivation.js').then((m) => m.showMotivationNow({ world: prefs.world, name: (S.user.name || '').split(' ')[0] })) }, "Show today's message"))));

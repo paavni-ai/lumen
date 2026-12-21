@@ -147,7 +147,7 @@ api.put('/prefs', (req, res) => {
   });
   res.json({ prefs: nx });
 });
-api.get('/me', (req, res) => res.json({ user: req.user, profile: profileOf(req.user.id), ai: ai.publicStatus() }));
+api.get('/me', (req, res) => res.json({ user: req.user, profile: profileOf(req.user.id), ai: ai.publicStatus(), build: require('./build').status() }));
 
 api.put('/profile', (req, res) => {
   const b = req.body || {};

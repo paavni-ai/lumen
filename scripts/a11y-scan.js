@@ -1,6 +1,7 @@
 // WCAG 2.2 A/AA scan (axe-core) of every department with real data, in the light and dark themes.
 // Runs against a throwaway server with AI off, like the browser suites. axe-core is NOT a project dependency:
 //   npm i --no-save axe-core   (or set AXE_PATH=/path/to/axe.min.js)   then   node scripts/a11y-scan.js
+//   WORLD=wizard node scripts/a11y-scan.js   scans the same pages inside a special world.
 // Exits 1 if any rule is violated. The test browser bypasses the app's Content Security Policy only to inject axe.
 const path = require('path'), fs = require('fs');
 const root = path.resolve(__dirname, '..'); process.chdir(root);
@@ -21,6 +22,7 @@ run('axescan', async (t) => {
   await t.api(page, 'POST', '/api/subjects/' + s.id + '/mistakes', { question: 'Osmosis vs diffusion', correct_answer: 'x', topic: 'Cells' });
   await t.api(page, 'POST', '/api/tasks', { title: 'Lab report', subject_id: s.id, due_date: new Date().toISOString().slice(0, 10) });
   await t.api(page, 'POST', '/api/journal', { body: 'Good session.' });
+  if (process.env.WORLD) await t.api(page, 'PUT', '/api/prefs', { world: process.env.WORLD });   // optional: scan inside a special world (wallpaper + sheet)
   await page.reload();
   const routes = [...ROUTES, 'academics/' + s.id, 'academics/' + s.id + '/map', 'academics/' + s.id + '/vault', 'academics/' + s.id + '/countdown', 'print/reference/' + s.id, 'print/cards/' + s.id];
   const found = new Map();
