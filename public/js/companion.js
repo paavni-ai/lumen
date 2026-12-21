@@ -2,6 +2,8 @@
 // Purely decorative and optional (Personalisation > Show Lumi). Reacts to real events only: rewards, routes, time of day.
 // Reduced motion (OS or in-app) = no animation, only expression changes. Quiet mode = no reactions or speech.
 import { G } from './game.js';
+import { S } from './state.js';
+import { worldAccessory } from './worlds.js';
 
 const NS = 'http://www.w3.org/2000/svg';
 const LINES = {
@@ -147,8 +149,20 @@ export function dressLumi(svg, level) {
 }
 const levelNow = () => (G.summary && G.summary.level && G.summary.level.n) || 1;
 // keep every Lumi on screen dressed for the current level (also right after a level-up)
-window.addEventListener('lumen:reward', (e) => { if (e.detail && e.detail.leveledUp) setTimeout(() => document.querySelectorAll('svg.lumi').forEach((s) => dressLumi(s, (e.detail.level && e.detail.level.n) || levelNow())), 50); });
-export function lumiDressed() { const s = drawLumi(); dressLumi(s, levelNow()); return s; }
+window.addEventListener('lumen:reward', (e) => { if (e.detail && e.detail.leveledUp) setTimeout(() => document.querySelectorAll('svg.lumi').forEach((s) => { dressLumi(s, (e.detail.level && e.detail.level.n) || levelNow()); worldDress(s); }), 50); });
+// the active special world adds its own accessory on top (worn instead of the hair-curl star when it sits on the head)
+export function worldDress(svg) {
+  const body = svg && svg.querySelector('.l-body'); if (!body) return;
+  body.querySelectorAll('.world-acc').forEach((n) => n.remove());
+  const key = S.prefs && S.prefs.world, markup = key ? worldAccessory(key) : '';
+  if (!markup) return;
+  const g = document.createElementNS(NS, 'g'); g.setAttribute('class', 'world-acc'); g.innerHTML = markup;   // constant markup from worlds.js
+  if (key !== 'scouts') { body.querySelectorAll('.acc-cap').forEach((n) => n.remove()); svg.querySelector('.l-ahoge')?.setAttribute('opacity', '0'); }   // head-wear: one hat at a time, and it covers the hair curl
+  body.append(g);
+}
+export function lumiDressed() { const s = drawLumi(); dressLumi(s, levelNow()); worldDress(s); return s; }
+// re-dress every Lumi on screen (after the world changes)
+export function redressAll() { document.querySelectorAll('svg.lumi').forEach((s) => { dressLumi(s, levelNow()); worldDress(s); }); }
 // a Lumi wearing one accessory, for the wardrobe preview
 export function lumiWith(key) {
   const s = drawLumi(), w = WARDROBE.find((x) => x.key === key), body = s.querySelector('.l-body');

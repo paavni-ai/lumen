@@ -51,4 +51,40 @@ run('study', async (t) => {
     t.eq(await page.evaluate(() => localStorage.getItem('lumen.study.typed')), '1', 'CARDS the typing preference is remembered');
     t.eq(t.errors(page), [], 'CARDS no console errors');
   }
+  // ---------------------------------------------------------------- Add-ons wired in: special worlds, thought for today, focus flight link
+  {
+    const page = await t.page({ width: 1280, height: 860 }); await t.signup(page, 'addons@example.com');
+    // thought for today: shown once on Home, does not steal focus, not shown again today
+    await page.waitForSelector('[role=status]:has-text("Lumi says")');
+    t.check(await page.evaluate(() => !document.activeElement.closest('[role=status]')), 'ADDON the thought for today appears on Home without taking focus');
+    await page.reload(); await page.waitForSelector('.scene'); await page.waitForTimeout(700);
+    t.eq(await page.locator('[role=status]:has-text("Lumi says")').count(), 0, 'ADDON it is shown only once a day');
+    // pick a world in Personalisation: colours change, Lumi gets the accessory, saved to the account
+    await t.go(page, 'settings', 'text=Special worlds');
+    const before = await page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue('--accent').trim());
+    await page.click('section:has-text("Special worlds") button:has-text("Candlelit Academy")');
+    await page.waitForFunction(() => document.documentElement.dataset.world === 'wizard');
+    const after = await page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue('--accent').trim());
+    t.check(before !== after, 'ADDON choosing a world changes the colours (' + before + ' -> ' + after + ')');
+    t.eq(await page.getAttribute('section:has-text("Special worlds") button:has-text("Candlelit Academy")', 'aria-pressed'), 'true', 'ADDON the chosen world is marked as selected');
+    t.check(await page.locator('.companion .world-acc').count() === 1, 'ADDON Lumi puts on the world accessory straight away');
+    await page.reload(); await t.go(page, '', '.scene');
+    t.check(await page.locator('.scene .world-decor').count() === 1 && await page.locator('.scene .world-acc').count() === 1, 'ADDON the Home study room is decorated for the world, and it survives a reload');
+    t.eq((await API(page, 'PUT', '/api/prefs', { world: 'hogwarts' })).status, 400, 'ADDON the server only accepts the built-in worlds');
+    await t.go(page, 'settings', 'text=Special worlds'); await page.click('section:has-text("Special worlds") button:has-text("Classic Lumen")');
+    await page.waitForFunction(() => !document.documentElement.dataset.world);
+    t.eq(await page.locator('.companion .world-acc').count(), 0, 'ADDON Classic Lumen removes the world again');
+    // thought for today can be switched off and shown on demand
+    await page.click('button:has-text("Show today\'s message")'); await page.waitForSelector('[role=status]:has-text("Lumi says")');
+    t.check(true, 'ADDON "Show today\'s message" shows it on demand');
+    await page.uncheck('label:has-text("Show a thought for today") input'); await page.waitForTimeout(300);
+    await page.evaluate(() => localStorage.removeItem('lumen.motivation.seen'));
+    await page.goto(t.env.base + '/#/'); await page.reload(); await page.waitForSelector('.scene'); await page.waitForTimeout(700);
+    t.eq(await page.locator('[role=status]:has-text("Lumi says")').count(), 0, 'ADDON switched off: no thought for today');
+    // focus flight is reachable from the Focus Room
+    await t.go(page, 'focus', 'a:has-text("Take a focus flight")'); await page.click('a:has-text("Take a focus flight")'); await page.waitForSelector('.fl-dest');
+    t.check(true, 'ADDON the Focus Room links to the focus flight');
+    t.eq(t.errors(page), [], 'ADDON no console errors');
+  }
+
 });

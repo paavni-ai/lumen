@@ -1,1 +1,76 @@
-/* Special worlds (original genre themes) and the daily motivation card. Owned by public/js/worlds.js and public/js/motivation.js. */
+/* Special worlds (original genre-inspired colours and decorations) and the daily motivation card.
+   Owned by public/js/worlds.js and public/js/motivation.js. Colour overrides only: no layout or font-size changes.
+   Every world keeps body text, muted text and white-on-accent buttons at 4.5:1 or better (checked in test/e2e_worlds.js). */
+
+/* ---------- light worlds (any light theme; the world wins over the theme's accent) ---------- */
+[data-world=wizard]{--bg:#f7f3fb;--surface:#fffdf9;--surface2:#eee6f4;--ink:#2a1d3a;--muted:#5b4f6b;--line:#e3d9ec;--accent:#4b2a6b;--accent-ink:#ffffff;--accent-soft:#e9dcf5;--accent-deep:#3b1f57}
+[data-world=quest]{--bg:#f6f3e6;--surface:#fffdf5;--surface2:#ebe5cf;--ink:#2b2a1c;--muted:#5a5740;--line:#ddd5b8;--accent:#4a6324;--accent-ink:#ffffff;--accent-soft:#e4ecc9;--accent-deep:#33461a}
+[data-world=crown]{--bg:#f3f6fa;--surface:#ffffff;--surface2:#e6edf5;--ink:#1d2a3a;--muted:#4f5f73;--line:#d3dde9;--accent:#2f5a84;--accent-ink:#ffffff;--accent-soft:#dde9f5;--accent-deep:#21466a}
+[data-world=scouts]{--bg:#f4f7f5;--surface:#ffffff;--surface2:#e8eee9;--ink:#1f2a24;--muted:#52635a;--line:#d6e0d8;--accent:#1d4f8a;--accent-ink:#ffffff;--accent-soft:#dce8f7;--accent-deep:#173f70}
+[data-world=sorcery]{--bg:#f2f3fb;--surface:#ffffff;--surface2:#e6e9f7;--ink:#1c1f3d;--muted:#4f5579;--line:#dcdff0;--accent:#3c3ba8;--accent-ink:#ffffff;--accent-soft:#e1e2fa;--accent-deep:#2d2b85}
+[data-world=regency]{--bg:#fdf7f5;--surface:#fffdfb;--surface2:#f6e9e8;--ink:#3a2630;--muted:#6a5160;--line:#eedfe0;--accent:#9c3d5f;--accent-ink:#ffffff;--accent-soft:#f8dfe7;--accent-deep:#7e2e4b}
+[data-world=cafe]{--bg:#fff7ef;--surface:#fffdf9;--surface2:#fbeedf;--ink:#3b2a1e;--muted:#6b5444;--line:#f0e0cf;--accent:#a84a14;--accent-ink:#ffffff;--accent-soft:#fbe0c8;--accent-deep:#7f370d}
+[data-world=precinct]{--bg:#f4f6fa;--surface:#ffffff;--surface2:#e7ebf3;--ink:#14223a;--muted:#4d5b73;--line:#d9e0eb;--accent:#1f3a68;--accent-ink:#ffffff;--accent-soft:#dfe7f5;--accent-deep:#15294d}
+
+/* ---------- dark worlds ---------- */
+[data-theme=dark][data-world=wizard]{--bg:#15121c;--surface:#1f1a2a;--surface2:#2a2238;--ink:#efe9f7;--muted:#aca2c0;--line:#352e47;--accent:#b899e6;--accent-ink:#1a1226;--accent-soft:#342a4a;--accent-deep:#d6c2f5}
+[data-theme=dark][data-world=quest]{--bg:#141a14;--surface:#1c241b;--surface2:#263024;--ink:#ebeedd;--muted:#aab197;--line:#334030;--accent:#a9c46c;--accent-ink:#14190f;--accent-soft:#2c3a22;--accent-deep:#c7dc92}
+[data-theme=dark][data-world=crown]{--bg:#111822;--surface:#18212e;--surface2:#222d3d;--ink:#e6eef8;--muted:#9fb0c4;--line:#2c3a4d;--accent:#7fb0e0;--accent-ink:#0e1620;--accent-soft:#223a55;--accent-deep:#a8cdf0}
+[data-theme=dark][data-world=scouts]{--bg:#101614;--surface:#18211e;--surface2:#223029;--ink:#e8f0eb;--muted:#a3b5ab;--line:#2c3d35;--accent:#6fa8ea;--accent-ink:#0c1420;--accent-soft:#1d3352;--accent-deep:#a9d0f7}
+[data-theme=dark][data-world=sorcery]{--bg:#0e1024;--surface:#161a33;--surface2:#1f2445;--ink:#e9ebff;--muted:#a4a9d4;--line:#2b3057;--accent:#2ee6d6;--accent-ink:#061816;--accent-soft:#163b43;--accent-deep:#7ff3e8}
+[data-theme=dark][data-world=regency]{--bg:#1b1419;--surface:#241a20;--surface2:#2e222a;--ink:#f6e9ee;--muted:#c2a9b5;--line:#3d2d36;--accent:#f0a6bf;--accent-ink:#2a1420;--accent-soft:#4a2b38;--accent-deep:#ffc7d8}
+[data-theme=dark][data-world=cafe]{--bg:#1c1410;--surface:#261b15;--surface2:#32241c;--ink:#f8ebe0;--muted:#c4aa98;--line:#44322a;--accent:#f5a26b;--accent-ink:#2a1608;--accent-soft:#4a2e1f;--accent-deep:#ffc49a}
+[data-theme=dark][data-world=precinct]{--bg:#0f1626;--surface:#17203a;--surface2:#203050;--ink:#eef2fb;--muted:#a6b2cc;--line:#2a3a5c;--accent:#f2c14e;--accent-ink:#1a1400;--accent-soft:#3a3118;--accent-deep:#ffd978}
+
+/* ---------- Special worlds picker card (Personalisation) ---------- */
+.worlds-card .worlds-intro{margin:-4px 0 14px}
+.world-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:12px}
+.world-pick{display:flex;flex-direction:column;align-items:stretch;gap:8px;text-align:left;padding:14px;border-radius:16px;border:1px solid var(--line);background:var(--surface);color:var(--ink);cursor:pointer;transition:border-color .15s,box-shadow .15s}
+.world-pick:hover{border-color:var(--accent)}
+.world-pick[aria-pressed=true]{border-color:var(--accent);box-shadow:0 0 0 2px var(--accent)}
+.world-pick:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+.world-pick-top{display:flex;align-items:center;gap:10px}
+.world-pick-name{font-weight:600;color:var(--ink)}
+.world-pick-tag{display:block;line-height:1.4}
+.world-emblem{width:32px;height:32px;flex:none}
+.world-swatches{display:flex;gap:4px;margin-top:2px}
+.world-swatches i{display:block;width:26px;height:10px;border-radius:5px;border:1px solid var(--line)}
+
+/* ---------- Home scene decorations ---------- */
+.world-decor{pointer-events:none}
+.world-decor .wd-bob{animation:wd-bob 4s ease-in-out infinite}
+.world-decor .wd-flicker{animation:wd-flicker 2.4s ease-in-out infinite;transform-box:fill-box;transform-origin:center}
+.world-decor .wd-sway{animation:wd-sway 4.2s ease-in-out infinite;transform-box:fill-box;transform-origin:50% 0}
+.world-decor .wd-twinkle{animation:wd-twinkle 3s ease-in-out infinite;transform-box:fill-box;transform-origin:center}
+.world-decor .wd-steam{animation:wd-steam 3.2s ease-in-out infinite}
+@keyframes wd-bob{0%,100%{transform:translateY(0)}50%{transform:translateY(-3px)}}
+@keyframes wd-flicker{0%,100%{opacity:1}50%{opacity:.72}}
+@keyframes wd-sway{0%,100%{transform:rotate(-3deg)}50%{transform:rotate(3deg)}}
+@keyframes wd-twinkle{0%,100%{opacity:.35}50%{opacity:1}}
+@keyframes wd-steam{0%{opacity:0;transform:translateY(3px)}50%{opacity:.85}100%{opacity:0;transform:translateY(-6px)}}
+
+/* ---------- Daily motivation card ---------- */
+.mot-card{position:fixed;z-index:85;right:18px;bottom:92px;width:min(340px,calc(100vw - 36px));padding:14px 16px 12px;border-radius:18px;background:var(--surface);color:var(--ink);border:1px solid var(--line);box-shadow:var(--shadow);animation:mot-in .45s ease-out both}
+@keyframes mot-in{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
+.mot-head{display:flex;align-items:center;gap:8px;margin-bottom:6px}
+.mot-face{width:30px;height:30px;flex:none}
+.mot-face .ear{fill:var(--accent)}
+.mot-face .skin{fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.2}
+.mot-face .eye{fill:var(--accent-deep)}
+.mot-face .mouth{fill:none;stroke:var(--accent-deep);stroke-width:1.6;stroke-linecap:round}
+.mot-title{font-family:var(--serif);font-weight:600;color:var(--accent-deep);flex:1}
+.mot-close{width:30px;height:30px;border-radius:50%;border:1px solid var(--line);background:var(--surface2);color:var(--ink);font-size:1.2rem;line-height:1;cursor:pointer;display:grid;place-items:center;padding:0}
+.mot-close:hover{background:var(--accent-soft)}
+.mot-close:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+.mot-text{color:var(--ink);line-height:1.5}
+.mot-note{margin-top:8px}
+
+@media (max-width:900px){
+  .mot-card{left:12px;right:12px;bottom:calc(78px + env(safe-area-inset-bottom));width:auto}
+}
+
+/* ---------- reduced motion: nothing decorative moves ---------- */
+@media (prefers-reduced-motion:reduce){
+  .world-decor *,.mot-card,.mot-card *{animation:none!important;transition:none!important}
+}
+[data-motion=reduced] .world-decor *,[data-motion=reduced] .mot-card,[data-motion=reduced] .mot-card *{animation:none!important;transition:none!important}

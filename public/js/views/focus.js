@@ -95,7 +95,7 @@ export function focusView() {
   const page = (main) => h('div', { class: 'stack', style: { gap: '20px' } }, main);
   function paint() {
     clearInterval(timer);
-    const head = pageHead({ dept: 'focus', title: 'Focus Room', sub: 'One block of focused time at a time.' });
+    const head = pageHead({ dept: 'focus', title: 'Focus Room', sub: 'One block of focused time at a time.', actions: [h('a', { class: 'btn soft', href: '#/focus/flight' }, icon('send', 15), 'Take a focus flight')] });
     const tiles = h('div', { class: 'tiles' }, tile('Today', fmtMin(state.today.minutes) === '-' ? '0m' : fmtMin(state.today.minutes), state.today.sessions + ' session' + (state.today.sessions === 1 ? '' : 's')), tile('This week', fmtMin(hist.weekMinutes) === '-' ? '0m' : fmtMin(hist.weekMinutes), state.weeklyGoalMin ? 'Goal ' + fmtMin(state.weeklyGoalMin) : 'No weekly goal set'), tile('Last 14 days', fmtMin(hist.totalMinutes) === '-' ? '0m' : fmtMin(hist.totalMinutes), 'recorded'));
     let main;
     if (state.session) main = runningView();

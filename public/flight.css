@@ -1,1 +1,106 @@
-/* Focus flight (#/focus/flight). Owned by public/js/views/flight.js. */
+/* Focus flight (#/focus/flight). Owned by public/js/views/flight.js.
+   Pastel, slow, small movements. Every looping animation is 2 s or longer. Reduced motion (OS or Lumen setting) turns all motion off. */
+
+.fl-wrap,.fl-screen{display:flex;flex-direction:column;gap:20px;min-width:0;max-width:100%}
+.fl-status{min-height:1.5em;margin:0;font-weight:600;color:var(--ink);text-align:center;font-size:.95rem}
+.fl-status:empty{min-height:0}
+.fl-booking,.fl-boarding,.fl-flight{min-width:0}
+.fl-setup{display:flex;flex-direction:column;gap:6px}
+.fl-form{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:14px 18px;min-width:0}
+.fl-form label,.fl-tools label{min-width:0}
+.fl-tools{display:flex;gap:14px;align-items:flex-end;flex-wrap:wrap}
+.fl-tools label{flex:1 1 240px}
+.fl-chips{display:flex;flex-wrap:wrap;gap:8px}
+.fl-chip{border:1px solid var(--line);background:var(--surface);color:var(--ink);border-radius:99px;padding:7px 14px;font-weight:600;font-size:.9rem;cursor:pointer}
+.fl-chip:hover{border-color:var(--accent)}
+.fl-chip[aria-pressed=true]{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
+.fl-list{display:flex;flex-direction:column;gap:18px;min-width:0}
+.fl-band{display:flex;flex-direction:column;gap:8px;min-width:0}
+.fl-band-h{font-size:1rem;margin:0}
+.fl-dests{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px;min-width:0}
+.fl-dest{display:flex;flex-direction:column;align-items:flex-start;gap:2px;text-align:left;padding:12px 14px;border-radius:16px;border:1px solid var(--line);background:var(--surface);color:var(--ink);cursor:pointer;min-width:0;overflow-wrap:anywhere}
+.fl-dest:hover{border-color:var(--accent);background:var(--surface2)}
+.fl-dest b{font-family:var(--serif);font-weight:600;font-size:1.05rem}
+.fl-dest .small{color:var(--muted)}
+.fl-dest-meta{font-weight:700;font-size:.8rem;color:var(--accent-deep);margin-top:4px}
+.fl-passport{display:flex;flex-direction:column;gap:12px}
+.fl-passport h3{margin:0}
+.fl-stamps{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(110px,1fr));gap:12px;min-width:0}
+.fl-stamps li{display:flex;flex-direction:column;align-items:center;gap:4px;text-align:center;min-width:0;overflow-wrap:anywhere}
+.fl-stamp{display:block;width:180px;height:180px;flex:none;animation:flStamp .55s ease-out both}
+.fl-stamp.sm{width:86px;height:86px;animation:none}
+.fl-stamp.lg{width:190px;height:190px}
+@keyframes flStamp{from{opacity:0;transform:scale(1.35) rotate(-14deg)}to{opacity:1;transform:none}}
+
+/* boarding pass: paper stays cream and dark-ink in both themes so the text always reads well */
+.fl-pass{position:relative;display:grid;grid-template-columns:minmax(0,1fr) 210px;max-width:780px;width:100%;margin:0 auto;background:#fffaf0;color:#2b2740;border:1px solid #efe3cf;border-radius:18px;box-shadow:0 10px 30px rgba(60,40,90,.16);overflow:hidden}
+.fl-main{padding:22px 24px;display:flex;flex-direction:column;gap:14px;min-width:0}
+.fl-top{display:flex;justify-content:space-between;gap:12px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;font-size:.78rem;color:#5f5a73}
+.fl-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:12px 16px;margin:0;min-width:0}
+.fl-grid>div{min-width:0}
+.fl-k{margin:0;font-size:.7rem;letter-spacing:.08em;text-transform:uppercase;color:#5f5a73}
+.fl-v{margin:0;font-weight:700;font-size:1rem;overflow-wrap:anywhere}
+.fl-barcode{width:100%;height:44px;display:block}
+.fl-stub{position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;padding:18px 14px;background:#fdf0dc;color:#2b2740;border-left:2px dashed #c9b79a;text-align:center;touch-action:pan-y;user-select:none;cursor:grab;min-width:0}
+.fl-stub.snap{transition:transform .25s ease}
+.fl-stub-code{font-family:var(--serif);font-size:2.2rem;font-weight:700;line-height:1}
+.fl-drag{color:#5f5a73}
+.fl-tear-btn{width:100%}
+.fl-stub.tearing{animation:flTear .9s ease-in forwards}
+.fl-stub.torn{visibility:hidden}
+@keyframes flTear{0%{transform:translate(0,0) rotate(0)}35%{transform:translate(12px,0) rotate(6deg)}100%{transform:translate(70px,240px) rotate(32deg);opacity:0}}
+.fl-pass.boarded{pointer-events:none}
+.fl-hint{text-align:center}
+@media (max-width:640px){
+  .fl-pass{grid-template-columns:minmax(0,1fr)}
+  .fl-stub{border-left:0;border-top:2px dashed #c9b79a;flex-direction:row;flex-wrap:wrap;justify-content:space-between}
+  .fl-tear-btn{width:auto}
+  .fl-stub.tearing{animation-name:flTearDown}
+}
+@keyframes flTearDown{0%{transform:translate(0,0)}35%{transform:translate(0,8px) rotate(-3deg)}100%{transform:translate(0,140px) rotate(-14deg);opacity:0}}
+
+/* the flight: sky window, route, plane */
+.fl-flight{display:flex;flex-direction:column;gap:16px;align-items:stretch}
+.fl-head{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}
+.fl-head h2{margin:0}
+.fl-scene{position:relative;width:100%;max-width:640px;margin:0 auto;border-radius:24px;overflow:hidden;border:1px solid var(--line);box-shadow:var(--shadow);background:#cfe8f7}
+.fl-svg{display:block;width:100%;height:auto}
+.fl-cloud{animation:flDrift 44s ease-in-out infinite alternate}
+.fl-cloud[class*=k2]{animation-duration:58s}
+.fl-cloud[class*=k3]{animation-duration:36s}
+.fl-cloud[class*=k4]{animation-duration:50s}
+@keyframes flDrift{from{transform:translateX(-45px)}to{transform:translateX(45px)}}
+.fl-bob{animation:flBob 3.6s ease-in-out infinite}
+@keyframes flBob{0%,100%{transform:translateY(0)}50%{transform:translateY(-3px)}}
+.fl-star{animation:flTwinkle 4.8s ease-in-out infinite}
+@keyframes flTwinkle{0%,100%{opacity:.45}50%{opacity:.95}}
+.fl-scene.paused .fl-cloud,.fl-scene.paused .fl-bob,.fl-scene.paused .fl-star{animation-play-state:paused}
+.fl-plane-shape{fill:#fffdf7;stroke:#4b4470;stroke-width:1;stroke-linejoin:round}
+.fl-route{display:flex;justify-content:space-between;align-items:center;gap:10px;font-weight:700;font-size:1.05rem}
+.fl-line{flex:1;border-top:2px dashed var(--muted);margin:0 10px;opacity:.7}
+.fl-code{font-family:var(--serif);font-size:1.4rem}
+.fl-clock{display:flex;flex-direction:column;align-items:center;gap:0}
+.fl-clock-n{font-family:var(--serif);font-size:clamp(2.6rem,10vw,4rem);font-variant-numeric:tabular-nums;line-height:1.05;color:var(--ink)}
+.fl-progressrow{display:flex;flex-direction:column;gap:6px}
+.fl-progress{height:10px;border-radius:99px;background:var(--surface2);border:1px solid var(--line);overflow:hidden}
+.fl-bar-fill{display:block;height:100%;width:0;background:var(--accent);border-radius:99px;transition:width .9s linear}
+.fl-pct{text-align:center}
+.fl-cabin{background:var(--surface);border:1px solid var(--line);border-radius:16px;padding:12px 16px;color:var(--ink);text-align:center;margin:0}
+.fl-sign{display:inline-flex;align-items:center;gap:8px;font-weight:600;font-size:.9rem;align-self:center}
+.fl-sign-lamp{width:12px;height:12px;border-radius:50%;background:#f2b84b;box-shadow:0 0 0 3px #fbf0c4}
+.fl-actions{justify-content:center}
+.fl-confirm{border:1px solid var(--line);background:var(--surface);border-radius:16px;padding:14px;display:flex;flex-direction:column;gap:10px}
+.fl-confirm.hidden{display:none}
+.fl-note{color:var(--warn);font-weight:600}
+
+/* landing */
+.fl-land{display:flex;flex-direction:column;align-items:center;text-align:center;gap:12px;padding:26px 16px;background:var(--surface);border:1px solid var(--line);border-radius:26px;box-shadow:var(--shadow);min-width:0}
+.fl-land h2:focus{outline:none}
+
+/* motion: none when the learner or the OS asks for reduced motion */
+@media (prefers-reduced-motion:reduce){
+  .fl-cloud,.fl-bob,.fl-star,.fl-stamp,.fl-stub.tearing{animation:none!important}
+  .fl-stub.snap,.fl-bar-fill{transition:none!important}
+}
+[data-motion=reduced] .fl-cloud,[data-motion=reduced] .fl-bob,[data-motion=reduced] .fl-star,[data-motion=reduced] .fl-stamp,[data-motion=reduced] .fl-stub.tearing{animation:none!important}
+[data-motion=reduced] .fl-stub.snap,[data-motion=reduced] .fl-bar-fill{transition:none!important}

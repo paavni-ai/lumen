@@ -5,6 +5,8 @@ import { educationFields, examFields, prefsFields } from './forms.js';
 import { THEMES } from '../curricula.js';
 import { layoutModal } from '../widgets.js';
 import { calendarFeedCard } from './calfeed.js';
+import { worldsCard } from '../worlds.js';
+import { redressAll } from '../companion.js';
 
 const parse = (v, d) => { if (v && typeof v === 'object') return v; try { return JSON.parse(v || ''); } catch { return d; } };
 const ACCENTS = ['#7c5cff', '#ff5fa2', '#2f7bff', '#12b886', '#ff9a1f', '#f0544f', '#4c5fd7', '#1fb5d4'];
@@ -65,6 +67,10 @@ export function personaliseView() {
       field('Line spacing', (() => { const s = seg([['normal', 'Normal'], ['relaxed', 'Relaxed'], ['wide', 'Wide']], rd.spacing || 'normal', (v) => saveReading({ spacing: v })); s.setAttribute('aria-label', 'Line spacing'); return s; })()),
       toggleRow('Easy-read font', 'A plain, wide-set font with extra letter and word spacing, which many readers with dyslexia find easier.', rd.font === 'easy', (v) => saveReading({ font: v ? 'easy' : 'default' })),
       h('p', { class: 'small muted', style: { margin: 0 } }, 'Tip: notes and flashcards have a "Read aloud" button that uses your device\'s own voice.')));
+    const worlds = worldsCard(prefs.world || 'none', async (key) => { await savePrefs({ world: key }); applyTheme(); redressAll(); toast(key === 'none' ? 'Back to classic Lumen.' : 'World changed.'); draw(); });
+    const thought = section('Thought for today', h('div', { class: 'stack' },
+      toggleRow('Show a thought for today', 'A short, kind message from Lumi the first time you open Home each day. It closes by itself.', prefs.motivation !== false, async (v) => { await savePrefs({ motivation: v }); applyTheme(); draw(); }),
+      h('div', null, h('button', { class: 'btn sm soft', type: 'button', onclick: () => import('../motivation.js').then((m) => m.showMotivationNow({ world: prefs.world, name: (S.user.name || '').split(' ')[0] })) }, "Show today's message"))));
     const appearance = section('Appearance', h('div', { class: 'stack' },
       h('div', null, h('b', { class: 'small' }, 'Theme'), h('div', { class: 'row wrap', style: { marginTop: '8px' } }, THEMES.map(([k, label, col]) => h('button', { 'aria-pressed': String(d.theme === k), class: 'swatch' + (d.theme === k ? ' on' : ''), title: label, 'aria-label': label, style: { background: col }, onclick: async () => { d.theme = k; S.profile.theme = k; applyTheme(); try { await api.put('/api/profile', { theme: k }); } catch (e) { toast(e.message, true); } draw(); } })))),
       h('div', null, h('b', { class: 'small' }, 'Accent colour'), h('div', { class: 'row wrap', style: { marginTop: '8px' } },
@@ -98,7 +104,7 @@ export function personaliseView() {
       h('div', null, h('a', { class: 'btn ghost', href: '#/trash' }, icon('trash', 15), 'Open the trash'), h('span', { class: 'small muted', style: { marginLeft: '10px' } }, 'Deleted items wait there for 30 days.')),
       h('div', { class: 'row wrap' }, h('button', { class: 'btn soft', onclick: (e) => downloadExport(e.currentTarget) }, icon('download', 16), 'Export my data'), h('button', { class: 'btn ghost', onclick: async () => { await api.post('/api/auth/logout'); S.user = null; location.hash = '#/login'; location.reload(); } }, icon('logout', 16), 'Sign out'), S.user.role === 'admin' ? null : h('button', { class: 'btn danger', onclick: deleteAccount }, icon('trash', 16), 'Delete account')),
       S.user.role === 'admin' ? h('p', { class: 'muted small' }, 'Administrator accounts cannot be deleted here.') : null));
-    root.replaceChildren(pageHead({ dept: 'personal', title: 'Personalisation', sub: 'Make Lumen your own. Nothing here changes a grade.' }), appearance, reading, layoutCard, prog, notify, calendarFeedCard(), edu, checkin, passwordCard(), data);
+    root.replaceChildren(pageHead({ dept: 'personal', title: 'Personalisation', sub: 'Make Lumen your own. Nothing here changes a grade.' }), appearance, worlds, reading, thought, layoutCard, prog, notify, calendarFeedCard(), edu, checkin, passwordCard(), data);
   }
   draw(); loadRest();
   return root;

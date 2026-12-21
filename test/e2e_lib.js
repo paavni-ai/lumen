@@ -25,6 +25,8 @@ async function start(name, opts = {}) {
     const ctx = await browser.newContext({ viewport, ...ctxOpts });
     const page = await ctx.newPage();
     (t.pages = t.pages || []).push(page);
+    // keep at most 5 pages open: every open page keeps animating, and 20+ of them starve the browser (tests then time out)
+    while (t.pages.length > 5) { const old = t.pages.shift(); try { if (!old.isClosed()) await old.context().close(); } catch {} }
     page.__errs = [];
     page.on('pageerror', (e) => page.__errs.push('pageerror: ' + e.message));
     page.on('console', (m) => { if (m.type() === 'error' && !/status of (401|403|404|409|400|422|503)/.test(m.text())) page.__errs.push('console: ' + m.text().slice(0, 200)); });

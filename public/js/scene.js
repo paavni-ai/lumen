@@ -5,6 +5,8 @@ import { h } from './kit.js';
 import { onLeave } from './state.js';
 import { lumiDressed } from './companion.js';
 import { G } from './game.js';
+import { S } from './state.js';
+import { worldDecor, worldLines } from './worlds.js';
 
 const NS = 'http://www.w3.org/2000/svg';
 const svgEl = (tag, attrs = {}, ...kids) => { const e = document.createElementNS(NS, tag); for (const [k, v] of Object.entries(attrs)) e.setAttribute(k, v); for (const k of kids) e.append(k); return e; };
@@ -47,6 +49,8 @@ function drawRoom(part) {
   }
   // lamp glow at night
   if (part === 'night' || part === 'dusk') svg.append(svgEl('circle', { class: 'sc-glow', cx: 300, cy: 150, r: 70, fill: 'url(#scLamp)' }));
+  // the active special world hangs its decorations in the room
+  const decor = worldDecor(S.prefs && S.prefs.world); if (decor) svg.append(decor);
   // Lumi behind the desk
   const lumi = lumiDressed(); lumi.setAttribute('x', 106); lumi.setAttribute('y', 50); lumi.setAttribute('width', 122); lumi.setAttribute('height', 122); lumi.removeAttribute('class'); lumi.classList.add('lumi');
   svg.append(lumi);
@@ -69,6 +73,8 @@ function drawRoom(part) {
 export function studyScene({ name } = {}) {
   const part = partOfDay();
   const s = G.summary;
+  const world = S.prefs && S.prefs.world && S.prefs.world !== 'none' ? S.prefs.world : null;
+  const lines = world ? [...worldLines(world), ...LINES[part]] : LINES[part];
   const say = h('div', { class: 'scene-say', 'aria-hidden': 'true' });
   const btn = h('button', { class: 'scene-btn', type: 'button', 'aria-label': 'Lumi\'s study room: Lumi is reading at a desk, and the window shows ' + DESC[part] + '. Press to say hi.' }, drawRoom(part));
   const chips = s && s.prefs && s.prefs.enabled !== false ? h('div', { class: 'scene-chips' },
@@ -79,7 +85,7 @@ export function studyScene({ name } = {}) {
   let timer = null, n = 0;
   const speak = (text, ms = 3600) => { say.textContent = text; say.classList.add('show'); clearTimeout(timer); timer = setTimeout(() => say.classList.remove('show'), ms); };
   const mood = (m, ms) => { root.dataset.mood = m; if (ms) setTimeout(() => { if (root.isConnected) root.dataset.mood = part === 'night' ? 'sleepy' : 'idle'; }, ms); };
-  btn.addEventListener('click', () => { mood('happy', 2200); speak(LINES[part][n++ % LINES[part].length]); });
+  btn.addEventListener('click', () => { mood('happy', 2200); speak(lines[n++ % lines.length]); });
   const onReward = (e) => { const d = e.detail || {}; if ((G.summary && G.summary.prefs.quiet) || !root.isConnected) return; mood('celebrate', 2600); speak(d.leveledUp ? 'Level up!! So proud of you!' : d.xp > 0 ? '+' + d.xp + ' XP! Yay!' : 'Nice!'); };
   window.addEventListener('lumen:reward', onReward);
   onLeave(() => { window.removeEventListener('lumen:reward', onReward); clearTimeout(timer); });

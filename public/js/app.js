@@ -121,6 +121,7 @@ async function route() {
     app.removeAttribute('aria-busy');
     put(shell(active, node));
     placeCompanion(key || 'home');
+    if ((key || 'home') === 'home' && !document.querySelector('.modal')) import('./motivation.js').then((m) => m.showDailyMotivation({ world: S.prefs && S.prefs.world, name: (S.user.name || '').split(' ')[0], quiet: !!(G.summary && G.summary.prefs && G.summary.prefs.quiet) }));
     paintChip(); const chip = document.getElementById('xpchip'), chipM = document.getElementById('xpchip-m');
     if (chipM && G.summary && G.summary.prefs.enabled) chipM.append(h('a', { href: '#/quests', class: 'mchip' }, icon('flame', 14), G.summary.streak.current + ' | Lv ' + G.summary.level.n));
     updateBell(); installReminders();
