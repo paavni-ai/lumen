@@ -10,12 +10,13 @@
     "a11y": "node scripts/a11y-scan.js",
     "test:groq": "TEST_PROVIDER=groq node --test --test-concurrency=1 test/providers.test.js test/aiflag.test.js",
     "create-admin": "node scripts/create-admin.js",
+    "preflight": "node scripts/preflight.js",
     "backup": "node scripts/backup.js",
     "restore": "node scripts/restore.js"
   },
   "keywords": [],
   "author": "",
-  "license": "ISC",
+  "license": "UNLICENSED",
   "dependencies": {
     "express": "^5.3.0",
     "jszip": "^3.10.2",

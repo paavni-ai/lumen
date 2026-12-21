@@ -12,4 +12,16 @@ module.exports = {
   get dataDir() { return process.env.LUMEN_DATA_DIR || path.join(root, 'data'); },
   get port() { return Number(process.env.PORT) || 3000; },
   maxUploadBytes: 25 * 1024 * 1024,
+  get production() { return process.env.NODE_ENV === 'production'; },
+  // Which proxies may tell us the visitor's real address (X-Forwarded-For). Default: only one on this machine.
+  // On a host that puts its own proxy in front (most do), set TRUST_PROXY=1 (the number of proxies in front), or a
+  // list of proxy addresses. "true" is refused: trusting everyone would let any visitor fake their address and
+  // dodge the sign-up and login limits.
+  get trustProxy() {
+    const v = (process.env.TRUST_PROXY || '').trim();
+    if (!v) return 'loopback';
+    if (/^\d+$/.test(v)) return Math.min(Number(v), 5);
+    if (/^(true|\*|all)$/i.test(v)) throw new Error('TRUST_PROXY must be a number of proxies (for example 1) or a list of proxy addresses, not "' + v + '".');
+    return v.split(',').map((s) => s.trim()).filter(Boolean);
+  },
 };

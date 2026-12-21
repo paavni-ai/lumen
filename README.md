@@ -108,6 +108,10 @@ Sign-up requires confirming the learner is 13 or older and has read the privacy 
 - **Special worlds** (Personalisation): eight original genre looks (no franchise names, characters or art). **Thought for today**: one original message a day.
   Each world changes far more than colour: an original collage wallpaper (`public/worlds/<key>.svg`, drawn by `node scripts/make-wallpapers.js`), a redecorated study room, a different Lumi movement with an animated extra, slow drifting shapes and themed confetti. Pages sit on a frosted sheet so text never lies on the wallpaper. Every loop is 2 seconds or slower, and Reduce motion keeps only the still wallpaper.
 
+## Putting Lumen online
+
+See `docs/DEPLOY.md`. In short: one Node process, one persistent data folder, HTTPS from the host, and these settings: `NODE_ENV=production`, `LUMEN_DATA_DIR=<persistent disk>`, `TRUST_PROXY=1` (on most hosts). Run `npm run preflight` on the host; it lists what still blocks a launch. Health check: `GET /healthz`. A `Dockerfile` is included (not build-tested yet).
+
 ## Music
 
 A **Music** button sits in the sidebar (and the phone top bar, the Focus Room and Personalisation). Seven gentle tracks: Soft keys, Warm clouds, Music box, Lullaby waltz, Rain on the window, Slow waves and Deep hum. Press **M** to play or pause.

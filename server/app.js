@@ -16,14 +16,17 @@ const T = require('./twin');
 
 const app = express();
 app.disable('x-powered-by');
-app.set('trust proxy', 'loopback');
+app.set('trust proxy', config.trustProxy);
 app.use((req, res, next) => {
   res.set({
     'X-Content-Type-Options': 'nosniff', 'X-Frame-Options': 'DENY', 'Referrer-Policy': 'same-origin',
     'Content-Security-Policy': "default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; script-src 'self'; frame-ancestors 'none'",
   });
+  if (config.production && req.secure) res.set('Strict-Transport-Security', 'max-age=15552000');   // once seen over HTTPS, stay on HTTPS (180 days)
   next();
 });
+// for the host's health check: says only that the process is up and the database answers. No data, no sign-in.
+app.get('/healthz', (req, res) => { try { get('SELECT 1 AS ok'); res.set('Cache-Control', 'no-store').json({ ok: true }); } catch { res.status(503).json({ ok: false }); } });
 app.use(express.json({ limit: '1mb' }));
 app.use('/api', auth.csrfGuard);
 require('./calfeed').mountPublic(app);   // public, token-authenticated calendar feed (/cal/<token>.ics); before static + SPA fallback

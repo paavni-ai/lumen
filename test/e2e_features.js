@@ -264,8 +264,9 @@ run('features', async (t) => {
     // doodles: one per department page, decorative
     const seen = [];
     for (const r of ['academics', 'studio', 'exams', 'planner', 'performance', 'library', 'focus', 'settings', 'play']) {
-      await page.goto(t.env.base + '/#/' + r); await page.waitForSelector('.ph-doodle svg.doodle');
-      seen.push((await page.getAttribute('.ph-doodle svg', 'class')).replace('doodle dd-', ''));
+      await page.evaluate(() => document.querySelectorAll('.ph-doodle').forEach((n) => n.setAttribute('data-old', '')));   // so we never read the page we are leaving
+      await page.goto(t.env.base + '/#/' + r); await page.waitForSelector('.ph-doodle:not([data-old]) svg.doodle');
+      seen.push((await page.getAttribute('.ph-doodle:not([data-old]) svg', 'class')).replace('doodle dd-', ''));
     }
     t.eq(seen, ['academics', 'studio', 'exams', 'planner', 'performance', 'library', 'focus', 'personal', 'play'], 'FUN every department page has its own doodle');
     t.eq(await page.getAttribute('.ph-doodle svg', 'aria-hidden'), 'true', 'FUN doodles are decorative for screen readers');
