@@ -792,3 +792,16 @@ a.subcard:hover,.badge:hover,.emblem:hover:not(.lock),.bgpick:hover:not(.lock){t
 .trash-title{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .toast.undo{display:flex;gap:12px;align-items:center}
 .toast.undo a{color:inherit}
+
+/* ===== reading comfort (Personalisation): text size scales every rem; spacing and an easy-read font ===== */
+html[data-text-size=s],html[data-text-size=s] body{font-size:14px}
+html[data-text-size=l],html[data-text-size=l] body{font-size:17.5px}
+html[data-text-size=xl],html[data-text-size=xl] body{font-size:20px}
+html[data-line-spacing=relaxed],html[data-line-spacing=relaxed] body{line-height:1.8}
+html[data-line-spacing=wide],html[data-line-spacing=wide] body{line-height:2.05}
+html[data-line-spacing=relaxed] :is(p,li,dd,td,blockquote,.fc,.q-prompt,.q-opt,.rte,.sheet){line-height:1.8}
+html[data-line-spacing=wide] :is(p,li,dd,td,blockquote,.fc,.q-prompt,.q-opt,.rte,.sheet){line-height:2.05}
+html[data-font=easy]{--sans:Verdana,"Trebuchet MS",Tahoma,Arial,sans-serif;--serif:Verdana,"Trebuchet MS",Tahoma,Arial,sans-serif}
+html[data-font=easy] body{letter-spacing:.03em;word-spacing:.1em}
+html[data-font=easy] :is(h1,h2,h3,.stat,.q-final,.cd-num){letter-spacing:.01em}
+.readaloud[aria-pressed=true]{background:var(--accent-soft);color:var(--accent-deep)}

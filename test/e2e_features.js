@@ -340,4 +340,35 @@ run('features', async (t) => {
     t.eq(t.errors(page), [], 'TRASH no console errors');
   }
 
+  // ---------------------------------------------------------------- Reading comfort + read aloud
+  {
+    const page = await t.page(); 
+    await page.addInitScript(() => { window.__spoken = []; window.SpeechSynthesisUtterance = function (text) { this.text = text; }; Object.defineProperty(window, 'speechSynthesis', { value: { speak(u) { window.__spoken.push(u.text); window.__utter = u; }, cancel() { window.__cancelled = (window.__cancelled || 0) + 1; } }, configurable: true }); });
+    await t.signup(page, 'reading@example.com');
+    const s = (await API(page, 'POST', '/api/subjects', { name: 'History' })).body.subject;
+    const note = (await API(page, 'POST', '/api/notes', { title: 'Treaty notes', body: '<p>The treaty was signed in 1919.</p>', subject_id: s.id })).body.note;
+    await page.reload(); await t.go(page, 'settings', 'text=Reading comfort');
+    const base = await page.evaluate(() => parseFloat(getComputedStyle(document.querySelector('main p')).fontSize));
+    await page.click('[aria-label="Text size"] button:has-text("Extra large")');
+    await page.waitForFunction(() => document.documentElement.dataset.textSize === 'xl');
+    const big = await page.evaluate(() => parseFloat(getComputedStyle(document.querySelector('main p')).fontSize));
+    t.check(big / base > 1.25, 'READ Extra large really enlarges text (' + base + 'px -> ' + big + 'px)');
+    await page.click('[aria-label="Line spacing"] button:has-text("Wide")');
+    await page.check('label:has-text("Easy-read font") input');
+    await page.waitForFunction(() => document.documentElement.dataset.font === 'easy');
+    const st = await page.evaluate(() => { const p = document.querySelector('main p'), c = getComputedStyle(p); return { lh: parseFloat(c.lineHeight) / parseFloat(c.fontSize), ff: c.fontFamily, ls: c.letterSpacing }; });
+    t.check(st.lh > 1.9 && /Verdana/.test(st.ff) && st.ls !== 'normal', 'READ wide spacing and the easy-read font apply (' + st.lh.toFixed(2) + ', ' + st.ff.split(',')[0] + ')');
+    await page.reload(); await page.waitForSelector('main#main');
+    t.eq(await page.evaluate(() => [document.documentElement.dataset.textSize, document.documentElement.dataset.lineSpacing, document.documentElement.dataset.font]), ['xl', 'wide', 'easy'], 'READ the settings are saved to the account and survive a reload');
+    for (const r of ['', 'planner', 'studio', 'quests']) { await t.go(page, r); await page.setViewportSize({ width: 390, height: 800 }); await page.waitForTimeout(150); const w = await page.evaluate(() => ({ sw: document.documentElement.scrollWidth, iw: window.innerWidth })); t.check(w.sw <= w.iw + 1, 'READ extra-large text does not cause sideways scrolling on ' + (r || 'home') + ' at 390px (' + w.sw + ')'); await page.setViewportSize({ width: 1280, height: 860 }); }
+    // read aloud a note
+    await page.goto(t.env.base + '/#/studio/notes/' + note.id); await page.waitForSelector('button.readaloud');
+    await page.click('button.readaloud');
+    t.check(/Treaty notes\. The treaty was signed in 1919\./.test((await page.evaluate(() => window.__spoken)).join('|')), 'READ "Read aloud" speaks the note title and text');
+    t.eq([await page.getAttribute('button.readaloud', 'aria-pressed'), await page.textContent('button.readaloud')], ['true', 'Stop reading'], 'READ the button turns into Stop while speaking');
+    await page.click('button.readaloud'); t.check(await page.evaluate(() => window.__cancelled > 0), 'READ pressing again stops the voice');
+    t.eq((await API(page, 'PUT', '/api/prefs', { reading: { size: 'huge' } })).status, 400, 'READ the server rejects unknown sizes');
+    t.eq(t.errors(page), [], 'READ no console errors');
+  }
+
 });

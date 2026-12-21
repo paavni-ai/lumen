@@ -57,6 +57,14 @@ export function personaliseView() {
       save.disabled = false;
     } }, 'Save education settings');
 
+    const rd = prefs.reading || {};
+    const saveReading = async (patch) => { await savePrefs({ reading: patch }); applyTheme(); };
+    const reading = section('Reading comfort', h('div', { class: 'stack' },
+      h('p', { class: 'muted small', style: { margin: 0 } }, 'Make text easier on your eyes. These change the whole app straight away and are saved to your account.'),
+      field('Text size', (() => { const s = seg([['s', 'Small'], ['m', 'Medium'], ['l', 'Large'], ['xl', 'Extra large']], rd.size || 'm', (v) => saveReading({ size: v })); s.setAttribute('aria-label', 'Text size'); return s; })()),
+      field('Line spacing', (() => { const s = seg([['normal', 'Normal'], ['relaxed', 'Relaxed'], ['wide', 'Wide']], rd.spacing || 'normal', (v) => saveReading({ spacing: v })); s.setAttribute('aria-label', 'Line spacing'); return s; })()),
+      toggleRow('Easy-read font', 'A plain, wide-set font with extra letter and word spacing, which many readers with dyslexia find easier.', rd.font === 'easy', (v) => saveReading({ font: v ? 'easy' : 'default' })),
+      h('p', { class: 'small muted', style: { margin: 0 } }, 'Tip: notes and flashcards have a "Read aloud" button that uses your device\'s own voice.')));
     const appearance = section('Appearance', h('div', { class: 'stack' },
       h('div', null, h('b', { class: 'small' }, 'Theme'), h('div', { class: 'row wrap', style: { marginTop: '8px' } }, THEMES.map(([k, label, col]) => h('button', { 'aria-pressed': String(d.theme === k), class: 'swatch' + (d.theme === k ? ' on' : ''), title: label, 'aria-label': label, style: { background: col }, onclick: async () => { d.theme = k; S.profile.theme = k; applyTheme(); try { await api.put('/api/profile', { theme: k }); } catch (e) { toast(e.message, true); } draw(); } })))),
       h('div', null, h('b', { class: 'small' }, 'Accent colour'), h('div', { class: 'row wrap', style: { marginTop: '8px' } },
@@ -90,7 +98,7 @@ export function personaliseView() {
       h('div', null, h('a', { class: 'btn ghost', href: '#/trash' }, icon('trash', 15), 'Open the trash'), h('span', { class: 'small muted', style: { marginLeft: '10px' } }, 'Deleted items wait there for 30 days.')),
       h('div', { class: 'row wrap' }, h('button', { class: 'btn soft', onclick: (e) => downloadExport(e.currentTarget) }, icon('download', 16), 'Export my data'), h('button', { class: 'btn ghost', onclick: async () => { await api.post('/api/auth/logout'); S.user = null; location.hash = '#/login'; location.reload(); } }, icon('logout', 16), 'Sign out'), S.user.role === 'admin' ? null : h('button', { class: 'btn danger', onclick: deleteAccount }, icon('trash', 16), 'Delete account')),
       S.user.role === 'admin' ? h('p', { class: 'muted small' }, 'Administrator accounts cannot be deleted here.') : null));
-    root.replaceChildren(pageHead({ dept: 'personal', title: 'Personalisation', sub: 'Make Lumen your own. Nothing here changes a grade.' }), appearance, layoutCard, prog, notify, calendarFeedCard(), edu, checkin, passwordCard(), data);
+    root.replaceChildren(pageHead({ dept: 'personal', title: 'Personalisation', sub: 'Make Lumen your own. Nothing here changes a grade.' }), appearance, reading, layoutCard, prog, notify, calendarFeedCard(), edu, checkin, passwordCard(), data);
   }
   draw(); loadRest();
   return root;
