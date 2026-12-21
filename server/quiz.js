@@ -20,7 +20,7 @@ function buildPool(uid, subjectId, topic, seed) {
   const where = ['user_id=?'], args = [uid];
   if (subjectId) { where.push('subject_id=?'); args.push(subjectId); }
   if (topic) { where.push('topic=? COLLATE NOCASE'); args.push(topic); }
-  const cards = all('SELECT id, subject_id, topic, front, back FROM flashcards WHERE ' + where.join(' AND '), ...args).filter((c) => clean(c.front) && clean(c.back));
+  const cards = all('SELECT id, subject_id, topic, front, back, image_id FROM flashcards WHERE ' + where.join(' AND '), ...args).filter((c) => clean(c.front) && clean(c.back));
   const backs = [...new Set(all('SELECT back FROM flashcards WHERE user_id=?' + (subjectId ? ' AND subject_id=?' : ''), ...(subjectId ? [uid, subjectId] : [uid])).map((c) => clean(c.back, 160)).filter(Boolean))];
   const qs = [];
   // fill-in-the-blank cards: the prompt shows blanks, the right option is what goes in them, wrong options are other cards' blanks
@@ -33,7 +33,7 @@ function buildPool(uid, subjectId, topic, seed) {
     const wrong = shuffle((source.length >= MIN_POOL ? source : backs).filter((b) => b.toLowerCase() !== right.toLowerCase()), seed + c.id).slice(0, 3);
     if (wrong.length < 3) continue;
     const options = shuffle([right, ...wrong], seed * 7 + c.id);
-    qs.push({ id: 'c' + c.id, prompt: clean(cloze ? clozeBlank(c.front) : c.front), options, answer: options.indexOf(right), topic: c.topic || null, source: 'card', explanation: cloze ? clean(clozeFilled(c.front), 400) : null });
+    qs.push({ id: 'c' + c.id, prompt: clean(cloze ? clozeBlank(c.front) : c.front), options, answer: options.indexOf(right), topic: c.topic || null, source: 'card', explanation: cloze ? clean(clozeFilled(c.front), 400) : null, image: c.image_id ? '/api/images/' + c.image_id : null });
   }
   const bq = all("SELECT id, stem, options, answer, topic, explanation FROM bank_questions WHERE type='mcq' AND " + where.join(' AND '), ...args);
   for (const q of bq) {
@@ -61,7 +61,7 @@ function buildMistakePool(uid, subjectId, seed) {
   }
   return shuffle(qs, seed);
 }
-const publicQ = (q) => ({ id: q.id, prompt: q.prompt, options: q.options, topic: q.topic, source: q.source });
+const publicQ = (q) => ({ id: q.id, prompt: q.prompt, options: q.options, topic: q.topic, source: q.source, image: q.image || null });
 function view(s) {
   const qs = JSON.parse(s.questions), ans = JSON.parse(s.answers), m = MODES[s.mode];
   return { id: s.id, mode: s.mode, subject_id: s.subject_id, label: m.label, seconds: m.seconds || null, total: qs.length, answered: s.answered, correct: s.correct, combo: s.combo, best_combo: s.best_combo, score: s.score,

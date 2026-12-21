@@ -77,7 +77,7 @@ export function quizView() {
       stopTimer(); paintTop();
       const q = qz.questions[i];
       const opts = q.options.map((o, k) => h('button', { class: 'q-opt', type: 'button', 'data-k': String(k), onclick: () => answer(k) }, h('span', { class: 'q-key', 'aria-hidden': 'true' }, String(k + 1)), h('span', null, rich(o))));
-      fill(card, h('p', { class: 'muted small', style: { margin: 0 } }, 'Question ' + (i + 1) + ' of ' + qz.total + (q.topic ? ' - ' + q.topic : '')), h('h2', { class: 'q-prompt' }, rich(q.prompt)), h('div', { class: 'q-opts' }, opts), h('div', { class: 'q-after' }));
+      fill(card, h('p', { class: 'muted small', style: { margin: 0 } }, 'Question ' + (i + 1) + ' of ' + qz.total + (q.topic ? ' - ' + q.topic : '')), q.image ? h('img', { class: 'fc-img', src: q.image, alt: 'Picture for this question' }) : null, h('h2', { class: 'q-prompt' }, rich(q.prompt)), h('div', { class: 'q-opts' }, opts), h('div', { class: 'q-after' }));
       bump(card, 'q-in');
       opts[0].focus();
       answeredAt = performance.now();

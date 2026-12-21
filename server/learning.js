@@ -31,16 +31,25 @@ module.exports = function mount(api, H) {
     const diff = ['easy', 'medium', 'hard'].includes(b.difficulty) ? b.difficulty : 'medium';
     return { front, back, topic: str(b.topic, 120) || null, difficulty: diff, deck: str(b.deck, 60) || null };
   }
+  // a card's picture: absent = keep, null = remove, an id = must be one of the learner's own uploads
+  function imageFor(req, res, b, cur) {
+    if (!('image_id' in b)) return { ok: true, id: cur ? cur.image_id ?? null : null };
+    if (b.image_id === null || b.image_id === '') return { ok: true, id: null };
+    if (!require('./images').ownsImage(req.user.id, b.image_id)) { bad(res, 'Picture not found.', 404); return { ok: false }; }
+    return { ok: true, id: Number(b.image_id) };
+  }
   api.post('/subjects/:id/flashcards', (req, res) => {
     const s = ownSubject(req, res); if (!s) return;
     const f = cardFields(req.body || {}); if (f.error) return bad(res, f.error);
-    const id = run('INSERT INTO flashcards (user_id, subject_id, topic, deck, front, back, difficulty, due_at) VALUES (?,?,?,?,?,?,?,?)', req.user.id, s.id, f.topic, f.deck, f.front, f.back, f.difficulty, T.today(tz(req))).lastInsertRowid;
+    const img = imageFor(req, res, req.body || {}, null); if (!img.ok) return;
+    const id = run('INSERT INTO flashcards (user_id, subject_id, topic, deck, front, back, difficulty, due_at, image_id) VALUES (?,?,?,?,?,?,?,?,?)', req.user.id, s.id, f.topic, f.deck, f.front, f.back, f.difficulty, T.today(tz(req)), img.id).lastInsertRowid;
     res.status(201).json({ card: get('SELECT * FROM flashcards WHERE id=?', id) });
   });
   api.put('/flashcards/:id', (req, res) => {
     const c = own('flashcards', req, res, 'Card'); if (!c) return;
     const f = cardFields({ ...c, ...(req.body || {}) }); if (f.error) return bad(res, f.error);
-    run('UPDATE flashcards SET front=?, back=?, topic=?, difficulty=?, deck=? WHERE id=?', f.front, f.back, f.topic, f.difficulty, f.deck, c.id);
+    const img = imageFor(req, res, req.body || {}, c); if (!img.ok) return;
+    run('UPDATE flashcards SET front=?, back=?, topic=?, difficulty=?, deck=?, image_id=? WHERE id=?', f.front, f.back, f.topic, f.difficulty, f.deck, img.id, c.id);
     res.json({ card: get('SELECT * FROM flashcards WHERE id=?', c.id) });
   });
   api.delete('/flashcards/:id', (req, res) => { const c = own('flashcards', req, res, 'Card'); if (!c) return; const trash = require('./trash').toTrash(req.user.id, 'card', c); run('DELETE FROM flashcards WHERE id=?', c.id); res.json({ ok: true, trash }); });

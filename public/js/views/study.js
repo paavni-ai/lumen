@@ -60,7 +60,7 @@ export function studyMode(queue, done) {
       face = h('div', { class: 'fc-text' }, parts.map((p) => { if (!('answer' in p)) return rich(p.text); const ok = result ? result.ok[b] : null; b++; return h('mark', { class: 'cloze-ans' + (ok === false ? ' miss' : '') }, p.answer); }));
     } else face = h('div', { class: 'fc-text' }, rich(c.back));
     const card = h('div', { class: 'fc', role: shown || typed ? null : 'button', tabindex: shown || typed ? null : '0', 'aria-label': shown || typed ? null : 'Show answer', onclick: () => { if (!typed) reveal(); }, onkeydown: (e) => { if (!shown && !typed && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); reveal(); } } },
-      h('div', { class: shown ? 'fc-back fc-turn' : 'fc-front' }, face));
+      h('div', { class: shown ? 'fc-back fc-turn' : 'fc-front' }, c.image_id && !shown ? h('img', { class: 'fc-img', src: '/api/images/' + c.image_id, alt: 'Picture for this card' }) : null, face));
 
     // what goes under the card
     const suggested = result ? (result.all ? 2 : 0) : null;

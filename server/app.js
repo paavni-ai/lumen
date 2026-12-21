@@ -399,7 +399,7 @@ admin.post('/users/:id/reset-password', (req, res) => {
 admin.delete('/users/:id', (req, res) => {
   const u = targetUser(req, res); if (!u) return;
   if (u.role === 'admin') return bad(res, 'Demote or remove admin rights before deleting an administrator.', 400);
-  const files = all('SELECT storage_path FROM documents WHERE user_id=?', u.id).map((d) => storedPath(d.storage_path)).filter(Boolean);
+  const files = [...all('SELECT storage_path FROM documents WHERE user_id=?', u.id).map((d) => storedPath(d.storage_path)).filter(Boolean), ...require('./images').imageFiles(u.id)];
   run('DELETE FROM users WHERE id=?', u.id); // cascades all of the student's data
   deleteFiles(files);
   res.json({ ok: true });

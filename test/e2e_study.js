@@ -152,4 +152,42 @@ run('study', async (t) => {
     t.eq(t.errors(page), [], 'MATH no console errors (the app\'s security policy allows the bundled library)');
   }
 
+  // ---------------------------------------------------------------- Pictures in notes and flashcards
+  {
+    const fs = require('fs'), path = require('path'), os = require('os');
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'pic-'));
+    const png = path.join(dir, 'cell.png'); fs.writeFileSync(png, Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR4nGNgYGD4DwABBAEAHzFmEQAAAABJRU5ErkJggg==', 'base64'));
+    const fake = path.join(dir, 'fake.png'); fs.writeFileSync(fake, '<svg xmlns="http://www.w3.org/2000/svg"><script>alert(1)</script></svg>');
+    const page = await t.page(); await t.signup(page, 'pics@example.com');
+    const s = (await API(page, 'POST', '/api/subjects', { name: 'Biology' })).body.subject;
+    const note = (await API(page, 'POST', '/api/notes', { title: 'Cell diagram', body: '<p>Labelled diagram:</p>', subject_id: s.id })).body.note;
+    await page.reload(); await page.goto(t.env.base + '/#/studio/notes/' + note.id); await page.waitForSelector('button[aria-label="Insert a picture"]');
+    // a fake picture is refused with a clear message
+    let [fc] = await Promise.all([page.waitForEvent('filechooser'), page.click('button[aria-label="Insert a picture"]')]); await fc.setFiles(fake);
+    await page.waitForSelector('.toast.bad:has-text("not a PNG, JPEG, GIF or WebP")');
+    t.check(true, 'PICS a file that is not really a picture is refused, with the reason');
+    // a real one goes in, with alt text, and is saved with the note
+    page.once('dialog', (d) => d.accept('A labelled cell'));
+    [fc] = await Promise.all([page.waitForEvent('filechooser'), page.click('button[aria-label="Insert a picture"]')]); await fc.setFiles(png);
+    await page.waitForSelector('.rte img.note-img');
+    t.check(await page.evaluate(() => new Promise((r) => { const i = document.querySelector('.rte img'); if (i.complete) r(i.naturalWidth > 0); else { i.onload = () => r(true); i.onerror = () => r(false); } })), 'PICS the picture really loads in the note');
+    await page.waitForTimeout(1500);   // autosave
+    const saved = (await API(page, 'GET', '/api/notes/' + note.id)).body.note.body;
+    t.check(/<img src="\/api\/images\/\d+" alt="A labelled cell">/.test(saved) && !/class=|loading=/.test(saved), 'PICS the note is saved with just the picture and its description (' + saved.slice(-70) + ')');
+    await page.reload(); await page.waitForSelector('.rte img.note-img');
+    t.eq(await page.getAttribute('.rte img', 'alt'), 'A labelled cell', 'PICS the picture and its description come back after a reload');
+    // flashcard: add a picture from the card list, see it while studying, remove it
+    await API(page, 'POST', '/api/subjects/' + s.id + '/flashcards', { front: 'Name this organelle', back: 'Mitochondrion' });
+    await page.goto(t.env.base + '/#/studio/cards?subject=' + s.id); await page.waitForSelector('button[aria-label="Add a picture to this card"]');
+    [fc] = await Promise.all([page.waitForEvent('filechooser'), page.click('button[aria-label="Add a picture to this card"]')]); await fc.setFiles(png);
+    await page.waitForSelector('.cardrow img.card-thumb');
+    t.check(true, 'PICS a picture can be added to a flashcard and shows as a thumbnail');
+    await page.click('button:has-text("Study")'); await page.waitForSelector('.fc-front img.fc-img');
+    t.check(true, 'PICS the picture is shown with the question while studying');
+    await page.click('button:has-text("End session")'); await page.waitForSelector('button[aria-label="Remove the picture from this card"]');
+    await page.click('button[aria-label="Remove the picture from this card"]'); await page.waitForSelector('button[aria-label="Add a picture to this card"]');
+    t.eq((await API(page, 'GET', '/api/subjects/' + s.id + '/flashcards')).body.cards[0].image_id, null, 'PICS the picture can be removed from the card');
+    t.eq(t.errors(page), [], 'PICS no console errors');
+  }
+
 });

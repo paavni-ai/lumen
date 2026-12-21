@@ -5,7 +5,8 @@ const T = require('./twin');
 const G = require('./game');
 const { linkSubject, own, wordCount } = require('./util');
 
-const ALLOWED = new Set(['p', 'br', 'b', 'strong', 'i', 'em', 'u', 's', 'h1', 'h2', 'h3', 'ul', 'ol', 'li', 'blockquote', 'code', 'pre', 'a', 'hr']);
+const ALLOWED = new Set(['p', 'br', 'b', 'strong', 'i', 'em', 'u', 's', 'h1', 'h2', 'h3', 'ul', 'ol', 'li', 'blockquote', 'code', 'pre', 'a', 'hr', 'img']);
+const unesc = (s) => String(s).replace(/&quot;/g, '"').replace(/&#39;|&apos;/g, "'").replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&amp;/g, '&');
 const esc = (s) => String(s).replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 // Whitelist sanitiser: only known tags survive, all attributes are dropped except http(s) hrefs, and every stray "<" becomes text.
 function sanitize(html) {
@@ -17,6 +18,15 @@ function sanitize(html) {
     out += text(s.slice(last, m.index)); last = re.lastIndex;
     const tag = m[2].toLowerCase();
     if (!ALLOWED.has(tag)) continue;
+    // pictures: only the learner's own uploads (/api/images/<id>, exactly), with alt text; every other attribute is dropped
+    if (tag === 'img') {
+      if (m[1]) continue;
+      const src = /\ssrc\s*=\s*"(\/api\/images\/\d{1,12})"/i.exec(m[3]) || /\ssrc\s*=\s*'(\/api\/images\/\d{1,12})'/i.exec(m[3]);
+      if (!src) continue;
+      const alt = /\salt\s*=\s*"([^"]*)"/i.exec(m[3]) || /\salt\s*=\s*'([^']*)'/i.exec(m[3]);
+      out += '<img src="' + src[1] + '" alt="' + esc(unesc(alt ? alt[1] : '').slice(0, 200)) + '">';
+      continue;
+    }
     if (m[1]) { out += '</' + tag + '>'; continue; }
     if (tag === 'a') { const h = /href\s*=\s*"(https?:\/\/[^"]*)"/i.exec(m[3]) || /href\s*=\s*'(https?:\/\/[^']*)'/i.exec(m[3]); out += h ? '<a href="' + esc(h[1]) + '" rel="noopener noreferrer" target="_blank">' : '<a>'; }
     else out += '<' + tag + '>';

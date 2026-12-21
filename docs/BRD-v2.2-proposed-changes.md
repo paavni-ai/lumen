@@ -48,6 +48,19 @@ BRD v2.1 says every requirement addition, scope change or material clarification
 | 24 | **Break games** to blow off steam: Bubble Pop, Memory Match, Breathing Buddy | No XP, no network, no timers that reward, no chance-based rewards. Only an optional personal best kept in the browser. | `public/js/views/games.js` |
 | 25 | **App-wide motion polish**: transitions, hover lift, press bounce, confetti on rewards, XP pulse, level-up moment | Every effect is off under reduced motion (OS or in-app), and never carries information not also shown as text. Quiet mode removes celebrations. | `public/js/fx.js`, `public/styles.css` |
 
+## Scope additions requested by the owner on 21 Dec 2026 (to number in v2.2)
+
+| # | Addition | Rules it follows | Where |
+|---|---|---|---|
+| 26 | Trash with 30-day recovery and Undo | Covers notes, flashcards, tasks, mistakes, journal entries and formula entries; owner-only; in the data export; delete/restore cannot farm XP. Deleting a whole subject stays permanent (archive is the safe option). | `server/trash.js` |
+| 27 | Reading comfort and read aloud | Text size, line spacing, easy-read font saved per account; read aloud uses the device voice only (no AI, nothing leaves the device). | `public/js/speak.js`, Personalisation |
+| 28 | Typed-answer study and fill-in-the-blank cards | A typed answer only suggests a rating; the learner decides. Blanks are never revealed in quiz prompts, the vault or search titles. | `public/js/views/study.js` |
+| 29 | Exam study plan | Rules-based spread (prerequisites first, rest days skipped, review day kept), previewed before saving; replaces only its own open tasks. Not a prediction. | `server/studyplan.js` |
+| 30 | Formula rendering | KaTeX 0.16 (MIT) vendored in the app; trust off; mistakes stay visible as written. A new third-party component: record in the dependency list. | `public/vendor/katex`, `public/js/math.js` |
+| 31 | Pictures in notes and flashcards | PNG/JPEG/GIF/WebP only, verified by content (no SVG), 5 MB each, 300 per learner, owner-only, removed with the account. | `server/images.js` |
+| 32 | Focus flight | A themed front end to the existing focus session (server-timed; normal focus XP rules). Passport stamps are kept in the browser only. | `public/js/views/flight.js` |
+| 33 | Special worlds and thought for today | Eight ORIGINAL genre looks and 165+ original daily messages. No names, characters, logos or quotes from any book, show or game (enforced by a test). Cosmetic only. | `public/js/worlds.js`, `public/js/motivation.js` |
+
 ## Needs a product decision (not decided in the build)
 
 - **Launch policy legal review:** the adopted draft (`docs/launch-policy.md`) needs review by someone qualified in the launch market's privacy law before public release.

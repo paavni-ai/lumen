@@ -96,3 +96,13 @@ Sign-up requires confirming the learner is 13 or older and has read the privacy 
 - **Printable sheets**: formulas, a note, or a topic's cards as a print/PDF page (`#/print/...`).
 - **Extras**: note templates, a "Match my device" theme, `?` for keyboard shortcuts (and `g` then a letter to jump), a per-subject exam countdown, and opt-in browser pop-up reminders while Lumen is open.
 `npm run test:e2e` now runs all five browser suites.
+
+## Study tools and add-ons added in round 4
+- **Trash** (`#/trash`): deleted notes, flashcards, tasks, mistakes, journal entries and formulas stay for 30 days; every delete has an Undo.
+- **Reading comfort** (Personalisation): text size, line spacing, an easy-read font; **Read aloud** on notes and flashcards (the device's own voice).
+- **Flashcards**: "Type my answers" study mode, and fill-in-the-blank cards written as `The {{mitochondria}} makes ATP`.
+- **Exam study plan** (on a subject's exam countdown): spreads the topics left over the days left, as Planner tasks; re-plan after a missed day.
+- **Formulas**: write `$E = mc^2$` or `$$\frac{a}{b}$$`; drawn with KaTeX, which is bundled in `public/vendor/katex` (MIT), so nothing loads from the internet.
+- **Pictures**: PNG/JPEG/GIF/WebP in notes (Picture button) and on flashcards; owner-only, checked by content, max 5 MB.
+- **Focus flight** (`#/focus/flight`): choose a destination, tear the boarding pass, study for the flight; landing stamps a passport kept in the browser.
+- **Special worlds** (Personalisation): eight original genre looks (no franchise names, characters or art). **Thought for today**: one original message a day.

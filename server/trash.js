@@ -13,7 +13,7 @@ const TYPES = {
   entry: { table: 'entries', label: 'Formula or term', title: (r) => r.title, subjectRequired: true },
 };
 // optional links that are cleared (not fatal) when their target is gone
-const LINKS = { topic_id: 'topics', notebook_id: 'notebooks', source_doc_id: 'documents', routine_id: null };
+const LINKS = { topic_id: 'topics', notebook_id: 'notebooks', source_doc_id: 'documents', image_id: 'images', routine_id: null };
 const purge = () => run("DELETE FROM trash WHERE deleted_at < datetime('now', ?)", '-' + KEEP_DAYS + ' days');
 
 // call inside the delete route, before the DELETE; returns the trash id

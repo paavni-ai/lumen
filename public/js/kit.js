@@ -105,7 +105,7 @@ export function live(loader, paint) {
 export function glyph(name, size = 18) { return icon(name, size); }
 export function meter(value, max, color) { const p = max ? Math.max(0, Math.min(100, (value / max) * 100)) : 0; return h('div', { class: 'bar' }, h('i', { style: { width: p + '%', background: color || null } })); }
 // Re-builds rich text from a strict tag whitelist using DOM nodes (never innerHTML of untrusted text).
-const SAFE = new Set(['p', 'br', 'b', 'strong', 'i', 'em', 'u', 's', 'h1', 'h2', 'h3', 'ul', 'ol', 'li', 'blockquote', 'code', 'pre', 'a', 'hr']);
+const SAFE = new Set(['p', 'br', 'b', 'strong', 'i', 'em', 'u', 's', 'h1', 'h2', 'h3', 'ul', 'ol', 'li', 'blockquote', 'code', 'pre', 'a', 'hr', 'img']);
 export function safeFragment(html) {
   const doc = new DOMParser().parseFromString('<body>' + String(html || '') + '</body>', 'text/html');
   const out = document.createDocumentFragment();
@@ -115,6 +115,11 @@ export function safeFragment(html) {
       else if (n.nodeType === 1) {
         const tag = n.tagName.toLowerCase();
         if (!SAFE.has(tag)) { walk(n, dst); continue; }
+        if (tag === 'img') {   // only the learner's own uploaded pictures
+          const src = n.getAttribute('src') || ''; if (!/^\/api\/images\/\d{1,12}$/.test(src)) continue;
+          const img = document.createElement('img'); img.setAttribute('src', src); img.setAttribute('alt', (n.getAttribute('alt') || '').slice(0, 200)); img.setAttribute('loading', 'lazy'); img.className = 'note-img';
+          dst.append(img); continue;
+        }
         const el = document.createElement(tag);
         if (tag === 'a') { const href = n.getAttribute('href') || ''; if (/^https?:\/\//i.test(href)) { el.setAttribute('href', href); el.setAttribute('rel', 'noopener noreferrer'); el.setAttribute('target', '_blank'); } }
         walk(n, el); dst.append(el);

@@ -29,7 +29,7 @@ async function start(name, opts = {}) {
     while (t.pages.length > 5) { const old = t.pages.shift(); try { if (!old.isClosed()) await old.context().close(); } catch {} }
     page.__errs = [];
     page.on('pageerror', (e) => page.__errs.push('pageerror: ' + e.message));
-    page.on('console', (m) => { if (m.type() === 'error' && !/status of (401|403|404|409|400|422|503)/.test(m.text())) page.__errs.push('console: ' + m.text().slice(0, 200)); });
+    page.on('console', (m) => { if (m.type() === 'error' && !/status of (401|403|404|409|400|415|422|503)/.test(m.text())) page.__errs.push('console: ' + m.text().slice(0, 200)); });
     page.on('response', (r) => { if (r.status() >= 500 && r.status() !== 503) page.__errs.push('HTTP ' + r.status() + ' ' + r.url()); });
     return page;
   };
