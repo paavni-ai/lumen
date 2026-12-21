@@ -3,7 +3,7 @@ import { h, modal } from './kit.js';
 
 const MOD = /Mac|iPhone|iPad/.test(navigator.platform) ? '\u2318' : 'Ctrl';
 const LIST = [
-  [[MOD, 'K'], 'Search everything'], [['/'], 'Search everything'], [['?'], 'This list of shortcuts'],
+  [[MOD, 'K'], 'Search everything'], [['/'], 'Search everything'], [['?'], 'This list of shortcuts'], [['m'], 'Play or pause the music'],
   [['g', 'h'], 'Go to Home'], [['g', 't'], "Go to Today's session"], [['g', 's'], 'Go to Study Studio'], [['g', 'p'], 'Go to Academic Planner'],
   [['g', 'x'], 'Go to Exam Centre'], [['g', 'f'], 'Go to Focus Room'], [['g', 'q'], 'Go to Play (quizzes and games)'],
   [['1', '-', '4'], 'Pick an answer in a quiz'], [['Enter'], 'Next question / open the selected result'], [['Esc'], 'Close a dialog'],
@@ -25,6 +25,7 @@ export function installShortcuts() {
     if (e.target.closest && e.target.closest('input, textarea, select, [contenteditable="true"]')) return;
     if (document.querySelector('.modal')) return;
     if (e.key === '?') { e.preventDefault(); showShortcuts(); return; }
+    if (e.key === 'm' || e.key === 'M') { e.preventDefault(); import('./music.js').then((m) => m.toggle()); return; }
     if (e.key === 'g') { gAt = Date.now(); return; }
     if (gAt && Date.now() - gAt < 1200 && GO[e.key]) { e.preventDefault(); gAt = 0; location.hash = GO[e.key]; }
   });

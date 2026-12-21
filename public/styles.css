@@ -839,3 +839,28 @@ html[data-font=easy] :is(h1,h2,h3,.stat,.q-final,.cd-num){letter-spacing:.01em}
 .stale-bar{display:flex;gap:12px;align-items:flex-start;margin:14px 22px 0;padding:12px 16px;border-radius:14px;background:#fff1c9;color:#5c4300;border:1px solid #e6c65a;line-height:1.5}
 .stale-bar code{background:rgba(0,0,0,.08);padding:1px 6px;border-radius:6px;font-weight:700}
 [data-theme=dark] .stale-bar{background:#4a3d10;color:#ffe9a3;border-color:#7a6418}
+
+/* ---- music: the button, the panel, and Lumi's headphones ---- */
+.music-btn{position:relative}
+.music-btn.on{color:var(--accent-deep);background:var(--accent-soft)}
+.music-btn .eq{display:none;align-items:flex-end;gap:2px;height:12px}
+.iconbtn.music-btn .eq{position:absolute;right:3px;bottom:4px;height:8px}
+.music-btn.on .eq{display:inline-flex}
+.music-btn .eq i{width:2.5px;height:100%;border-radius:2px;background:currentColor;transform-origin:bottom;animation:eqBar 2.4s ease-in-out infinite}
+.music-btn .eq i:nth-child(2){animation-delay:-.8s}.music-btn .eq i:nth-child(3){animation-delay:-1.6s}
+@keyframes eqBar{0%,100%{transform:scaleY(.35)}50%{transform:scaleY(1)}}
+.music-list{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:10px}
+.music-track{display:flex;flex-direction:column;gap:3px;text-align:left;padding:12px 14px;border-radius:14px;border:2px solid var(--line);background:var(--surface);color:var(--ink);cursor:pointer;font:inherit}
+.music-track:hover{border-color:var(--accent)}
+.music-track.on{border-color:var(--accent);background:var(--accent-soft)}
+.music-track .mt-name{font-weight:700;display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.music-track .mt-about{font-size:.86rem;color:var(--muted)}
+.music-track.on .mt-about{color:var(--ink)}
+.music-vol{flex:1;min-width:120px;accent-color:var(--accent)}
+.lumi .l-music{display:none}
+html[data-music=on] .lumi .l-music{display:inline}
+.lumi .l-hp-band{fill:none;stroke:#6e60d5;stroke-width:4.5;stroke-linecap:round}
+.lumi .l-hp-cup{fill:#6e60d5;stroke:#4a3fa8;stroke-width:1.5}
+.lumi .l-note{fill:none;stroke:#8b7de8;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round;transform-box:fill-box;transform-origin:center;animation:lumiNote 3.6s ease-in-out infinite}
+.lumi .l-note.n2{animation-delay:-1.8s;stroke:#f2a7c9}
+@keyframes lumiNote{0%{transform:translateY(6px) rotate(-6deg);opacity:0}25%{opacity:1}100%{transform:translateY(-12px) rotate(8deg);opacity:0}}

@@ -6,7 +6,7 @@
   "scripts": {
     "start": "node server/index.js",
     "test": "node --test --test-concurrency=1 test/*.test.js",
-    "test:e2e": "node test/e2e_departments.js && node test/e2e_flows_b.js && node test/e2e_games.js && node test/e2e_print.js && node test/e2e_features.js && node test/e2e_flight.js && node test/e2e_worlds.js && node test/e2e_worldfx.js && node test/e2e_study.js",
+    "test:e2e": "node test/e2e_departments.js && node test/e2e_flows_b.js && node test/e2e_games.js && node test/e2e_print.js && node test/e2e_features.js && node test/e2e_flight.js && node test/e2e_worlds.js && node test/e2e_worldfx.js && node test/e2e_music.js && node test/e2e_study.js",
     "a11y": "node scripts/a11y-scan.js",
     "test:groq": "TEST_PROVIDER=groq node --test --test-concurrency=1 test/providers.test.js test/aiflag.test.js",
     "create-admin": "node scripts/create-admin.js",

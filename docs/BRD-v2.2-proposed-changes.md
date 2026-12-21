@@ -62,6 +62,7 @@ BRD v2.1 says every requirement addition, scope change or material clarification
 | 33 | Special worlds and thought for today | Eight ORIGINAL genre looks and 165+ original daily messages. No names, characters, logos or quotes from any book, show or game (enforced by a test). Cosmetic only. | `public/js/worlds.js`, `public/js/motivation.js` |
 | 34 | Worlds change the whole look | Each world adds an original collage wallpaper (drawn by `scripts/make-wallpapers.js`; no photos, no copied images), a redecorated study room, its own Lumi movement and extra, slow ambient shapes and themed confetti. Text always sits on a frosted sheet; loops are 2 s or slower; Reduce motion removes all movement and keeps the still wallpaper. | `public/worlds/*.svg`, `public/worlds.css`, `public/js/worldfx.js` |
 | 35 | Restart guard | The server fingerprints its own code at start; the page shows a restart banner when an older server is still answering. `npm start` checks the port before opening the database and prints the exact command that stops the old server. No data is changed when a start fails. | `server/build.js`, `server/index.js` |
+| 36 | Background music | Optional, off until the learner presses play. Seven original tracks generated in the browser (Web Audio); no audio files, no third-party content, no AI, no network. Loudness is capped and balanced across tracks. Track and volume are stored in the browser only (not on the server). No XP or reward is attached to it. | `public/js/music.js` |
 
 ## Needs a product decision (not decided in the build)
 

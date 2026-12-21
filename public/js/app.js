@@ -8,6 +8,7 @@ import { openSearch, installSearchShortcut } from './search.js';
 import { installShortcuts, showShortcuts } from './shortcuts.js';
 import { installReminders } from './reminders.js';
 import { applyWorldExtras } from './worldfx.js';
+import { musicButton } from './music.js';
 import { authView } from './views/auth.js';
 import { onboardingView } from './views/onboarding.js';
 
@@ -59,11 +60,12 @@ function shell(active, content) {
     h('div', { class: 'foot' }, h('div', { id: 'compslot' }), h('div', { id: 'xpchip' }),
       h('div', { class: 'row between', style: { padding: '10px 6px 0' } }, h('span', { class: 'small', style: { fontWeight: 600, overflow: 'hidden', textOverflow: 'ellipsis' } }, S.user.name),
         h('div', { class: 'row', style: { gap: '2px' } },
+          musicButton(),
           h('button', { class: 'iconbtn', type: 'button', 'aria-label': 'Keyboard shortcuts', title: 'Keyboard shortcuts (?)', onclick: () => showShortcuts() }, h('span', { 'aria-hidden': 'true', style: { fontWeight: 800 } }, '?')),
           h('button', { class: 'iconbtn bellbtn', 'aria-label': 'Reminders', title: 'Reminders', onclick: openNotifications }, icon('alert', 18), h('span', { class: 'bell-n hidden' })),
           h('button', { class: 'iconbtn', 'aria-label': 'Sign out', title: 'Sign out', onclick: async () => { await api.post('/api/auth/logout'); S.user = null; G.summary = null; location.hash = '#/login'; location.reload(); } }, icon('logout', 18))))));
   const top = h('div', { class: 'topbar' }, h('a', { class: 'brand', href: '#/', style: { padding: 0, fontSize: '1.2rem' } }, h('div', { class: 'logo', style: { width: '30px', height: '30px' } }, icon('spark', 17)), 'Lumen'),
-    h('div', { class: 'row' }, h('div', { id: 'compslot-m' }), h('div', { id: 'xpchip-m' }), h('button', { class: 'iconbtn', type: 'button', 'aria-label': 'Search everything', onclick: () => openSearch() }, icon('search', 20)), h('button', { class: 'iconbtn bellbtn', 'aria-label': 'Reminders', onclick: openNotifications }, icon('alert', 20), h('span', { class: 'bell-n hidden' }))));
+    h('div', { class: 'row' }, h('div', { id: 'compslot-m' }), h('div', { id: 'xpchip-m' }), musicButton({ size: 20 }), h('button', { class: 'iconbtn', type: 'button', 'aria-label': 'Search everything', onclick: () => openSearch() }, icon('search', 20)), h('button', { class: 'iconbtn bellbtn', 'aria-label': 'Reminders', onclick: openNotifications }, icon('alert', 20), h('span', { class: 'bell-n hidden' }))));
   const bar = h('nav', { class: 'tabbar', 'aria-label': 'Main' }, MOBILE.map((k) => { const x = DEPTS[k]; return h('a', { href: x.href, class: k === active ? 'on' : '', 'aria-current': k === active ? 'page' : null, style: { '--dept': x.color, '--dept-soft': x.soft } }, icon(x.icon, 21), x.label.replace('Academic ', '').replace('Study ', 'Study').split(' ')[0]); }),
     h('button', { class: 'tabmore', type: 'button', 'aria-haspopup': 'dialog', onclick: moreSheet, 'aria-label': 'More departments' }, icon('menu', 21), 'More'));
   return h('div', { class: 'shell', style: { '--dept': d.color, '--dept-soft': d.soft } }, h('a', { class: 'skip', href: '#main', onclick: (e) => { e.preventDefault(); const m = document.getElementById('main'); m.setAttribute('tabindex', '-1'); m.focus(); } }, 'Skip to content'), side, h('div', { class: 'content' }, top, S.staleServer ? h('div', { class: 'stale-bar', role: 'alert' }, icon('alert', 18), h('div', null, h('b', null, 'Lumen needs a restart. '), 'It was updated, but the server that is running is still the old one, so new features (like worlds, quizzes or the trash) will not work until you restart it. In Terminal: stop Lumen (Ctrl+C in its window), then run ', h('code', null, 'npm start'), '. If it says the port is in use, it tells you the exact command to stop the old one.')) : null, h('main', { class: 'main', id: 'main' }, content)), bar);

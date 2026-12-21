@@ -108,6 +108,15 @@ Sign-up requires confirming the learner is 13 or older and has read the privacy 
 - **Special worlds** (Personalisation): eight original genre looks (no franchise names, characters or art). **Thought for today**: one original message a day.
   Each world changes far more than colour: an original collage wallpaper (`public/worlds/<key>.svg`, drawn by `node scripts/make-wallpapers.js`), a redecorated study room, a different Lumi movement with an animated extra, slow drifting shapes and themed confetti. Pages sit on a frosted sheet so text never lies on the wallpaper. Every loop is 2 seconds or slower, and Reduce motion keeps only the still wallpaper.
 
+## Music
+
+A **Music** button sits in the sidebar (and the phone top bar, the Focus Room and Personalisation). Seven gentle tracks: Soft keys, Warm clouds, Music box, Lullaby waltz, Rain on the window, Slow waves and Deep hum. Press **M** to play or pause.
+
+- The music is generated in the browser with the Web Audio API (`public/js/music.js`): no audio files, no recordings, nothing downloaded, no AI.
+- It never starts by itself, fades in and out, and its loudness is capped by a limiter. Every track is tuned to about the same quiet level (measured in `test/e2e_music.js`).
+- It keeps playing while you move around Lumen. Only the track and volume are remembered, in this browser, per account.
+- While it plays, Lumi wears headphones. In a special world, the track that suits it is marked, but never switched for you.
+
 ## If a new feature "does nothing": restart Lumen
 
 The browser loads pages from disk, but the server keeps running the code it started with. After an update, an old server that is still running will silently ignore new settings. Lumen now guards against this:

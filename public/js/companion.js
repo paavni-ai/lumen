@@ -43,7 +43,10 @@ export function drawLumi() {
       el('path', { class: 'l-star', d: 'M65 13 l2 4.4 4.8.6-3.5 3.3.9 4.7-4.2-2.3-4.2 2.3.9-4.7-3.5-3.3 4.8-.6z' })),
     el('ellipse', { class: 'l-skin', cx: 60, cy: 72, rx: 36, ry: 32 }),
     el('path', { class: 'l-arm l-arm-l', d: 'M27 80 q-9 2 -8 10 q6 2 10 -4' }), el('path', { class: 'l-arm l-arm-r', d: 'M93 80 q9 2 8 10 q-6 2 -10 -4' }),
-    el('rect', { class: 'l-band', x: 30, y: 52, width: 60, height: 6, rx: 3 }), el('circle', { class: 'l-band', cx: 92, cy: 55, r: 3 }));
+    el('rect', { class: 'l-band', x: 30, y: 52, width: 60, height: 6, rx: 3 }), el('circle', { class: 'l-band', cx: 92, cy: 55, r: 3 }),
+    // headphones and two drifting notes: only shown while the music is playing (html[data-music=on])
+    el('g', { class: 'l-music' }, el('path', { class: 'l-hp-band', d: 'M24 70 Q22 37 60 37 Q98 37 96 70' }), el('rect', { class: 'l-hp-cup', x: 17, y: 62, width: 11, height: 21, rx: 5 }), el('rect', { class: 'l-hp-cup', x: 92, y: 62, width: 11, height: 21, rx: 5 }),
+      el('path', { class: 'l-note n1', d: 'M104 40v-12l8-2v11M104 40a3 3 0 11-3-3M112 37a3 3 0 11-3-3' }), el('path', { class: 'l-note n2', d: 'M14 36v-10M14 36a3 3 0 11-3-3M14 26q5 1 5 6' })));
   // eyes (open, happy ^^, sleepy), blush, mouths
   const eyes = el('g', { class: 'l-eyes' });
   for (const cx of [46, 74]) {

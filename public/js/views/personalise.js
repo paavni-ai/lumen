@@ -7,6 +7,7 @@ import { layoutModal } from '../widgets.js';
 import { calendarFeedCard } from './calfeed.js';
 import { worldsCard, WORLDS } from '../worlds.js';
 import { applyWorldExtras } from '../worldfx.js';
+import { musicButton, musicState } from '../music.js';
 import { redressAll } from '../companion.js';
 
 const parse = (v, d) => { if (v && typeof v === 'object') return v; try { return JSON.parse(v || ''); } catch { return d; } };
@@ -77,6 +78,9 @@ export function personaliseView() {
     const thought = section('Thought for today', h('div', { class: 'stack' },
       toggleRow('Show a thought for today', 'A short, kind message from Lumi the first time you open Home each day. It closes by itself.', prefs.motivation !== false, async (v) => { await savePrefs({ motivation: v }); applyTheme(); draw(); }),
       h('div', null, h('button', { class: 'btn sm soft', type: 'button', onclick: () => import('../motivation.js').then((m) => m.showMotivationNow({ world: prefs.world, name: (S.user.name || '').split(' ')[0] })) }, "Show today's message"))));
+    const music = section('Music', h('div', { class: 'stack' },
+      h('p', { class: 'muted small', style: { margin: 0 } }, 'Gentle background music for studying: soft keys, a music box, rain, slow waves and more. Your browser makes it as it plays, so nothing is downloaded. It only plays when you press play.'),
+      h('div', { class: 'row', style: { gap: '12px', flexWrap: 'wrap' } }, musicButton({ label: true }), h('span', { class: 'small muted' }, 'Last track: ' + musicState().name))));
     const appearance = section('Appearance', h('div', { class: 'stack' },
       h('div', null, h('b', { class: 'small' }, 'Theme'), h('div', { class: 'row wrap', style: { marginTop: '8px' } }, THEMES.map(([k, label, col]) => h('button', { 'aria-pressed': String(d.theme === k), class: 'swatch' + (d.theme === k ? ' on' : ''), title: label, 'aria-label': label, style: { background: col }, onclick: async () => { d.theme = k; S.profile.theme = k; applyTheme(); try { await api.put('/api/profile', { theme: k }); } catch (e) { toast(e.message, true); } draw(); } })))),
       h('div', null, h('b', { class: 'small' }, 'Accent colour'), h('div', { class: 'row wrap', style: { marginTop: '8px' } },
@@ -110,7 +114,7 @@ export function personaliseView() {
       h('div', null, h('a', { class: 'btn ghost', href: '#/trash' }, icon('trash', 15), 'Open the trash'), h('span', { class: 'small muted', style: { marginLeft: '10px' } }, 'Deleted items wait there for 30 days.')),
       h('div', { class: 'row wrap' }, h('button', { class: 'btn soft', onclick: (e) => downloadExport(e.currentTarget) }, icon('download', 16), 'Export my data'), h('button', { class: 'btn ghost', onclick: async () => { await api.post('/api/auth/logout'); S.user = null; location.hash = '#/login'; location.reload(); } }, icon('logout', 16), 'Sign out'), S.user.role === 'admin' ? null : h('button', { class: 'btn danger', onclick: deleteAccount }, icon('trash', 16), 'Delete account')),
       S.user.role === 'admin' ? h('p', { class: 'muted small' }, 'Administrator accounts cannot be deleted here.') : null));
-    root.replaceChildren(pageHead({ dept: 'personal', title: 'Personalisation', sub: 'Make Lumen your own. Nothing here changes a grade.' }), appearance, worlds, reading, thought, layoutCard, prog, notify, calendarFeedCard(), edu, checkin, passwordCard(), data);
+    root.replaceChildren(pageHead({ dept: 'personal', title: 'Personalisation', sub: 'Make Lumen your own. Nothing here changes a grade.' }), appearance, worlds, music, reading, thought, layoutCard, prog, notify, calendarFeedCard(), edu, checkin, passwordCard(), data);
   }
   draw(); loadRest();
   return root;
