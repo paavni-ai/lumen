@@ -112,6 +112,10 @@ Sign-up requires confirming the learner is 13 or older and has read the privacy 
 
 See `docs/DEPLOY.md`. In short: one Node process, one persistent data folder, HTTPS from the host, and these settings: `NODE_ENV=production`, `LUMEN_DATA_DIR=<persistent disk>`, `TRUST_PROXY=1` (on most hosts). Run `npm run preflight` on the host; it lists what still blocks a launch. Health check: `GET /healthz`. A `Dockerfile` is included (not build-tested yet).
 
+**Not Vercel, Netlify or AWS Lambda:** they have no permanent disk, so accounts vanish within minutes (Lumen warns on screen when it runs there). `render.yaml` sets up a host with a disk in one step.
+
+**Devices:** it is a website, so it runs in the browser on Windows, Android, iPhone and Mac. Chrome and Edge are tested automatically, including an emulated Android touch phone (`npm run test:e2e`, `test/e2e_mobile.js`); Firefox and Safari are not run automatically.
+
 ## Music
 
 A **Music** button sits in the sidebar (and the phone top bar, the Focus Room and Personalisation). Seven gentle tracks: Soft keys, Warm clouds, Music box, Lullaby waltz, Rain on the window, Slow waves and Deep hum. Press **M** to play or pause.

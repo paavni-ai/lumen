@@ -64,6 +64,7 @@ BRD v2.1 says every requirement addition, scope change or material clarification
 | 35 | Restart guard | The server fingerprints its own code at start; the page shows a restart banner when an older server is still answering. `npm start` checks the port before opening the database and prints the exact command that stops the old server. No data is changed when a start fails. | `server/build.js`, `server/index.js` |
 | 36 | Background music | Optional, off until the learner presses play. Seven original tracks generated in the browser (Web Audio); no audio files, no third-party content, no AI, no network. Loudness is capped and balanced across tracks. Track and volume are stored in the browser only (not on the server). No XP or reward is attached to it. | `public/js/music.js` |
 | 37 | Hosting readiness | `TRUST_PROXY` (per-visitor limits behind a host's proxy; "trust everyone" refused), `/healthz`, HTTPS-only header in production, clean shutdown, `npm run preflight`, deploy guide. No change to features. | `server/config.js`, `scripts/preflight.js`, `docs/DEPLOY.md` |
+| 38 | Phones, tablets and Windows | Fits 320px and up; taps of 24px or more; 16px text boxes (no iPhone zoom); touch drag for the boarding pass; lighter worlds on phones; reminder pop-ups on Android through a service worker that caches nothing; a warning when the host cannot keep data. No feature change. | `test/e2e_mobile.js`, `public/sw.js`, `render.yaml` |
 
 ## Needs a product decision (not decided in the build)
 

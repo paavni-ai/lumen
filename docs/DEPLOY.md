@@ -3,6 +3,23 @@
 Lumen is one Node.js process and one data folder (a SQLite database plus uploaded files). There is no build step and no
 other service to run. Any host that can run Node 22.5+ and give you a disk that survives redeploys will do.
 
+## Hosts that will NOT work: Vercel, Netlify, AWS Lambda
+
+These run many short-lived copies of an app and give it no permanent disk. Lumen keeps accounts in a file on disk, so
+there each copy has its own temporary database: you sign up on one copy, the next request lands on another copy that
+has never heard of you, and within minutes the data is gone. Measured on a real Vercel deployment: right after signing
+up, 13 of 30 requests answered "please sign in", and seconds later all of them did.
+
+Lumen detects these hosts and shows a warning on the sign-in screen and on every page. `npm run preflight` fails there.
+
+## The quick way: Render
+
+`render.yaml` in this repository describes everything Render needs (the service, the settings and a 1 GB permanent
+disk). On render.com choose **New + > Blueprint**, pick this repository and confirm. A paid plan is required because
+free services cannot have a disk; check the price Render shows before confirming. This file has not been tried against
+a real Render account yet. Any other host with a permanent disk works too (Railway with a volume, Fly.io with a volume,
+a small VPS): use the settings below.
+
 ## What the host must provide
 
 | Need | Why |
@@ -44,3 +61,18 @@ The database updates itself on start. Take a backup first.
 - The launch policy (`docs/launch-policy.md`) is an adopted draft and still needs review by someone qualified in privacy law.
 - Performance has only been measured on one computer, not on a host with many learners at once.
 - No screen-reader pass has been done.
+
+## Which devices and browsers
+
+Lumen is a website, so nothing is installed: it runs in the browser on Windows, Mac, Linux, Chromebooks, Android phones
+and tablets, iPhones and iPads.
+
+| Browser | Status |
+|---|---|
+| Chrome and Edge (Windows, Mac, Android) | Tested automatically, including an emulated Android phone with a touch screen (`test/e2e_mobile.js`). |
+| Firefox | Not run automatically. The code avoids features Firefox lacks. |
+| Safari (iPhone, iPad, Mac) | Not run automatically. The code avoids features Safari lacks, and text boxes use 16px type so iPhones do not zoom. |
+
+Needs a browser from 2023 or later. Known differences: reminder pop-ups are not available in Safari on iPhone unless
+Lumen is added to the Home Screen; on iPhone the music follows the silent switch; printing on phones uses the phone's
+own print or share sheet.

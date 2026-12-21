@@ -26,6 +26,9 @@ function check(env = process.env) {
   add(writable ? 'PASS' : 'FAIL', 'Data folder can be written', dir);
   add(env.LUMEN_DATA_DIR ? 'PASS' : 'WARN', 'LUMEN_DATA_DIR points at a disk that survives a redeploy', 'not set: data would live inside the app folder, which most hosts wipe on every deploy');
 
+  const temp = env.LUMEN_STORAGE === 'persistent' ? null : env.VERCEL ? 'Vercel' : env.NETLIFY ? 'Netlify' : env.AWS_LAMBDA_FUNCTION_NAME ? 'AWS Lambda' : null;
+  add(temp ? 'FAIL' : 'PASS', 'The host keeps data between restarts', temp + ' has no permanent disk: every account would be lost within minutes. Use a host with a persistent disk (docs/DEPLOY.md)');
+
   add(env.AI_ENABLED === '1' ? 'WARN' : 'PASS', 'AI is off', 'AI_ENABLED=1 is set; Lumen needs no AI and no feature uses it');
 
   const backups = path.join(root, 'backups'); let n = 0; try { n = fs.readdirSync(backups).length; } catch {}

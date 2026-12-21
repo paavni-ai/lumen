@@ -67,3 +67,20 @@ test('preflight: blocks on the real launch gaps and passes when they are closed'
   assert.equal(lvl(check({ NODE_ENV: 'production', TRUST_PROXY: '1', LUMEN_DATA_DIR: dir, AI_ENABLED: '1' }), 'AI is off'), 'WARN');
   fs.rmSync(dir, { recursive: true, force: true });
 });
+
+test('a host with no permanent disk is detected and announced, never silently accepted', async () => {
+  for (const [k, name] of [['VERCEL', 'Vercel'], ['NETLIFY', 'Netlify'], ['AWS_LAMBDA_FUNCTION_NAME', 'AWS Lambda']]) withEnv({ VERCEL: undefined, NETLIFY: undefined, AWS_LAMBDA_FUNCTION_NAME: undefined, LUMEN_STORAGE: undefined, [k]: '1' }, () => assert.equal(config.temporaryStorage, name));
+  withEnv({ VERCEL: undefined, NETLIFY: undefined, AWS_LAMBDA_FUNCTION_NAME: undefined }, () => assert.equal(config.temporaryStorage, null, 'a normal computer or server'));
+  withEnv({ VERCEL: '1', LUMEN_STORAGE: 'persistent' }, () => assert.equal(config.temporaryStorage, null, 'can be overridden when storage really is permanent'));
+  const was = process.env.VERCEL; process.env.VERCEL = '1';
+  try {
+    assert.deepEqual(await (await fetch(env.base + '/healthz')).json(), { ok: true, storage: 'temporary', host: 'Vercel' });
+    const c = client(env.base);
+    await c.post('/api/auth/register', { name: 'T', email: 'temp@example.com', password: 'password123', consent: true });
+    assert.deepEqual((await c.get('/api/me')).body.storage, { temporary: true, host: 'Vercel' });
+    const lvl = check({ NODE_ENV: 'production', TRUST_PROXY: '1', VERCEL: '1' }).find((r) => r.name.startsWith('The host keeps data'));
+    assert.equal(lvl.level, 'FAIL'); assert.match(lvl.detail, /Vercel has no permanent disk/);
+  } finally { if (was === undefined) delete process.env.VERCEL; else process.env.VERCEL = was; }
+  assert.equal((await (await fetch(env.base + '/healthz')).json()).storage, undefined);
+  assert.equal(check({ NODE_ENV: 'production', TRUST_PROXY: '1' }).find((r) => r.name.startsWith('The host keeps data')).level, 'PASS');
+});

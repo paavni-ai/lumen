@@ -176,3 +176,9 @@ export function field(label, input, hint) { return h('label', { class: 'f' }, la
 export function emptyState(iconName, title, text, action) {
   return h('div', { class: 'empty' }, h('div', { class: 'ico' }, icon(iconName, 26)), h('h3', null, title), h('p', null, text), action ? h('div', { style: { marginTop: '14px' } }, action) : null);
 }
+
+// shown on hosts that cannot keep Lumen's data (see server/config.js temporaryStorage)
+export function tempStorageBar(host) {
+  return h('div', { class: 'stale-bar', role: 'alert' }, icon('alert', 18), h('div', null, h('b', null, 'This copy of Lumen cannot save your work. '),
+    'It is running on ' + host + ', which gives Lumen no permanent storage. Accounts and everything you add here disappear within minutes, and signing in will fail at random. Do not use it for real study yet.'));
+}
