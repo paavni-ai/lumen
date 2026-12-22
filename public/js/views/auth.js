@@ -1,4 +1,4 @@
-import { h, icon, field } from '../ui.js';
+import { h, icon, field, tempStorageBar } from '../ui.js';
 import { api } from '../api.js';
 import { loadMe, go } from '../state.js';
 
@@ -22,6 +22,8 @@ export function authView(initialMode = 'login') {
     } },
       mode === 'register' ? field('Your name', name) : null, field('Email', email),
       field('Password', pw, mode === 'register' ? 'At least 8 characters' : null), consentRow, err, btn);
+    // if the host cannot keep data, say so before anyone creates an account that will vanish
+    fetch('/healthz').then((r) => r.json()).then((d) => { if (d && d.storage === 'temporary' && root.isConnected && !root.querySelector('.stale-bar')) { const bar = tempStorageBar(d.host || 'this host'); bar.style.margin = '0 0 14px'; const pane = root.querySelector('.pane .stack'); if (pane) pane.prepend(bar); } }).catch(() => {});
     root.replaceChildren(
       h('div', { class: 'pane' },
         h('div', { class: 'brand', style: { padding: 0 } }, h('div', { class: 'logo' }, icon('spark', 20)), 'Lumen'),

@@ -22,6 +22,17 @@ export async function enableReminders() {
 }
 export function disableReminders() { localStorage.removeItem(KEY); }
 
+// Show one pop-up. Desktop browsers let the page create it; Android Chrome refuses that and wants it shown through a
+// service worker instead (public/sw.js, which does nothing else). Returns false if neither way works.
+async function popUp(title, opts) {
+  try { const note = new Notification(title, opts); note.onclick = () => { window.focus(); location.hash = '#/planner'; note.close(); }; return true; } catch {}
+  try {
+    if (!('serviceWorker' in navigator)) return false;
+    const reg = await navigator.serviceWorker.register('/sw.js'); await navigator.serviceWorker.ready;
+    await reg.showNotification(title, opts); return true;
+  } catch { return false; }
+}
+
 export async function checkReminders() {
   if (!enabled()) return 0;
   let d; try { d = await api.get('/api/notifications'); } catch { return 0; }
@@ -30,11 +41,7 @@ export async function checkReminders() {
     if (n.read || s.has(n.id)) continue;
     s.add(n.id);
     if (shown >= 3) continue;   // never more than three at once
-    try {
-      const note = new Notification(n.title || 'Lumen reminder', { body: n.body || '', tag: 'lumen-' + n.id });
-      note.onclick = () => { window.focus(); location.hash = '#/planner'; note.close(); };
-      shown++;
-    } catch {}
+    if (await popUp(n.title || 'Lumen reminder', { body: n.body || '', tag: 'lumen-' + n.id })) shown++;
   }
   save(s);
   return shown;

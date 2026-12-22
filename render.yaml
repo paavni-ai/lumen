@@ -1,0 +1,25 @@
+# One-step setup on Render (https://render.com): New + > Blueprint > pick this repository.
+# It creates the web service AND the permanent disk Lumen needs, with the right settings.
+# NOT tried against a real Render account yet: check the plan and price Render shows before you confirm.
+services:
+  - type: web
+    name: lumen
+    runtime: node
+    plan: starter            # a paid plan is required: free services cannot have a disk
+    buildCommand: npm ci --omit=dev
+    startCommand: npm start
+    healthCheckPath: /healthz
+    numInstances: 1          # one copy only: the database is a single file
+    envVars:
+      - key: NODE_VERSION
+        value: 22.18.0
+      - key: NODE_ENV
+        value: production
+      - key: LUMEN_DATA_DIR
+        value: /data
+      - key: TRUST_PROXY
+        value: "1"
+    disk:
+      name: lumen-data
+      mountPath: /data
+      sizeGB: 1

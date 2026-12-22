@@ -17,15 +17,18 @@ const T = require('./twin');
 
 const app = express();
 app.disable('x-powered-by');
-app.set('trust proxy', 'loopback');
+app.set('trust proxy', config.trustProxy);
 app.use(log.requests);   // structured request log (off unless LUMEN_LOG is set; npm start turns it on)
 app.use((req, res, next) => {
   res.set({
     'X-Content-Type-Options': 'nosniff', 'X-Frame-Options': 'DENY', 'Referrer-Policy': 'same-origin',
     'Content-Security-Policy': "default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; script-src 'self'; frame-ancestors 'none'",
   });
+  if (config.production && req.secure) res.set('Strict-Transport-Security', 'max-age=15552000');   // once seen over HTTPS, stay on HTTPS (180 days)
   next();
 });
+// for the host's health check: says only that the process is up and the database answers. No data, no sign-in.
+app.get('/healthz', (req, res) => { try { get('SELECT 1 AS ok'); const t = config.temporaryStorage; res.set('Cache-Control', 'no-store').json(t ? { ok: true, storage: 'temporary', host: t } : { ok: true }); } catch { res.status(503).json({ ok: false }); } });
 app.use(express.json({ limit: '1mb' }));
 app.use('/api', auth.csrfGuard);
 require('./calfeed').mountPublic(app);   // public, token-authenticated calendar feed (/cal/<token>.ics); before static + SPA fallback
@@ -149,7 +152,7 @@ api.put('/prefs', (req, res) => {
   });
   res.json({ prefs: nx });
 });
-api.get('/me', (req, res) => res.json({ user: req.user, profile: profileOf(req.user.id), ai: ai.publicStatus(), build: require('./build').status() }));
+api.get('/me', (req, res) => res.json({ user: req.user, profile: profileOf(req.user.id), ai: ai.publicStatus(), build: require('./build').status(), storage: config.temporaryStorage ? { temporary: true, host: config.temporaryStorage } : null }));
 
 api.put('/profile', (req, res) => {
   const b = req.body || {};

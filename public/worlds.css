@@ -186,3 +186,11 @@ html[data-world=scouts] .pagehead2 .ph-ico::after,html[data-world=crown] .pagehe
 
 @media (prefers-reduced-motion:reduce){.world-ambient{display:none}.lumi .wx,.lumi .wx *{animation:none!important}}
 html[data-motion=reduced] .world-ambient{display:none}
+
+/* phones and tablets: a fixed wallpaper and frosted glass are slow (and iPhones ignore "fixed"), so keep it light */
+@media (hover:none),(max-width:900px){
+  html[data-world] body{background-attachment:scroll}
+  html[data-world]{--sheet:color-mix(in srgb,var(--bg) 95%,transparent)}
+  html[data-world] .wsheet,html[data-world] .side,html[data-world] .topbar,html[data-world] .tabbar{-webkit-backdrop-filter:none;backdrop-filter:none}
+  .world-ambient i:nth-child(n+6){display:none}
+}

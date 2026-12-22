@@ -871,3 +871,41 @@ html[data-music=on] .lumi .l-music{display:inline}
 .lumi .l-note{fill:none;stroke:#8b7de8;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round;transform-box:fill-box;transform-origin:center;animation:lumiNote 3.6s ease-in-out infinite}
 .lumi .l-note.n2{animation-delay:-1.8s;stroke:#f2a7c9}
 @keyframes lumiNote{0%{transform:translateY(6px) rotate(-6deg);opacity:0}25%{opacity:1}100%{transform:translateY(-12px) rotate(8deg);opacity:0}}
+
+/* =====================================================================================================
+   Works everywhere: phones and tablets (Android, iPhone), Windows, older browsers.
+   ===================================================================================================== */
+html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
+a,button,summary,label,.btn,.chip{touch-action:manipulation}                       /* no double-tap zoom delay on controls */
+.modal{max-height:88dvh}                                                            /* phone address bars change the real height */
+.tabs,.seg{scrollbar-width:none}.tabs::-webkit-scrollbar,.seg::-webkit-scrollbar{display:none}   /* Windows draws a thick bar under these; they still scroll */
+.modal,.search-results,.music-list{scrollbar-width:thin}
+code,kbd,pre,.mono{font-family:ui-monospace,Menlo,Consolas,"Cascadia Mono","Roboto Mono",monospace}
+@media (max-width:520px){.seg{flex-wrap:wrap;overflow:visible}}                       /* show every option instead of hiding some off-screen */
+/* the phone top bar must fit the narrowest phones: it may shrink, never push the page wider than the screen */
+.topbar{gap:8px;min-width:0}.topbar>.row{gap:2px;min-width:0;flex-wrap:nowrap}.topbar .brand{min-width:0;white-space:nowrap}
+@media (max-width:420px){.topbar{padding:10px 12px}.topbar .iconbtn{width:38px;height:38px}.topbar .mchip{padding:5px 8px}}
+@media (max-width:360px){.topbar .brand{font-size:0!important;gap:0}}                 /* logo only: the name does not fit beside the controls */
+/* moving things (a turning flashcard, confetti, a sliding boarding pass) may poke past the edge for a moment: that must
+   never make the page wider, or a phone zooms out and taps land in the wrong place. clip keeps sticky bars working. */
+.content{overflow-x:clip}
+@supports not (overflow-x:clip){.main{overflow-x:hidden}}
+/* study mode on a phone: the four rating buttons were wider than the screen, which made the phone zoom the page out */
+.ratings{grid-template-columns:repeat(4,minmax(0,1fr))}.rate{min-width:0;overflow-wrap:anywhere}
+@media (max-width:440px){.ratings{grid-template-columns:repeat(2,minmax(0,1fr))}.fc-front,.fc-back{padding:22px 16px;font-size:1.2rem;min-height:200px}}
+/* the smallest phones (320px): rows of badges and stats wrap instead of pushing the page wider */
+@media (max-width:380px){main .row{flex-wrap:wrap}main .card,main .stack,main .tile{min-width:0}.main{padding-left:14px;padding-right:14px}.card{padding-left:14px;padding-right:14px}}
+@media (pointer:coarse){
+  /* iPhones zoom the whole page when a text box uses type smaller than 16px */
+  input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=color]),select,textarea,[contenteditable=true]{font-size:16px!important}
+  .iconbtn{width:42px;height:42px}
+  input[type=checkbox],input[type=radio]{width:24px;height:24px;min-width:24px;flex:none}
+  a.small,summary.small{display:inline-block;padding:5px 0}
+  summary.small{display:list-item}
+  .segb{min-height:38px}
+}
+/* browsers from before 2023 cannot mix colours: give them plain backgrounds so text stays readable */
+@supports not (color:color-mix(in srgb,red,blue)){
+  body{background:var(--bg)}
+  html[data-world] .wsheet{background:var(--bg)}html[data-world] .side,html[data-world] .topbar,html[data-world] .tabbar{background:var(--surface)}
+}

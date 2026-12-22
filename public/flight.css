@@ -104,3 +104,6 @@
 }
 [data-motion=reduced] .fl-cloud,[data-motion=reduced] .fl-bob,[data-motion=reduced] .fl-star,[data-motion=reduced] .fl-stamp,[data-motion=reduced] .fl-stub.tearing{animation:none!important}
 [data-motion=reduced] .fl-stub.snap,[data-motion=reduced] .fl-bar-fill{transition:none!important}
+
+/* touch screens: let the page scroll up and down, but a sideways drag on the stub belongs to the tear */
+.fl-stub{touch-action:pan-y}
