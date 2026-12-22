@@ -41,6 +41,11 @@ function drawRoom(part) {
   svg.append(svgEl('rect', { class: 'sc-shelf', x: 22, y: 70, width: 110, height: 6, rx: 3 }));
   for (const [x, w, hh, c] of [[30, 12, 34, 'b1'], [44, 10, 28, 'b2'], [56, 14, 36, 'b3'], [72, 9, 24, 'b4']]) svg.append(svgEl('rect', { class: 'sc-book ' + c, x, y: 70 - hh, width: w, height: hh, rx: 2 }));
   svg.append(svgEl('g', { class: 'sc-trophy' }, svgEl('path', { d: 'M104 44h18v8a9 9 0 0 1 -18 0z' }), svgEl('rect', { x: 110, y: 60, width: 6, height: 6 }), svgEl('rect', { x: 105, y: 65, width: 16, height: 5, rx: 2 })));
+  // a small framed picture and a wall clock that shows the real time (drawn when the room is drawn)
+  svg.append(svgEl('g', { class: 'sc-frame2' }, svgEl('rect', { class: 'sc-pic-frame', x: 138, y: 22, width: 38, height: 30, rx: 3 }), svgEl('rect', { class: 'sc-pic-sky', x: 142, y: 26, width: 30, height: 22, rx: 1.5 }),
+    svgEl('circle', { class: 'sc-pic-sun', cx: 163, cy: 33, r: 4 }), svgEl('path', { class: 'sc-pic-hill', d: 'M142 48v-8l9-7l8 8l5-4l8 5v6z' })));
+  const now = new Date(), hr = ((now.getHours() % 12) + now.getMinutes() / 60) * 30, mn = now.getMinutes() * 6, hand = (deg, len) => 'M192 39L' + (192 + len * Math.sin(deg * Math.PI / 180)).toFixed(1) + ' ' + (39 - len * Math.cos(deg * Math.PI / 180)).toFixed(1);
+  svg.append(svgEl('g', { class: 'sc-clock' }, svgEl('circle', { class: 'sc-clock-face', cx: 192, cy: 39, r: 11 }), svgEl('path', { class: 'sc-hand', d: hand(hr, 5) }), svgEl('path', { class: 'sc-hand', d: hand(mn, 8) }), svgEl('circle', { class: 'sc-clock-dot', cx: 192, cy: 39, r: 1.4 })));
   // December: a string of soft fairy lights along the top of the room
   if (new Date().getMonth() === 11) {
     svg.append(svgEl('path', { class: 'sc-string', d: 'M8 10q40 18 80 4t80 4t80 -2t96 6', fill: 'none' }));
@@ -54,6 +59,10 @@ function drawRoom(part) {
   // Lumi behind the desk
   const lumi = lumiDressed(); lumi.setAttribute('x', 106); lumi.setAttribute('y', 50); lumi.setAttribute('width', 122); lumi.setAttribute('height', 122); lumi.removeAttribute('class'); lumi.classList.add('lumi');
   svg.append(lumi);
+  // a soft round rug under the desk and a cat asleep on it
+  svg.append(svgEl('ellipse', { class: 'sc-rug', cx: 180, cy: 194, rx: 118, ry: 11 }), svgEl('ellipse', { class: 'sc-rug-in', cx: 180, cy: 194, rx: 96, ry: 7.5 }));
+  svg.append(svgEl('g', { class: 'sc-cat' }, svgEl('path', { class: 'sc-cat-tail', d: 'M208 197c-10 4-14-4-8-7' }), svgEl('ellipse', { class: 'sc-cat-body', cx: 226, cy: 194, rx: 20, ry: 9 }),
+    svgEl('path', { class: 'sc-cat-ear', d: 'M236 186l3-8l5 6zM246 186l5-7l2 9z' }), svgEl('circle', { class: 'sc-cat-body', cx: 244, cy: 192, r: 8 }), svgEl('path', { class: 'sc-cat-eye', d: 'M239 192q2 2 4 0M246 192q2 2 4 0', fill: 'none' })));
   // desk, open book with a turning page, mug with steam, plant, lamp
   svg.append(svgEl('rect', { class: 'sc-desk', x: 40, y: 156, width: 290, height: 16, rx: 8 }), svgEl('rect', { class: 'sc-desk-leg', x: 58, y: 170, width: 10, height: 40 }), svgEl('rect', { class: 'sc-desk-leg', x: 302, y: 170, width: 10, height: 40 }));
   svg.append(svgEl('g', { class: 'sc-openbook' }, svgEl('path', { class: 'sc-page', d: 'M128 156c14-8 26-8 40 0v-4c-14-8-26-8-40 0z' }), svgEl('path', { class: 'sc-page', d: 'M168 156c14-8 26-8 40 0v-4c-14-8-26-8-40 0z' }),
