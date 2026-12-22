@@ -655,6 +655,7 @@ a.subcard:hover,.badge:hover,.emblem:hover:not(.lock),.bgpick:hover:not(.lock){t
 .sc-cat-body,.sc-cat-ear{fill:#e9b98a}.sc-cat-tail{fill:none;stroke:#e9b98a;stroke-width:5;stroke-linecap:round}.sc-cat-eye{stroke:#5a3a22;stroke-width:1.4;stroke-linecap:round}
 .sc-cat{transform-box:fill-box;transform-origin:50% 100%;animation:scBreathe 4.2s ease-in-out infinite}
 @keyframes scBreathe{0%,100%{transform:scaleY(1)}50%{transform:scaleY(1.06)}}
+.sc-sb1{fill:#b9aefc}.sc-sb2{fill:#ffb3cf}.sc-sb3{fill:#a6e0c6}.sc-cup-body{fill:#a9cdf5}.sc-pencil{fill:none;stroke-width:2.6;stroke-linecap:round}.sc-pencil.p1{stroke:#ffd36b}.sc-pencil.p2{stroke:#ff9fb8}.sc-pencil.p3{stroke:#8fd6b3}
 .sc-pot{fill:#f7bf9d}.sc-leaf{fill:#7fd3a6}.sc-leaf.l2{fill:#9be0b9}.sc-leaf.l3{fill:#6cc496}
 .sc-lamp path{stroke:#b9aefc;stroke-width:3}.sc-lamp .sc-shade{fill:#b9aefc;stroke:none}.sc-lamp rect{fill:#b9aefc}
 /* sky by real time of day */

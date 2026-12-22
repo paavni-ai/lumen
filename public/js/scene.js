@@ -71,6 +71,9 @@ function drawRoom(part) {
     svgEl('path', { class: 'sc-steam', d: 'M242 132c-4-6 4-8 0-14' }), svgEl('path', { class: 'sc-steam s2', d: 'M250 132c-4-6 4-8 0-14' })));
   svg.append(svgEl('g', { class: 'sc-plant' }, svgEl('path', { class: 'sc-leaf', d: 'M78 140c-10-10-12-22-4-28c6 8 8 18 4 28z' }), svgEl('path', { class: 'sc-leaf l2', d: 'M82 140c4-14 14-20 22-16c-4 10-12 16-22 16z' }), svgEl('path', { class: 'sc-leaf l3', d: 'M80 140c-2-16 2-26 8-30c4 10 2 22-8 30z' })),
     svgEl('path', { class: 'sc-pot', d: 'M68 138h26l-4 18h-18z' }));
+  // a stack of books and a pencil cup on the desk
+  svg.append(svgEl('g', { class: 'sc-stack' }, svgEl('rect', { class: 'sc-sb1', x: 260, y: 148, width: 24, height: 8, rx: 2 }), svgEl('rect', { class: 'sc-sb2', x: 263, y: 141, width: 19, height: 7, rx: 2 }), svgEl('rect', { class: 'sc-sb3', x: 261, y: 135, width: 21, height: 6, rx: 2 })));
+  svg.append(svgEl('g', { class: 'sc-cup' }, svgEl('path', { class: 'sc-cup-body', d: 'M46 142h14l-2 14h-10z' }), svgEl('path', { class: 'sc-pencil p1', d: 'M50 142l-3-12' }), svgEl('path', { class: 'sc-pencil p2', d: 'M54 142l1-14' }), svgEl('path', { class: 'sc-pencil p3', d: 'M58 142l4-11' })));
   svg.append(svgEl('g', { class: 'sc-lamp' }, svgEl('path', { d: 'M296 156v-34l16-14' , fill: 'none' }), svgEl('path', { class: 'sc-shade', d: 'M304 102l20-8l6 14l-20 8z' }), svgEl('rect', { x: 286, y: 152, width: 22, height: 5, rx: 2 })));
   // sparkles used when celebrating
   const fx = svgEl('g', { class: 'l-fx' });
