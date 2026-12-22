@@ -29,6 +29,7 @@ const EXTRAS = {
   regency: '<g class="wx wx-petals"><path d="M18 30c-5-7 2-11 5-6 3-5 10-1 5 6l-5 6z" fill="#e58aa5"/><path d="M100 24c-4-6 2-9 4-5 2-4 8-1 4 5l-4 5z" fill="#f6cfdb"/><path d="M106 70c-4-6 2-9 4-5 2-4 8-1 4 5l-4 5z" fill="#e58aa5"/></g>',
   cafe: '<g class="wx wx-mug"><rect x="92" y="78" width="18" height="16" rx="4" fill="#fff" stroke="#8a4b2a" stroke-width="2"/><path d="M110 82a5 5 0 0 1 0 9" fill="none" stroke="#8a4b2a" stroke-width="2"/><path class="wx-steam" d="M98 74c-3-5 3-6 0-11" fill="none" stroke="#c9a58a" stroke-width="2.2" stroke-linecap="round"/><path class="wx-steam s2" d="M105 74c-3-5 3-6 0-11" fill="none" stroke="#c9a58a" stroke-width="2.2" stroke-linecap="round"/></g>',
   precinct: '<g class="wx wx-lens"><circle cx="98" cy="80" r="10" fill="rgba(255,255,255,.55)" stroke="#1c2b4d" stroke-width="3"/><path d="M105 88l9 9" stroke="#1c2b4d" stroke-width="4" stroke-linecap="round"/></g>',
+  winter: '<g class="wx wx-snow"><circle cx="20" cy="34" r="2.6" fill="#fff"/><circle cx="100" cy="26" r="2.2" fill="#fff"/><circle cx="108" cy="62" r="2.6" fill="#d6ecf7"/><circle cx="12" cy="74" r="2" fill="#d6ecf7"/></g><g class="wx wx-glint"><path d="M96 94l1.8 4.4 4.4 1.8-4.4 1.8-1.8 4.4-1.8-4.4-4.4-1.8 4.4-1.8z" fill="#d95f6a"/></g>',
 };
 export function worldExtra(key) {
   if (!EXTRAS[key]) return null;
@@ -41,4 +42,5 @@ export const CONFETTI = {
   crown: { colors: ['#f0b45a', '#e8743b', '#6b7fa3', '#fff3c4'], shape: 'diamond' }, scouts: { colors: ['#c2412e', '#1f3a5f', '#f0b45a', '#5b8fc7'], shape: 'flag' },
   sorcery: { colors: ['#3fd9c6', '#8b7de8', '#2a2470', '#bff3ea'], shape: 'spark' }, regency: { colors: ['#e58aa5', '#f6cfdb', '#c9a24a', '#b9506f'], shape: 'petal' },
   cafe: { colors: ['#e2703a', '#8e5bb5', '#8a4b2a', '#ffe1a8'], shape: 'heart' }, precinct: { colors: ['#e0a92e', '#1c2b4d', '#f08fb0', '#7fd3e8'], shape: 'star' },
+  winter: { colors: ['#7cc6e8', '#d95f6a', '#ffffff', '#f0b45a'], shape: 'flake' },
 };

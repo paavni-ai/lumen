@@ -5,7 +5,7 @@ const fs = require('fs');
 const path = require('path');
 const { run } = require('./e2e_lib');
 
-const KEYS = ['none', 'wizard', 'quest', 'crown', 'scouts', 'sorcery', 'regency', 'cafe', 'precinct'];
+const KEYS = ['none', 'wizard', 'quest', 'crown', 'scouts', 'sorcery', 'regency', 'cafe', 'precinct', 'winter'];
 const WORLD_KEYS = KEYS.slice(1);
 const PUBLIC = path.join(__dirname, '..', 'public');
 
@@ -27,7 +27,7 @@ run('worlds', async (t) => {
     const W = await import('/js/worlds.js');
     return W.WORLDS.map((w) => ({ key: w.key, name: w.name, tagline: w.tagline, swatch: w.swatch }));
   });
-  t.eq(reg.map((w) => w.key), KEYS, 'WORLDS has the nine fixed keys in order');
+  t.eq(reg.map((w) => w.key), KEYS, 'WORLDS has the ten fixed keys in order');
   t.check(reg.every((w) => w.name && w.tagline && w.swatch.length === 3 && w.swatch.every((c) => /^#[0-9a-f]{6}$/i.test(c))), 'WORLDS every entry has a name, tagline and three hex swatches');
 
   const picker = await page.evaluate(async () => {
@@ -51,15 +51,15 @@ run('worlds', async (t) => {
     return { count: btns.length, pressed, types, names, emblems, calls, title, intro, tag, after };
   });
   t.eq(picker.tag, 'SECTION', 'PICKER worldsCard returns a <section>');
-  t.eq(picker.count, 9, 'PICKER renders nine world buttons');
+  t.eq(picker.count, 10, 'PICKER renders ten world buttons');
   t.eq(picker.pressed, ['wizard'], 'PICKER aria-pressed follows the current world');
-  t.eq(picker.types, Array(9).fill('button'), 'PICKER every option is a real button');
-  t.eq(picker.emblems, 9, 'PICKER every world has its own small emblem');
+  t.eq(picker.types, Array(10).fill('button'), 'PICKER every option is a real button');
+  t.eq(picker.emblems, 10, 'PICKER every world has its own small emblem');
   t.eq(picker.title, 'Special worlds', 'PICKER titled "Special worlds"');
   t.eq(picker.intro, 'Optional looks in the spirit of your favourite kinds of stories. Original designs; they change colours and decorations, never your study records.', 'PICKER intro text is the agreed wording');
   t.eq(picker.calls, ['crown'], 'PICKER clicking a world calls onPick with its key');
   t.eq(picker.after, 1, 'PICKER the card still has exactly one pressed option after a click (the lead re-renders it)');
-  t.eq(picker.names.length, 9, 'PICKER names rendered');
+  t.eq(picker.names.length, 10, 'PICKER names rendered');
 
   // ------------------------------------------------------------------ contrast, layout and focus, every world, two themes
   const contrast = async (world, theme) => page.evaluate(async ({ world, theme }) => {
@@ -399,7 +399,7 @@ run('worlds', async (t) => {
   const phone = await mp.evaluate(async () => {
     const W = await import('/js/worlds.js'); const M = await import('/js/motivation.js');
     const out = [];
-    for (const key of ['none', 'wizard', 'quest', 'crown', 'scouts', 'sorcery', 'regency', 'cafe', 'precinct']) {
+    for (const key of ['none', 'wizard', 'quest', 'crown', 'scouts', 'sorcery', 'regency', 'cafe', 'precinct', 'winter']) {
       document.documentElement.dataset.theme = 'dark';
       if (key === 'none') delete document.documentElement.dataset.world; else document.documentElement.dataset.world = key;
       const picker = W.worldsCard(key, () => {}); picker.classList.add('probe-picker');

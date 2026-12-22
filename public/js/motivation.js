@@ -287,6 +287,21 @@ export const WORLD_MESSAGES = {
     'The best cases are cracked one fact at a time. Add one fact to your board tonight.',
     'Write up what you did well today, not only what you missed. Good detectives keep balanced notes.',
   ],
+  winter: [
+    'The snow is falling and the stove is lit. One small task is enough to start the evening.',
+    'Nothing is rushed in a cabin in the snow. Work at a steady pace and the pages still get done.',
+    'Wrap up warm, pour something hot and open just the first page. The rest can wait its turn.',
+    'Short winter days suit short sessions. Do one focused stretch, then rest by the fire.',
+    'Footprints in fresh snow start with a single step. So does a revision plan.',
+    'A tricky topic softens a little each time you return to it. Visit it again tomorrow.',
+    'Fairy lights on and phone face down. Give yourself ten quiet minutes and see how far they go.',
+    'Snow settles one flake at a time. Your notes can build up in exactly the same way.',
+    'Before the cocoa cools, tick off one thing. It will feel wonderfully cosy afterwards.',
+    'A good winter evening has a clear end. Decide when you will stop, then enjoy getting there.',
+    'If the work feels heavy, brush off just one small corner of it first, like clearing the doorstep.',
+    'Check what the weather is doing outside, then check one thing off your list inside.',
+    'Share a warm drink with someone and quiz each other on one topic. Learning is lighter together.',
+  ],
 };
 
 const dayNum = (s) => {

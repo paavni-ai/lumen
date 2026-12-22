@@ -78,3 +78,9 @@ BRD v2.1 says every requirement addition, scope change or material clarification
 | 39 | Deployment guide and backup scheduler | Run, process manager, HTTPS proxy, update and pre-launch checklist; a script that prints or installs the daily backup job with an optional off-machine destination. Nothing is installed unless the owner passes `--install`. | `docs/deployment.md`, `scripts/backup-schedule.sh` |
 
 Still needing an owner decision or outside help: legal review of the launch policy, agreeing the OD-11 targets, a manual screen-reader pass, hosting choice, and BRD sign-off (the approval table in v2.1 is all "Pending"). Self-service "forgot password" needs an email channel and is not built; learners change their password in Personalisation and an administrator can set a temporary one.
+
+## Scope addition requested by the owner on 22 Dec 2026 (to number in v2.2)
+
+| # | Addition | Rules it follows | Where |
+|---|---|---|---|
+| 40 | **Winter Lodge**, a ninth special world | Original art and text only (snowed-in cabin, fairy lights, cocoa; no names, characters or quotes from any book, show or game, enforced by the same test). Same rules as the other worlds: cosmetic only, collage wallpaper on a frosted sheet, slow drifting snow (Reduce motion removes it), Lumi in a red bobble hat, snowflake confetti, 13 daily messages, light and dark palettes that pass the contrast checks, suggested track Music box. | `public/worlds/winter.svg`, `public/js/worlds.js`, `public/js/worldfx.js`, `public/worlds.css`, `public/js/motivation.js` |

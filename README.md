@@ -109,7 +109,7 @@ Sign-up requires confirming the learner is 13 or older and has read the privacy 
 - **Formulas**: write `$E = mc^2$` or `$$\frac{a}{b}$$`; drawn with KaTeX, which is bundled in `public/vendor/katex` (MIT), so nothing loads from the internet.
 - **Pictures**: PNG/JPEG/GIF/WebP in notes (Picture button) and on flashcards; owner-only, checked by content, max 5 MB.
 - **Focus flight** (`#/focus/flight`): choose a destination, tear the boarding pass, study for the flight; landing stamps a passport kept in the browser.
-- **Special worlds** (Personalisation): eight original genre looks (no franchise names, characters or art). **Thought for today**: one original message a day.
+- **Special worlds** (Personalisation): nine original looks (no franchise names, characters or art). **Thought for today**: one original message a day.
   Each world changes far more than colour: an original collage wallpaper (`public/worlds/<key>.svg`, drawn by `node scripts/make-wallpapers.js`), a redecorated study room, a different Lumi movement with an animated extra, slow drifting shapes and themed confetti. Pages sit on a frosted sheet so text never lies on the wallpaper. Every loop is 2 seconds or slower, and Reduce motion keeps only the still wallpaper.
 
 ## Music

@@ -14,7 +14,7 @@ export const TRACKS = [
   { key: 'hum', name: 'Deep hum', about: 'A low, steady hum that covers a noisy room.' },
 ];
 // the track that suits each special world (only a suggestion: it is marked in the list, never switched for you)
-export const WORLD_TRACK = { wizard: 'musicbox', quest: 'keys', crown: 'pad', scouts: 'ocean', sorcery: 'hum', regency: 'waltz', cafe: 'rain', precinct: 'keys' };
+export const WORLD_TRACK = { wizard: 'musicbox', quest: 'keys', crown: 'pad', scouts: 'ocean', sorcery: 'hum', regency: 'waltz', cafe: 'rain', precinct: 'keys', winter: 'musicbox' };
 // per-track loudness, tuned by measurement so every track is about equally quiet (see measure() and the tests)
 const LEVEL = { keys: 2.0, pad: 1.05, musicbox: 2.4, waltz: 2.6, rain: 1.05, ocean: 2.35, hum: 0.55 };
 const DEFAULT_VOLUME = 0.5, FADE_IN = 1.5, FADE_OUT = 0.8, AHEAD = 3, EVERY = 400;

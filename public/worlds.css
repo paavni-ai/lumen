@@ -11,6 +11,7 @@
 [data-world=regency]{--bg:#fdf7f5;--surface:#fffdfb;--surface2:#f6e9e8;--ink:#3a2630;--muted:#6a5160;--line:#eedfe0;--accent:#9c3d5f;--accent-ink:#ffffff;--accent-soft:#f8dfe7;--accent-deep:#7e2e4b}
 [data-world=cafe]{--bg:#fff7ef;--surface:#fffdf9;--surface2:#fbeedf;--ink:#3b2a1e;--muted:#6b5444;--line:#f0e0cf;--accent:#a84a14;--accent-ink:#ffffff;--accent-soft:#fbe0c8;--accent-deep:#7f370d}
 [data-world=precinct]{--bg:#f4f6fa;--surface:#ffffff;--surface2:#e7ebf3;--ink:#14223a;--muted:#4d5b73;--line:#d9e0eb;--accent:#1f3a68;--accent-ink:#ffffff;--accent-soft:#dfe7f5;--accent-deep:#15294d}
+[data-world=winter]{--bg:#eef6fc;--surface:#fbfdff;--surface2:#e1eef7;--ink:#1c2f3d;--muted:#4a6272;--line:#d3e4ef;--accent:#1d6a8a;--accent-ink:#ffffff;--accent-soft:#d6ecf7;--accent-deep:#134b63}
 
 /* ---------- dark worlds ---------- */
 [data-theme=dark][data-world=wizard]{--bg:#15121c;--surface:#1f1a2a;--surface2:#2a2238;--ink:#efe9f7;--muted:#aca2c0;--line:#352e47;--accent:#b899e6;--accent-ink:#1a1226;--accent-soft:#342a4a;--accent-deep:#d6c2f5}
@@ -21,6 +22,7 @@
 [data-theme=dark][data-world=regency]{--bg:#1b1419;--surface:#241a20;--surface2:#2e222a;--ink:#f6e9ee;--muted:#c2a9b5;--line:#3d2d36;--accent:#f0a6bf;--accent-ink:#2a1420;--accent-soft:#4a2b38;--accent-deep:#ffc7d8}
 [data-theme=dark][data-world=cafe]{--bg:#1c1410;--surface:#261b15;--surface2:#32241c;--ink:#f8ebe0;--muted:#c4aa98;--line:#44322a;--accent:#f5a26b;--accent-ink:#2a1608;--accent-soft:#4a2e1f;--accent-deep:#ffc49a}
 [data-theme=dark][data-world=precinct]{--bg:#0f1626;--surface:#17203a;--surface2:#203050;--ink:#eef2fb;--muted:#a6b2cc;--line:#2a3a5c;--accent:#f2c14e;--accent-ink:#1a1400;--accent-soft:#3a3118;--accent-deep:#ffd978}
+[data-theme=dark][data-world=winter]{--bg:#0f1b26;--surface:#162634;--surface2:#1e3344;--ink:#e8f3fa;--muted:#a6bfce;--line:#2b4457;--accent:#7cc6e8;--accent-ink:#08202e;--accent-soft:#1f4258;--accent-deep:#b4e2f5}
 
 /* ---------- Special worlds picker card (Personalisation) ---------- */
 .worlds-card .worlds-intro{margin:-4px 0 14px}
@@ -83,7 +85,7 @@
 html[data-world=wizard]{--wp:url(/worlds/wizard.svg)}html[data-world=quest]{--wp:url(/worlds/quest.svg)}
 html[data-world=crown]{--wp:url(/worlds/crown.svg)}html[data-world=scouts]{--wp:url(/worlds/scouts.svg)}
 html[data-world=sorcery]{--wp:url(/worlds/sorcery.svg)}html[data-world=regency]{--wp:url(/worlds/regency.svg)}
-html[data-world=cafe]{--wp:url(/worlds/cafe.svg)}html[data-world=precinct]{--wp:url(/worlds/precinct.svg)}
+html[data-world=cafe]{--wp:url(/worlds/cafe.svg)}html[data-world=precinct]{--wp:url(/worlds/precinct.svg)}html[data-world=winter]{--wp:url(/worlds/winter.svg)}
 html[data-world]{--wp-wash:rgba(255,255,255,.10);--sheet:color-mix(in srgb,var(--bg) 90%,transparent)}
 html[data-theme=dark][data-world]{--wp-wash:rgba(14,12,24,.62);--sheet:color-mix(in srgb,var(--bg) 90%,transparent)}
 html[data-world] body{background:linear-gradient(var(--wp-wash),var(--wp-wash)),var(--wp) 272px -26px/960px 720px repeat fixed}
@@ -106,6 +108,7 @@ html[data-world=sorcery] .scene .sc-wall{fill:#dedcfa}html[data-world=sorcery] .
 html[data-world=regency] .scene .sc-wall{fill:#fbe6ec}html[data-world=regency] .scene .sc-floor{fill:#efc6d2}html[data-world=regency] .scene .sc-desk{fill:#e7cfa3}html[data-world=regency] .scene .sc-desk-leg{fill:#c9a24a}
 html[data-world=cafe] .scene .sc-wall{fill:#fbe9d3}html[data-world=cafe] .scene .sc-floor{fill:#e2b98c}html[data-world=cafe] .scene .sc-desk{fill:#a9683f}html[data-world=cafe] .scene .sc-desk-leg{fill:#8a4b2a}
 html[data-world=precinct] .scene .sc-wall{fill:#dfe6f2}html[data-world=precinct] .scene .sc-floor{fill:#aebad0}html[data-world=precinct] .scene .sc-desk{fill:#7a8aa8}html[data-world=precinct] .scene .sc-desk-leg{fill:#5f6f8f}
+html[data-world=winter] .scene .sc-wall{fill:#e3f0f9}html[data-world=winter] .scene .sc-floor{fill:#b9d3e4}html[data-world=winter] .scene .sc-desk{fill:#9a6a45}html[data-world=winter] .scene .sc-desk-leg{fill:#7a4f30}
 
 /* ---- Lumi moves differently in each world (the celebration jump stays the same everywhere) ---- */
 @keyframes wLevitate{0%,100%{transform:translateY(0) rotate(-2deg)}50%{transform:translateY(-9px) rotate(2deg)}}
@@ -115,6 +118,7 @@ html[data-world=precinct] .scene .sc-wall{fill:#dfe6f2}html[data-world=precinct]
 @keyframes wHover{0%,100%{transform:translateY(-2px)}50%{transform:translateY(-7px)}}
 @keyframes wWaltz{0%,100%{transform:translateX(-5px) rotate(-5deg)}50%{transform:translateX(5px) rotate(5deg)}}
 @keyframes wChill{0%,100%{transform:translateY(0) rotate(-1.5deg)}50%{transform:translateY(-3px) rotate(1.5deg)}}
+@keyframes wSnug{0%,100%{transform:translateY(0) rotate(0)}30%{transform:translateY(-1px) rotate(-1deg)}60%{transform:translateY(0) rotate(1deg)}80%{transform:translateY(-2px) rotate(0)}}
 @keyframes wSleuth{0%,100%{transform:translateX(-6px)}45%,55%{transform:translateX(6px)}}
 html[data-world=wizard] [data-mood]:not([data-mood=celebrate]) .lumi .l-body{animation:wLevitate 4.6s ease-in-out infinite}
 html[data-world=quest] [data-mood]:not([data-mood=celebrate]) .lumi .l-body{animation:wTrek 3.2s ease-in-out infinite}
@@ -124,6 +128,7 @@ html[data-world=sorcery] [data-mood]:not([data-mood=celebrate]) .lumi .l-body{an
 html[data-world=regency] [data-mood]:not([data-mood=celebrate]) .lumi .l-body{animation:wWaltz 4.4s ease-in-out infinite}
 html[data-world=cafe] [data-mood]:not([data-mood=celebrate]) .lumi .l-body{animation:wChill 5s ease-in-out infinite}
 html[data-world=precinct] [data-mood]:not([data-mood=celebrate]) .lumi .l-body{animation:wSleuth 5.2s ease-in-out infinite}
+html[data-world=winter] [data-mood]:not([data-mood=celebrate]) .lumi .l-body{animation:wSnug 4.6s ease-in-out infinite}
 html[data-world] [data-mood]:not([data-mood=celebrate]) .lumi .l-shadow{animation:wxShadow 4s ease-in-out infinite;transform-box:fill-box;transform-origin:center}
 @keyframes wxShadow{0%,100%{transform:scaleX(1)}50%{transform:scaleX(.86)}}
 /* the animated extra that comes with each world */
@@ -146,6 +151,8 @@ html[data-world] [data-mood]:not([data-mood=celebrate]) .lumi .l-shadow{animatio
 .lumi .wx-petals path{animation:wxPetal 6s ease-in infinite}.lumi .wx-petals path:nth-child(2){animation-delay:2s}.lumi .wx-petals path:nth-child(3){animation-delay:4s}
 .lumi .wx-steam{animation:wxSteam 3.6s ease-in-out infinite}.lumi .wx-steam.s2{animation-delay:1.8s}
 .lumi .wx-lens{animation:wxLens 5.2s ease-in-out infinite}
+@keyframes wxSnow{0%{transform:translateY(-4px);opacity:0}30%{opacity:.95}100%{transform:translateY(10px);opacity:0}}
+.lumi .wx-snow circle{animation:wxSnow 4.8s ease-in infinite}.lumi .wx-snow circle:nth-child(2){animation-delay:1.2s}.lumi .wx-snow circle:nth-child(3){animation-delay:2.4s}.lumi .wx-snow circle:nth-child(4){animation-delay:3.6s}
 
 /* ---- ambient layer: ten slow shapes drifting up the page, behind everything ---- */
 .world-ambient{position:fixed;inset:0;z-index:0;pointer-events:none;overflow:hidden}
@@ -161,6 +168,7 @@ html[data-world] [data-mood]:not([data-mood=celebrate]) .lumi .l-shadow{animatio
 .world-ambient[data-for=regency] i{background:#e58aa5;border-radius:80% 0 80% 0}.world-ambient[data-for=regency] i:nth-child(even){background:#f6cfdb}.world-ambient[data-for=regency] i:nth-child(5n){background:#c9a24a}
 .world-ambient[data-for=cafe] i{background:#8a4b2a;border-radius:50%;width:12px;height:17px}.world-ambient[data-for=cafe] i:nth-child(even){background:#e2703a;clip-path:path('M9 16C-6 6 2 -3 9 4 16 -3 24 6 9 16z');border-radius:0;width:18px;height:18px}
 .world-ambient[data-for=precinct] i{background:#e0a92e;clip-path:polygon(50% 0,61% 35%,98% 35%,68% 57%,79% 91%,50% 70%,21% 91%,32% 57%,2% 35%,39% 35%)}.world-ambient[data-for=precinct] i:nth-child(even){background:#fffdf6;clip-path:none;border-radius:2px;width:15px;height:19px;box-shadow:0 1px 3px rgba(0,0,0,.2)}
+.world-ambient[data-for=winter] i{background:#ffffff;border-radius:50%;width:10px;height:10px;box-shadow:0 0 6px rgba(124,198,232,.8)}.world-ambient[data-for=winter] i:nth-child(even){background:#d6ecf7;width:7px;height:7px}.world-ambient[data-for=winter] i:nth-child(5n){background:#d95f6a;width:6px;height:6px;box-shadow:none}
 html[data-theme=dark] .world-ambient i{filter:brightness(.8)}
 
 /* ---- themed confetti shapes and sparkle colours ---- */
@@ -171,6 +179,7 @@ html[data-theme=dark] .world-ambient i{filter:brightness(.8)}
 .fx-confetti.shape-spark{width:13px;height:13px;border-radius:0;clip-path:polygon(50% 0,58% 42%,100% 50%,58% 58%,50% 100%,42% 58%,0 50%,42% 42%)}
 .fx-confetti.shape-petal{width:10px;height:14px;border-radius:80% 0 80% 0}
 .fx-confetti.shape-heart{width:13px;height:13px;border-radius:0;clip-path:path('M6.5 12C-4 5 1 -2 6.5 3 12 -2 17 5 6.5 12z')}
+.fx-confetti.shape-flake{width:13px;height:13px;border-radius:0;clip-path:polygon(45% 0,55% 0,55% 40%,88% 21%,93% 30%,60% 50%,93% 70%,88% 79%,55% 60%,55% 100%,45% 100%,45% 60%,12% 79%,7% 70%,40% 50%,7% 30%,12% 21%,45% 40%)}
 html[data-world=sorcery] .pagehead2 .ph-ico::after,html[data-world=sorcery] .empty .ico::before{background:#3fd9c6}
 html[data-world=regency] .pagehead2 .ph-ico::after,html[data-world=regency] .empty .ico::before{background:#e58aa5}
 html[data-world=scouts] .pagehead2 .ph-ico::after,html[data-world=crown] .pagehead2 .ph-ico::after{background:#f0b45a}

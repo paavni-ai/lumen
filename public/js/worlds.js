@@ -15,6 +15,7 @@ export const WORLDS = [
   { key: 'regency', name: 'Ballroom Letters', tagline: 'Dances, sealed letters and a little gilt.', swatch: ['#9c3d5f', '#b8903a', '#f8dfe7'] },
   { key: 'cafe', name: 'Corner Café', tagline: 'A cosy coffee house, a sagging sofa and a table of mates who always turn up.', swatch: ['#a84a14', '#6b3fa0', '#fbe0c8'] },
   { key: 'precinct', name: 'Squad Room', tagline: 'A goofy detective squad, a crowded case board and far too many donuts.', swatch: ['#1f3a68', '#e0a82e', '#dfe7f5'] },
+  { key: 'winter', name: 'Winter Lodge', tagline: 'A snowed-in cabin, fairy lights, hot cocoa and a long, quiet evening to study.', swatch: ['#1d6a8a', '#d95f6a', '#d6ecf7'] },
 ];
 
 // Small emblem per world, drawn on a 40x40 grid. Constant markup only.
@@ -28,6 +29,7 @@ const EMBLEMS = {
   regency: '<rect x="5" y="11" width="30" height="20" rx="2" fill="#fffdfb" stroke="#b8903a" stroke-width="1.5"/><path d="M5 12 L20 23 L35 12" stroke="#b8903a" stroke-width="1.5" fill="none"/><circle cx="20" cy="23" r="4" fill="#9c3d5f"/>',
   cafe: '<path d="M8 15 h20 v14 q0 6 -6 6 h-8 q-6 0 -6 -6 z" fill="#a84a14"/><path d="M28 19 q7 0 6 6 q-1 4 -7 4" stroke="#a84a14" stroke-width="2.5" fill="none"/><path d="M14 10 q-2 -3 0 -5 M20 10 q-2 -3 0 -5" stroke="#6b3fa0" stroke-width="1.8" fill="none" stroke-linecap="round"/>',
   precinct: '<path d="M20 5 L24.5 14 L34.5 15.2 L27 22 L29 32 L20 27 L11 32 L13 22 L5.5 15.2 L15.5 14 Z" fill="#e0a82e" stroke="#1f3a68" stroke-width="1.5" stroke-linejoin="round"/>',
+  winter: '<path d="M20 4 L33 33 H7 Z" fill="#1d6a8a"/><path d="M20 4 L26 18 Q20 15 14 18 Z" fill="#ffffff"/><path d="M20 14 L29 33 H11 Z" fill="#2c86ab" opacity=".55"/><circle cx="31" cy="9" r="2" fill="#d95f6a"/><circle cx="9" cy="12" r="1.5" fill="#d6ecf7"/><rect x="6" y="33" width="28" height="3" rx="1.5" fill="#e8f3fa"/>',
 };
 
 // Lumi's accessory per world, drawn in Lumi's 120x120 viewBox (head centre about 60,72; ears top about y24).
@@ -40,6 +42,7 @@ const ACCESSORIES = {
   regency: '<g class="acc acc-regency"><path d="M38 46 L42 34 L49 41 L60 30 L71 41 L78 34 L82 46 Q60 40 38 46 Z" fill="#f0e2b6" stroke="#b8903a" stroke-width="1.2" stroke-linejoin="round"/><circle cx="84" cy="52" r="4" fill="#f8c3d6"/><circle cx="80" cy="49" r="2.6" fill="#f8c3d6"/><circle cx="88" cy="49" r="2.6" fill="#f8c3d6"/><circle cx="84" cy="52" r="1.4" fill="#b8903a"/></g>',
   cafe: '<g class="acc acc-cafe"><path d="M29 54 Q28 20 60 18 Q92 20 91 54 Z" fill="#a84a14"/><rect x="28" y="46" width="64" height="11" rx="5" fill="#6b3fa0"/><circle cx="60" cy="17" r="6" fill="#fbe0c8"/></g>',
   precinct: '<g class="acc acc-precinct"><path d="M36 46 Q38 24 60 24 Q82 24 84 46 Z" fill="#1f3a68"/><rect x="36" y="40" width="48" height="6" fill="#e0a82e"/><path d="M30 46 Q60 38 90 46 Q60 52 30 46 Z" fill="#15294d"/><path d="M60 26 l1.6 3.2 3.5.5-2.5 2.4.6 3.5-3.1-1.6-3.1 1.6.6-3.5-2.5-2.4 3.5-.5z" fill="#e0a82e"/></g>',
+  winter: '<g class="acc acc-winter"><path d="M30 54 Q30 22 60 20 Q90 22 90 54 Z" fill="#d95f6a"/><rect x="26" y="46" width="68" height="12" rx="6" fill="#f4fbff"/><circle cx="60" cy="17" r="7" fill="#f4fbff"/><path d="M38 36 l6 -3 M52 30 l4 -2" stroke="#fff" stroke-width="2" stroke-linecap="round" opacity=".7"/></g>',
 };
 
 const LINES = {
@@ -52,6 +55,7 @@ const LINES = {
   regency: ['A letter takes patience, and so does learning. Write one line today.', 'Begin with a simple step, like a first dance: slow, graceful, on the beat.', 'A stumble on the dance floor is forgotten in minutes. So is a wrong answer.', 'Pause when you need to. A good host knows when everyone needs a little air.', 'Ask a companion to partner you through the hard steps.', 'Seal today\u2019s note with one thing you learned, however small.', 'Rest well tonight. Even the most elegant minds work best well rested.'],
   cafe: ['Grab a mug and let\u2019s start small. One page is a perfectly good opening.', 'The sofa is free, the kettle is warm, and the work is waiting. Shall we?', 'Nobody gets it right first time, and that is the whole point of the café.', 'Ask the group chat, the teacher, or the person beside you. Asking is part of learning.', 'Take a break: stretch, sip, then come back to the table.', 'You showed up today. That is the most reliable thing in any good story.', 'One good cup of focus beats three cups of worry. Let\u2019s go.'],
   precinct: ['Case file open: today\u2019s task is one clear question. Let\u2019s solve it.', 'Good detectives take notes. Write down what you are unsure of.', 'Every case has a wrong turn. Note it, then follow the next clue.', 'You don\u2019t need to crack the whole case at once. Start with the easiest lead.', 'Overtime is not a badge of honour. Log off on time and rest.', 'When the case board gets crowded, ask the squad for a second pair of eyes.', 'A clue found today is worth more than a perfect plan written tomorrow.'],
+  winter: ['The snow is deep and the stove is warm. One small task is a lovely way to begin.', 'Fairy lights on, phone away. Let\u2019s give this evening ten quiet minutes.', 'Nothing needs rushing in a snowed-in cabin. Slow, steady pages still get finished.', 'Pour something hot, wrap up warm, then open just the first page.', 'Short days are good for short sessions. One focused stretch, then a proper rest.', 'Footprints in fresh snow start with a single step. So does a revision plan.', 'Tricky topics melt a little with every pass. Come back to it tomorrow.', 'The cosiest way to finish a task is to tick it off before the cocoa cools.'],
 };
 
 export function worldLines(key) {
@@ -155,6 +159,17 @@ const DECOR = {
     s('circle', { cx: 27, cy: 20, r: 2, fill: '#c8452f' }), s('circle', { cx: 59, cy: 30, r: 2, fill: '#c8452f' }), s('circle', { cx: 69, cy: 26, r: 2, fill: '#c8452f' }),
     s('circle', { cx: 300, cy: 146, r: 12, fill: '#d9965b' }), s('circle', { cx: 300, cy: 146, r: 9, fill: '#f5b6cf' }), s('circle', { cx: 300, cy: 146, r: 3.5, style: 'fill:var(--surface)' }),
     s('path', { class: 'wd-twinkle', d: 'M292 140 l2 1 M306 138 l1 2 M296 152 l2 -1 M308 150 l-1 2', stroke: '#1f3a68', 'stroke-width': 1.2 }),
+  ],
+  winter: (e, s) => [
+    s('path', { d: 'M0 4 Q90 22 180 6 T360 8', stroke: '#1d6a8a', 'stroke-width': 1.2, fill: 'none' }),
+    s('circle', { class: 'wd-twinkle', cx: 30, cy: 14, r: 3.2, fill: '#d95f6a' }), s('circle', { class: 'wd-twinkle', cx: 80, cy: 19, r: 3.2, fill: '#f0b45a' }),
+    s('circle', { class: 'wd-twinkle', cx: 130, cy: 16, r: 3.2, fill: '#7cc6e8' }), s('circle', { class: 'wd-twinkle', cx: 180, cy: 9, r: 3.2, fill: '#d95f6a' }),
+    s('circle', { class: 'wd-twinkle', cx: 230, cy: 12, r: 3.2, fill: '#f0b45a' }), s('circle', { class: 'wd-twinkle', cx: 280, cy: 13, r: 3.2, fill: '#7cc6e8' }),
+    s('circle', { class: 'wd-twinkle', cx: 330, cy: 11, r: 3.2, fill: '#d95f6a' }),
+    s('rect', { x: 262, y: 138, width: 20, height: 16, rx: 4, fill: '#ffffff', stroke: '#1d6a8a', 'stroke-width': 1.5 }), s('path', { d: 'M282 142 q7 0 6 6 q-1 4 -7 4', stroke: '#1d6a8a', 'stroke-width': 2, fill: 'none' }),
+    s('ellipse', { cx: 272, cy: 140, rx: 8, ry: 2, fill: '#8a4b2a' }), s('path', { class: 'wd-steam', d: 'M268 132 q-3 -4 0 -8 q3 -4 0 -8', stroke: '#9fb7c6', 'stroke-width': 1.4, fill: 'none', 'stroke-linecap': 'round' }),
+    s('path', { d: 'M0 164 Q40 148 90 160 T180 158 V210 H0 Z', fill: '#ffffff', opacity: 0.8 }),
+    s('path', { d: 'M20 150 L34 118 L48 150 Z M30 150 L46 108 L62 150 Z', fill: '#2c6b57', opacity: 0.8 }),
   ],
 };
 

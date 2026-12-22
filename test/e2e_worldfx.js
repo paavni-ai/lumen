@@ -4,7 +4,7 @@ const fs = require('fs');
 const path = require('path');
 const { run } = require('./e2e_lib');
 
-const WORLD_KEYS = ['wizard', 'quest', 'crown', 'scouts', 'sorcery', 'regency', 'cafe', 'precinct'];
+const WORLD_KEYS = ['wizard', 'quest', 'crown', 'scouts', 'sorcery', 'regency', 'cafe', 'winter', 'precinct'];
 const PUBLIC = path.join(__dirname, '..', 'public');
 const BANNED = ['potter', 'hogwarts', 'gryffindor', 'slytherin', 'muggle', 'quidditch', 'dumbledore', 'hermione', 'voldemort', 'frodo', 'gandalf',
   'mordor', 'hobbit', 'middle-earth', 'shire', 'sauron', 'stark', 'lannister', 'westeros', 'targaryen', 'winterfell', 'eren', 'levi', 'mikasa',
@@ -47,7 +47,7 @@ run('worldfx', async (t) => {
   const hit2 = BANNED.find((w) => new RegExp('(^|[^a-z])' + w + '([^a-z]|$)', 'i').test(fxSrc + css));
   t.check(!hit2, 'WALL the effects code and styles name no franchise' + (hit2 ? ' (found ' + hit2 + ')' : ''));
   const texts = WORLD_KEYS.map((k) => (fs.readFileSync(path.join(PUBLIC, 'worlds', k + '.svg'), 'utf8').match(/>([^<>]+)<\/text>/g) || []).join('|'));
-  t.eq(new Set(texts).size, 8, 'WALL all eight wallpapers are different');
+  t.eq(new Set(texts).size, 9, 'WALL all nine wallpapers are different');
 
   const page = await t.page({ width: 1280, height: 900 });
   await t.signup(page, 'worldfx@example.com');
@@ -81,9 +81,9 @@ run('worldfx', async (t) => {
     t.eq(s.fast, [], 'WORLD ' + k + ' no looping animation is faster than 2 seconds');
     t.check(s.overflow <= 0, 'WORLD ' + k + ' no sideways scrolling');
     const shape = await page.evaluate(async () => { const F = await import('/js/fx.js'); F.confetti(null, { count: 6 }); const c = [...document.querySelectorAll('.fx-confetti')]; return c.length ? c[0].className : ''; });
-    t.check(/shape-(star|leaf|diamond|flag|spark|petal|heart)/.test(shape), 'WORLD ' + k + ' confetti is themed (' + shape + ')');
+    t.check(/shape-(star|leaf|diamond|flag|spark|petal|heart|flake)/.test(shape), 'WORLD ' + k + ' confetti is themed (' + shape + ')');
   }
-  t.eq(seen.lumi.size, 8, 'WORLD all eight worlds move Lumi differently');
+  t.eq(seen.lumi.size, 9, 'WORLD all nine worlds move Lumi differently');
 
   // ------------------------------------------------------------------ other pages, dark theme, phone
   await t.go(page, 'studio'); await page.waitForTimeout(600);
