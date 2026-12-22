@@ -68,3 +68,13 @@ BRD v2.1 says every requirement addition, scope change or material clarification
 
 - **Launch policy legal review:** the adopted draft (`docs/launch-policy.md`) needs review by someone qualified in the launch market's privacy law before public release.
 - **Performance and recovery targets:** item 7 above needs agreement.
+
+## Operations additions on 21 Dec 2026 (to number in v2.2)
+
+| # | Addition | Rules it follows | Where |
+|---|---|---|---|
+| 37 | Structured diagnostics (NFR-10) | One JSON line per API request and error: method, route with ids and calendar tokens masked, status, milliseconds, numeric user id. Never bodies, query strings, emails, cookies or file names. Off in tests; `LUMEN_LOG=off` silences it. | `server/log.js`, `test/log.test.js` |
+| 38 | Installable web app | Web app manifest and icon so Lumen can be added to a home screen. No service worker and no offline mode (offline access stays "not yet approved", OD-10). | `public/manifest.webmanifest`, `public/icon.svg` |
+| 39 | Deployment guide and backup scheduler | Run, process manager, HTTPS proxy, update and pre-launch checklist; a script that prints or installs the daily backup job with an optional off-machine destination. Nothing is installed unless the owner passes `--install`. | `docs/deployment.md`, `scripts/backup-schedule.sh` |
+
+Still needing an owner decision or outside help: legal review of the launch policy, agreeing the OD-11 targets, a manual screen-reader pass, hosting choice, and BRD sign-off (the approval table in v2.1 is all "Pending"). Self-service "forgot password" needs an email channel and is not built; learners change their password in Personalisation and an administrator can set a temporary one.

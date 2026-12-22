@@ -3,6 +3,7 @@
 // answering the browser, so new features silently did nothing).
 const net = require('net');
 const config = require('./config');
+if (!process.env.LUMEN_LOG) process.env.LUMEN_LOG = 'json';   // real runs log; tests and scripts stay silent (set LUMEN_LOG=off to silence)
 
 function portFree(port) {
   return new Promise((resolve) => {

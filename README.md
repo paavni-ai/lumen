@@ -8,7 +8,7 @@ cd ~/lumen
 cp .env.example .env      # optional: nothing in it is required to run Lumen
 npm start                 # http://localhost:3000
 npm test                  # server tests (isolated temp data dir; mock AI servers for the dormant AI layer)
-npm run test:e2e          # 383 real-Chrome checks over all nine departments (needs Google Chrome installed)
+npm run test:e2e          # real-Chrome checks over all nine departments (needs Google Chrome installed)
 npm run backup            # consistent backup of the data folder (see 'Backup and restore')
 # Requires Node 22.5 or newer (built-in node:sqlite).
 ```
@@ -17,7 +17,7 @@ Lumen has no AI features. Uploaded text is extracted and searchable; images and 
 ## Status by stage
 | Stage | State |
 |---|---|
-| W1-W7: nine departments + gamification (backend and frontend) | Done. `npm test` (132 server tests) and `npm run test:e2e` (383 real-Chrome checks) pass |
+| W1-W7: nine departments + gamification (backend and frontend) | Done. `npm test` (188 server tests) and `npm run test:e2e` (real-Chrome checks over every department) pass |
 | W8: Knowledge Map, Mistake Museum, Study Journal, Revision Forecast, Study DNA, Learning Vault, themed events (GAM-20), readiness range (FR-PER-07) | Done, each with server + browser tests |
 | Operations: backup/restore drill (NFR-09), accessibility scan (NFR-05), performance baseline (NFR-08) | Done; NFR-08 targets still to be agreed (see below) |
 | AI | The old AI features (tutor, diagnostic, card generation, AI document analysis and scan reading) were removed by product decision. A dormant provider layer remains for a possible future decision (see below) |
@@ -26,15 +26,19 @@ Lumen has no AI features. Uploaded text is extracted and searchable; images and 
 Passwords: scrypt. Sessions: random token, only its SHA-256 stored, HttpOnly SameSite=Lax cookie. Every query is scoped by user_id; cross-user access returns 404 (tested). State-changing API calls require an X-Requested-With header (CSRF). API key is read server-side only. Uploads are stored under random names, type-checked by content, and served only to their owner as attachments.
 
 ## Known limits
-- Scanned PDFs and images are read with Claude vision (needs the key); there is no offline OCR.
+- Scanned PDFs and images are stored and viewable but not searchable: there is no OCR and no AI reading of images.
 - Analysis covers the first ~8 sections (~110k characters) of very long documents; all text stays searchable and the UI says so.
 - Retrieval is keyword (BM25), not embeddings.
+
+## Deploying, logs and install
+See `docs/deployment.md` (run, keep running, HTTPS proxy, backups, updating, pre-launch checklist). `npm start` writes one JSON log line per API request and error (method, route, status, time, user id; never bodies, queries, emails or file names; `LUMEN_LOG=off` silences it). Lumen can be installed to a phone or desktop home screen from the browser menu (web app manifest); it still needs the server, there is no offline mode.
 
 ## Backup and restore (NFR-09)
 ```
 npm run backup                              # -> backups/<ISO-timestamp>/ (safe while the server runs)
 npm run backup -- --out /mnt/nas/lumen/2026-12-20
 npm run backup -- --prune-days 30            # also deletes Lumen backups older than 30 days (launch policy)
+sh scripts/backup-schedule.sh --install --out /path/to/other/disk   # daily 02:30 job, 30-day pruning, copy kept off this disk
 # restore: STOP THE SERVER FIRST
 npm run restore -- backups/2026-12-20T09-45-42.546Z            # into an empty/new data dir
 npm run restore -- backups/2026-12-20T09-45-42.546Z --force    # existing data dir is moved to data.pre-restore-<timestamp>

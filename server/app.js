@@ -12,11 +12,13 @@ const ex = require('./extract');
 const ingest = require('./ingest');
 const { goalStats } = require('./goals');
 const checkin = require('./checkin');
+const log = require('./log');
 const T = require('./twin');
 
 const app = express();
 app.disable('x-powered-by');
 app.set('trust proxy', 'loopback');
+app.use(log.requests);   // structured request log (off unless LUMEN_LOG is set; npm start turns it on)
 app.use((req, res, next) => {
   res.set({
     'X-Content-Type-Options': 'nosniff', 'X-Frame-Options': 'DENY', 'Referrer-Policy': 'same-origin',
@@ -413,7 +415,7 @@ app.use((req, res, next) => (req.method === 'GET' ? res.sendFile(path.join(confi
 app.use((err, req, res, next) => {
   if (err instanceof ai.AIError) return bad(res, err.message, err.status);
   if (err.type === 'entity.parse.failed') return bad(res, 'Invalid request body.');
-  console.error(err);
+  log.error('unhandled error', err, { method: req.method, path: req.path.replace(/\/\d+/g, '/:id') });
   bad(res, 'Something went wrong on our side. Please try again.', 500);
 });
 module.exports = app;
