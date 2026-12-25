@@ -54,7 +54,9 @@ function aiPanel() {
       };
       return h('div', { class: 'card flat stack', style: { gap: '8px', borderLeft: p.selected ? '4px solid var(--accent)' : '4px solid transparent' } },
         h('div', { class: 'row between wrap' }, h('b', null, p.label), h('div', { class: 'row', style: { gap: '6px' } }, p.selected ? h('span', { class: 'pill info' }, 'Active') : h('span', { class: 'pill' }, 'Not active'), h('span', { class: 'pill ' + c }, l))),
-        h('p', { class: 'small muted' }, 'Key variable: ' + p.key_var + ' (' + (p.key_present ? 'present' : 'missing') + '). Model: ' + p.model + ' (' + p.model_var + '). Images: ' + (p.capabilities.vision ? 'yes (' + p.vision_model + ')' : 'no') + '. Scanned PDFs: ' + (p.capabilities.pdf ? 'yes' : 'no') + '.'),
+        h('p', { class: 'small muted' }, 'Key variable: ' + p.key_var + ' (' + (p.key_present ? 'present' : 'missing') + '). Model: ' + p.model + ' (' + p.model_var + '). '
+          + (p.models && p.models.length > 1 ? 'Fallbacks, in order: ' + p.models.slice(1).join(', ') + '. ' : '')
+          + 'Images: ' + (p.capabilities.vision ? 'yes (' + p.vision_model + (p.vision_models && p.vision_models.length > 1 ? ', fallbacks: ' + p.vision_models.slice(1).join(', ') : '') + ')' : 'no') + '. Scanned PDFs: ' + (p.capabilities.pdf ? 'yes' : 'no') + '.'),
         p.last ? h('p', { class: 'small ' + (p.last.ok ? 'muted' : 'err') }, (p.last.ok ? 'Last success (' + p.last.kind + '): ' : 'Last failure (' + p.last.kind + '): ') + new Date(p.last.at).toLocaleString() + (p.last.ok ? ', ' + p.last.ms + ' ms, model reported: ' + p.last.model : ' - ' + p.last.error)) : h('p', { class: 'small muted' }, 'No request has been made with this provider since the server started, so it is not shown as connected.'),
         h('div', null, btn));
     };

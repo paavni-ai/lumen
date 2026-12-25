@@ -1,25 +1,39 @@
-# One-step setup on Render (https://render.com): New + > Blueprint > pick this repository.
-# It creates the web service AND the permanent disk Lumen needs, with the right settings.
-# NOT tried against a real Render account yet: check the plan and price Render shows before you confirm.
+# Render Blueprint: https://render.com -> New + > Blueprint -> pick this repository.
+# Creates the web service AND the permanent disk Lumen needs, with the right settings.
+# Step-by-step walkthrough: docs/RENDER.md.
+# Not yet tried against a real Render account: check the plan and price Render shows before you confirm.
 services:
   - type: web
     name: lumen
     runtime: node
-    plan: starter            # a paid plan is required: free services cannot have a disk
+    region: singapore          # closest Render region to Australia; cannot be changed after creation
+    plan: 0.5c-512mb           # paid plan required: free services cannot have a disk
+    branch: main
     buildCommand: npm ci --omit=dev
     startCommand: npm start
     healthCheckPath: /healthz
-    numInstances: 1          # one copy only: the database is a single file
+    numInstances: 1            # one copy only: the database is a single file
     envVars:
       - key: NODE_VERSION
-        value: 22.18.0
+        value: 22.18.0         # Lumen needs Node 22.5+ for the built-in SQLite
       - key: NODE_ENV
         value: production
       - key: LUMEN_DATA_DIR
-        value: /data
+        value: /data           # must match disk.mountPath below
       - key: TRUST_PROXY
+        value: "1"             # Render puts one proxy in front of the app
+      # Optional AI provider layer (dormant: no Lumen feature calls it). Remove these five lines if not wanted.
+      - key: AI_ENABLED
         value: "1"
+      - key: AI_PROVIDER
+        value: openrouter
+      - key: OPENROUTER_API_KEY
+        sync: false            # Render prompts for this during setup; the key is never stored in git
+      - key: OPENROUTER_MODEL
+        value: particle-ai/particle-1:free,liquid/lfm-3-1.7b:free,nvidia/nemotron-3.5-lightning:free
+      - key: OPENROUTER_VISION_MODEL
+        value: particle-ai/particle-1:free,nvidia/nemotron-3.5-super-vl:free,google/gemma-4-31b-it:free
     disk:
       name: lumen-data
       mountPath: /data
-      sizeGB: 1
+      sizeGB: 1                # database + uploads live here; cannot be shrunk later

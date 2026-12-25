@@ -52,11 +52,17 @@ function startMockAI() {
 async function boot({ ai = true, provider = process.env.TEST_PROVIDER || 'anthropic' } = {}) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'lumen-test-'));
   process.env.LUMEN_DATA_DIR = dir;
-  process.env.ANTHROPIC_API_KEY = ''; process.env.GROQ_API_KEY = ''; process.env.AI_PROVIDER = provider; process.env.AI_ENABLED = ai ? '1' : '';
+  // Never let a real key, model or URL from the machine's .env reach a test: clear all provider settings first.
+  process.env.ANTHROPIC_API_KEY = ''; process.env.GROQ_API_KEY = ''; process.env.OPENROUTER_API_KEY = '';
+  process.env.ANTHROPIC_MODEL = ''; process.env.GROQ_MODEL = ''; process.env.GROQ_VISION_MODEL = '';
+  process.env.OPENROUTER_MODEL = ''; process.env.OPENROUTER_VISION_MODEL = '';
+  process.env.ANTHROPIC_BASE_URL = ''; process.env.GROQ_BASE_URL = ''; process.env.OPENROUTER_BASE_URL = '';
+  process.env.AI_PROVIDER = provider; process.env.AI_ENABLED = ai ? '1' : '';
   let mock;
   if (ai) {
     mock = await startMockAI();
     if (provider === 'groq') { process.env.GROQ_API_KEY = 'test-groq-key'; process.env.GROQ_BASE_URL = mock.url + '/openai/v1'; }
+    else if (provider === 'openrouter') { process.env.OPENROUTER_API_KEY = 'test-openrouter-key'; process.env.OPENROUTER_BASE_URL = mock.url + '/openai/v1'; }
     else { process.env.ANTHROPIC_API_KEY = 'test-key'; process.env.ANTHROPIC_BASE_URL = mock.url; }
   }
   delete require.cache[require.resolve('../server/config')];

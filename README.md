@@ -58,7 +58,7 @@ Both use `LUMEN_DATA_DIR` (default `./data`). Suggested daily cron (02:30, keeps
 
 
 ## Dormant AI layer
-No Lumen feature uses AI. The old AI features (tutor, diagnostic, AI flashcard generation, AI topic analysis of uploads and reading text from images/scans) were removed by product decision (see `docs/BRD-v2.2-proposed-changes.md`). `server/ai.js` and the provider adapters in `server/providers/` (Anthropic, Groq) are kept, isolated and unused, so a future, separately approved AI feature (BRD OD-12) can start from a tested base. `AI_ENABLED` stays off by default; even with it on, nothing calls a provider (tested in `test/aiflag.test.js`). Admins can still see provider status under **Admin > AI providers**. `npm run test:groq` runs the layer's tests against a mock Groq server.
+No Lumen feature uses AI. The old AI features (tutor, diagnostic, AI flashcard generation, AI topic analysis of uploads and reading text from images/scans) were removed by product decision (see `docs/BRD-v2.2-proposed-changes.md`). `server/ai.js` and the provider adapters in `server/providers/` (Anthropic, Groq, OpenRouter) are kept, isolated and unused, so a future, separately approved AI feature (BRD OD-12) can start from a tested base. OpenRouter is selected with `AI_PROVIDER=openrouter`, `OPENROUTER_API_KEY` and (optionally) `OPENROUTER_MODEL` / `OPENROUTER_VISION_MODEL`; its default model is the free, image-capable `particle-ai/particle-1:free`. Each may be a comma-separated list tried in order, so OpenRouter falls back to the next model when one is rate-limited or down (keep the list all `:free` to stay free). `AI_ENABLED` stays off by default; even with it on, nothing calls a provider (tested in `test/aiflag.test.js`). Admins can still see provider status under **Admin > AI providers**. `npm run test:groq` runs the layer's tests against a mock Groq server.
 
 ## Browser tests
 `npm run test:e2e` drives real Chrome through the BRD tests T-01 to T-19 (about 290 checks across `test/e2e_departments.js` and `test/e2e_flows_b.js`). Each suite boots a throwaway server with AI off. `test/e2e.js` is the retired tutor-era test.
@@ -114,7 +114,7 @@ Sign-up requires confirming the learner is 13 or older and has read the privacy 
 
 ## Putting Lumen online
 
-See `docs/DEPLOY.md`. In short: one Node process, one persistent data folder, HTTPS from the host, and these settings: `NODE_ENV=production`, `LUMEN_DATA_DIR=<persistent disk>`, `TRUST_PROXY=1` (on most hosts). Run `npm run preflight` on the host; it lists what still blocks a launch. Health check: `GET /healthz`. A `Dockerfile` is included (not build-tested yet).
+See `docs/DEPLOY.md`, and `docs/RENDER.md` for a detailed Render walkthrough. Host comparison and costs: `docs/HOSTING-OPTIONS.md`. In short: one Node process, one persistent data folder, HTTPS from the host, and these settings: `NODE_ENV=production`, `LUMEN_DATA_DIR=<persistent disk>`, `TRUST_PROXY=1` (on most hosts). Run `npm run preflight` on the host; it lists what still blocks a launch. Health check: `GET /healthz`. A `Dockerfile` is included (not build-tested yet).
 
 **Not Vercel, Netlify or AWS Lambda:** they have no permanent disk, so accounts vanish within minutes (Lumen warns on screen when it runs there). `render.yaml` sets up a host with a disk in one step.
 

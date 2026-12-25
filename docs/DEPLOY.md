@@ -15,7 +15,8 @@ Lumen detects these hosts and shows a warning on the sign-in screen and on every
 ## The quick way: Render
 
 `render.yaml` in this repository describes everything Render needs (the service, the settings and a 1 GB permanent
-disk). On render.com choose **New + > Blueprint**, pick this repository and confirm. A paid plan is required because
+disk). Step-by-step walkthrough, including the first admin account, preflight and backups: **`docs/RENDER.md`**.
+On render.com choose **New + > Blueprint**, pick this repository and confirm. A paid plan is required because
 free services cannot have a disk; check the price Render shows before confirming. This file has not been tried against
 a real Render account yet. Any other host with a permanent disk works too (Railway with a volume, Fly.io with a volume,
 a small VPS): use the settings below.

@@ -1,7 +1,7 @@
 // Provider-independent AI layer. Everything in the app calls complete()/completeJSON() here and never knows
 // which provider is serving it. Select the provider with AI_PROVIDER (default: anthropic). Keys stay in server env.
 const { AIError } = require('./providers/common');
-const PROVIDERS = { anthropic: require('./providers/anthropic'), groq: require('./providers/groq') };
+const PROVIDERS = { anthropic: require('./providers/anthropic'), groq: require('./providers/groq'), openrouter: require('./providers/openrouter') };
 const DEFAULT = 'anthropic';
 const FENCE = String.fromCharCode(96).repeat(3);
 
@@ -59,7 +59,7 @@ async function test(id) {
   if (!p.keyPresent()) return { ok: false, provider: p.id, label: p.label, error: 'No API key: set ' + p.keyVar + ' in the server .env file and restart. Nothing was sent.', made_request: false };
   const t0 = Date.now();
   try {
-    const r = await runProvider(p, { system: 'You are a connection test. Reply with the single word OK.', messages: [{ role: 'user', content: 'ping' }], maxTokens: 16, temperature: 0 }, 'test');
+    const r = await runProvider(p, { system: 'You are a connection test. Reply with the single word OK.', messages: [{ role: 'user', content: 'ping' }], maxTokens: 512, temperature: 0 }, 'test');   // room for reasoning models to reach their visible reply
     if (!r.text.trim()) { record(p.id, r.model, false, Date.now() - t0, 'Empty reply', 'test'); return { ok: false, provider: p.id, label: p.label, error: 'The provider answered but returned no text.', made_request: true }; }
     return { ok: true, provider: p.id, label: p.label, model: r.model, ms: Date.now() - t0, reply: r.text.trim().slice(0, 40), made_request: true };
   } catch (e) { return { ok: false, provider: p.id, label: p.label, error: e.message, code: e.code, ms: Date.now() - t0, made_request: true }; }
@@ -67,7 +67,8 @@ async function test(id) {
 
 function describe(p) {
   const l = last[p.id] || null;
-  return { id: p.id, label: p.label, selected: p.id === selectedId(), key_var: p.keyVar, model_var: p.modelVar, key_present: p.keyPresent(), model: p.model(), vision_model: p.visionModel(), capabilities: p.capabilities,
+  return { id: p.id, label: p.label, selected: p.id === selectedId(), key_var: p.keyVar, model_var: p.modelVar, key_present: p.keyPresent(), model: p.model(), vision_model: p.visionModel(),
+    ...(typeof p.models === 'function' ? { models: p.models(), vision_models: p.visionModels() } : {}), capabilities: p.capabilities,
     state: !p.keyPresent() ? 'no_key' : !l ? 'unverified' : l.ok ? 'connected' : 'error', last: l };
 }
 function status() {

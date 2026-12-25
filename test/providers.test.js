@@ -21,7 +21,8 @@ const ai = () => require('../server/ai');
 test('status: every provider is described; nothing claims "connected" before a real request', async () => {
   const s = ai().status();
   assert.equal(s.provider, 'groq'); assert.equal(s.configured, true); assert.equal(s.state, 'unverified');
-  assert.deepEqual(s.providers.map((p) => p.id).sort(), ['anthropic', 'groq']);
+  assert.deepEqual(s.providers.map((p) => p.id).sort(), ['anthropic', 'groq', 'openrouter']);
+  assert.equal(s.providers.find((p) => p.id === 'openrouter').state, 'no_key');
   assert.equal(s.providers.find((p) => p.id === 'anthropic').state, 'no_key');
   assert.equal(s.providers.find((p) => p.id === 'groq').model, 'llama-3.3-70b-versatile');
   assert.equal(s.providers.find((p) => p.id === 'groq').key_var, 'GROQ_API_KEY');

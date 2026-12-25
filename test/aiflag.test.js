@@ -44,13 +44,14 @@ test('flag on: the same server reaches the provider again', async () => {
 });
 
 test('flag on but no key: still refuses, with the setup instruction', async () => {
-  const keep = { a: process.env.ANTHROPIC_API_KEY, g: process.env.GROQ_API_KEY };
-  process.env.AI_ENABLED = '1'; process.env.ANTHROPIC_API_KEY = ''; process.env.GROQ_API_KEY = '';
+  const keep = { a: process.env.ANTHROPIC_API_KEY, g: process.env.GROQ_API_KEY, o: process.env.OPENROUTER_API_KEY };
+  process.env.AI_ENABLED = '1'; process.env.ANTHROPIC_API_KEY = ''; process.env.GROQ_API_KEY = ''; process.env.OPENROUTER_API_KEY = '';
   try {
-    const ai = require('../server/ai'), want = (process.env.AI_PROVIDER || 'anthropic') === 'groq' ? /GROQ_API_KEY/ : /ANTHROPIC_API_KEY/;
+    const ai = require('../server/ai'), sel = process.env.AI_PROVIDER || 'anthropic';
+    const want = sel === 'groq' ? /GROQ_API_KEY/ : sel === 'openrouter' ? /OPENROUTER_API_KEY/ : /ANTHROPIC_API_KEY/;
     assert.equal(ai.configured(), false); assert.match(ai.notConfiguredMessage('X'), want, 'names the key for the selected provider');
     await assert.rejects(() => ai.complete({ system: 's', messages: [] }), (e) => e.code === 'ai_not_configured');
-  } finally { process.env.AI_ENABLED = ''; process.env.ANTHROPIC_API_KEY = keep.a; process.env.GROQ_API_KEY = keep.g; }
+  } finally { process.env.AI_ENABLED = ''; process.env.ANTHROPIC_API_KEY = keep.a; process.env.GROQ_API_KEY = keep.g; process.env.OPENROUTER_API_KEY = keep.o; }
 });
 
 test('even with the flag ON and a key present, no Lumen feature contacts a provider (the layer is unused)', async () => {
