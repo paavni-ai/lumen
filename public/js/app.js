@@ -10,6 +10,7 @@ import { installReminders } from './reminders.js';
 import { applyWorldExtras } from './worldfx.js';
 import { musicButton } from './music.js';
 import { authView } from './views/auth.js';
+import { welcomeView } from './views/welcome.js';
 import { onboardingView } from './views/onboarding.js';
 
 installApiHook(api);
@@ -109,8 +110,14 @@ async function route() {
   const put = (node) => { if (my === seq) { app.replaceChildren(node); window.scrollTo(0, 0); } };
   try {
     if (!S.user) { try { await loadMe(); } catch (e) { if (e.status !== 401) throw e; } }
-    if (!S.user) { document.querySelector('.companion')?.remove(); return put(authView(parts[0] === 'register' ? 'register' : 'login')); }
-    if (parts[0] === 'login' || parts[0] === 'register') return go('#/');
+    if (!S.user) {
+      const want = parts[0];
+      document.querySelector('.companion')?.remove();
+      if (want === 'login' || want === 'register') return put(authView(want));
+      if (!want || want === 'welcome') return put(welcomeView());   // public landing page before sign-in
+      return put(authView('login'));   // deep links into the app ask the visitor to sign in first
+    }
+    if (parts[0] === 'login' || parts[0] === 'register' || parts[0] === 'welcome') return go('#/');
     if (!S.profile.onboarded) { document.querySelector('.companion')?.remove(); return put(onboardingView()); }
     if (parts[0] === 'subjects') return go('#/academics');
     if (!G.summary) await refreshGame();

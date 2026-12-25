@@ -7,7 +7,7 @@ run('suiteA', async (t) => {
   // Register through the real form, create a subject through the real modal, open Home, reload; no fake academic stats.
   {
     const page = await t.page();
-    await page.goto(t.env.base + '/');
+    await page.goto(t.env.base + '/#/login');
     await page.click('text=Create an account');
     await page.fill('input[type=text]', 'Tess Tester');
     await page.fill('input[type=email]', 't01@example.com');

@@ -19,7 +19,7 @@ const LINES = {
   night: ['It is late. Rest is part of studying too.', 'Sleep helps memory stick. Night night soon?'],
 };
 
-function drawRoom(part) {
+function drawRoom(part, world) {
   const svg = svgEl('svg', { viewBox: '0 0 360 210', class: 'scene-svg', 'aria-hidden': 'true', focusable: 'false' });
   const defs = svgEl('defs');
   defs.innerHTML = '<clipPath id="scWin"><rect x="206" y="18" width="130" height="96" rx="12"/></clipPath>'
@@ -55,9 +55,10 @@ function drawRoom(part) {
   // lamp glow at night
   if (part === 'night' || part === 'dusk') svg.append(svgEl('circle', { class: 'sc-glow', cx: 300, cy: 150, r: 70, fill: 'url(#scLamp)' }));
   // the active special world hangs its decorations in the room
-  const decor = worldDecor(S.prefs && S.prefs.world); if (decor) svg.append(decor);
+  const activeWorld = world !== undefined ? world : (S.prefs && S.prefs.world);
+  const decor = worldDecor(activeWorld && activeWorld !== 'none' ? activeWorld : null); if (decor) svg.append(decor);
   // Lumi behind the desk
-  const lumi = lumiDressed(); lumi.setAttribute('x', 106); lumi.setAttribute('y', 50); lumi.setAttribute('width', 122); lumi.setAttribute('height', 122); lumi.removeAttribute('class'); lumi.classList.add('lumi');
+  const lumi = lumiDressed(world); lumi.setAttribute('x', 106); lumi.setAttribute('y', 50); lumi.setAttribute('width', 122); lumi.setAttribute('height', 122); lumi.removeAttribute('class'); lumi.classList.add('lumi');
   svg.append(lumi);
   // a soft round rug under the desk and a cat asleep on it
   svg.append(svgEl('ellipse', { class: 'sc-rug', cx: 180, cy: 194, rx: 118, ry: 11 }), svgEl('ellipse', { class: 'sc-rug-in', cx: 180, cy: 194, rx: 96, ry: 7.5 }));
@@ -80,6 +81,11 @@ function drawRoom(part) {
   for (const [x, y, d] of [[118, 84, 0], [218, 92, 0.15], [140, 64, 0.3], [206, 70, 0.1]]) fx.append(svgEl('path', { class: 'l-spark', style: '--d:' + d + 's', d: 'M' + x + ' ' + (y - 5) + ' l1.6 3.4 3.4 1.6-3.4 1.6-1.6 3.4-1.6-3.4-3.4-1.6 3.4-1.6z' }));
   svg.append(fx);
   return svg;
+}
+
+// State-independent room art for public pages (the landing page hero): a chosen part of day and world, no user data.
+export function roomArt({ part = partOfDay(), world = null } = {}) {
+  return drawRoom(part, world);
 }
 
 export function studyScene({ name } = {}) {

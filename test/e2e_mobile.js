@@ -45,7 +45,7 @@ run('mobile', async (t) => {
   // ================================================================== Android phone, 360 wide, touch only
   const phone = await t.page({ width: 360, height: 740 }, { hasTouch: true, isMobile: true, userAgent: ANDROID, deviceScaleFactor: 2 });
   auth.resetRateLimits();
-  await phone.goto(t.env.base + '/'); await phone.waitForSelector('.auth, form');
+  await phone.goto(t.env.base + '/#/login'); await phone.waitForSelector('.auth, form');
   t.check(await phone.evaluate(() => matchMedia('(pointer:coarse)').matches && navigator.maxTouchPoints > 0), 'PHONE the test device is a touch screen with no mouse');
   // sign up with fingers only
   if (!(await phone.locator('button:has-text("Create my account")').count())) await phone.tap('a:has-text("Create an account")');
@@ -172,7 +172,7 @@ run('mobile', async (t) => {
   const warn = await t.page({ width: 360, height: 740 }, { hasTouch: true, isMobile: true, userAgent: ANDROID });
   process.env.VERCEL = '1';
   try {
-    await warn.goto(t.env.base + '/'); await warn.waitForSelector('.auth, form');
+    await warn.goto(t.env.base + '/#/login'); await warn.waitForSelector('.auth, form');
     const bar = await warn.waitForSelector('.stale-bar', { timeout: 5000 }).then((n) => n.innerText(), () => '');
     t.check(/cannot save your work/.test(bar) && /Vercel/.test(bar) && /disappear/.test(bar), 'HOST the sign-in screen warns before anyone makes an account that would vanish');
     t.check((await audit(warn)).over <= 0, 'HOST the warning fits a phone screen');

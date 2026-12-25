@@ -102,6 +102,9 @@ input:focus,select:focus,textarea:focus{border-color:var(--accent);box-shadow:0 
 /* auth */
 .auth{min-height:100vh;display:grid;grid-template-columns:1.05fr 1fr}
 .auth .pane{padding:48px clamp(24px,6vw,80px);display:flex;flex-direction:column;justify-content:center;gap:22px}
+.auth a.brand{width:fit-content;padding:0;color:var(--ink);text-decoration:none;border-radius:12px}
+.auth a.brand:hover{color:var(--accent-deep)}
+.auth a.brand:focus-visible{outline:3px solid var(--accent);outline-offset:3px}
 .auth .art{background:linear-gradient(160deg,var(--lav),var(--pink) 55%,var(--peach));padding:56px;display:flex;flex-direction:column;justify-content:center;gap:26px}
 .auth .art h1{font-size:2.6rem}
 .auth .feat{display:flex;gap:12px;align-items:flex-start}
