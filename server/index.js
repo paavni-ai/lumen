@@ -8,7 +8,11 @@ if (!process.env.LUMEN_LOG) process.env.LUMEN_LOG = 'json';   // real runs log; 
 function portFree(port) {
   return new Promise((resolve) => {
     const s = net.createServer();
-    s.once('error', (e) => resolve(e.code === 'EADDRINUSE' ? false : true));
+    s.once('error', (e) => {
+      if (e.code === 'EADDRINUSE') return resolve(false);
+      console.error('Lumen cannot listen on port ' + port + ' (' + e.code + '). Check local network permissions.');
+      process.exit(1);
+    });
     s.once('listening', () => s.close(() => resolve(true)));
     s.listen(port);
   });
@@ -28,7 +32,7 @@ function whoHas(port) {
   const app = require('./app');
   const ingest = require('./ingest');
   const ai = require('./ai');
-  ingest.resumePending();
+  if (!config.cloud) ingest.resumePending();
   const server = app.listen(config.port, () => {
     console.log('Lumen running at http://localhost:' + config.port);
     const st = ai.status();

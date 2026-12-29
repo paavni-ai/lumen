@@ -31,9 +31,23 @@ function propose(uid, s, tz, { startToday = false } = {}) {
   if (!topics.length) return { error: 'Add this subject\'s topics first, so there is something to plan.', code: 'no_topics' };
   // prerequisites first: order by depth in the learner's own prerequisite links, then by their own order
   const links = all('SELECT topic, requires FROM topic_links WHERE user_id=? AND subject_id=?', uid, s.id);
-  const depth = new Map(require('./knowledgemap').buildMap(topics, links).nodes.map((n) => [n.id, n.depth || 0]));
+  const nodes = require('./knowledgemap').buildMap(topics, links).nodes;
   const studied = new Set(all("SELECT topic FROM tasks WHERE user_id=? AND subject_id=? AND plan_key=? AND status='done' AND topic IS NOT NULL", uid, s.id, keyFor(s.id)).map((r) => r.topic.toLowerCase()));
-  const left = topics.filter((t) => !t.done && !studied.has(t.name.toLowerCase())).sort((a, b) => (depth.get(a.id) || 0) - (depth.get(b.id) || 0) || a.sort - b.sort || a.id - b.id);
+  const priority = new Map(require('./revision').priorities(uid, s.id, tz, exam.date).map(r => [T.norm(r.topic), r]));
+  const weight = t => priority.get(T.norm(t.name))?.weight || 0;
+  const left = nodes.filter(t => !t.done && !studied.has(t.name.toLowerCase()));
+  // Break ties in favour of prerequisites on the path to the highest
+  // priority unfinished topic. A shared descendant counts only once.
+  const downstream = new Map();
+  for (const t of [...left].reverse()) {
+    const inherited = downstream.get(t.id);
+    const target = (inherited?.weight || 0) > weight(t) ? inherited : { weight: weight(t), name: t.name };
+    for (const id of t.requires) {
+      if (target.weight > (downstream.get(id)?.weight || 0)) downstream.set(id, target);
+    }
+  }
+  const impact = t => downstream.get(t.id)?.weight || 0;
+  left.sort((a, b) => a.depth - b.depth || weight(b) - weight(a) || impact(b) - impact(a) || a.sort - b.sort || a.id - b.id);
   const isRest = restCheck(uid);
   const lastStudy = T.addDays(exam.date, -1), first = startToday ? today : T.addDays(today, 1);
   const all_days = []; for (let d = first; d <= lastStudy && all_days.length < 400; d = T.addDays(d, 1)) all_days.push(d);
@@ -44,11 +58,12 @@ function propose(uid, s, tz, { startToday = false } = {}) {
   const studyDays = review ? days.slice(0, -1) : days;
   const idx = spread(left.length, studyDays.length);
   const plan = studyDays.map((d) => ({ day: d, topics: [] }));
-  left.forEach((t, i) => plan[idx[i]].topics.push({ id: t.id, name: t.name }));
+  left.forEach((t, i) => plan[idx[i]].topics.push({ id: t.id, name: t.name, reason: priority.get(T.norm(t.name))?.reasons[0] ||
+    (impact(t) ? 'prerequisite for ' + downstream.get(t.id).name : undefined) }));
   const busiest = Math.max(0, ...plan.map((p) => p.topics.length));
   return { exam, today, days: plan.filter((p) => p.topics.length), review_day: review, topics_left: left.length, topics_total: topics.length, study_days: studyDays.length, rest_days_skipped: all_days.length - days.length,
     busiest, warning: busiest > MAX_PER_DAY ? 'That is up to ' + busiest + ' topics on one day, which is a lot. Starting earlier, or marking finished topics as done, will thin it out.' : null,
-    note: 'Topics are spread evenly over your study days, with prerequisites first. Rest days you planned are skipped, and the day before the exam is kept for a light review. This is arithmetic, not a prediction.' };
+    note: 'Prerequisites come first. At the same level, due practice, missed recalls and weaker topics get priority. Ties favour prerequisites for those topics. Rest days you planned are skipped, and the day before the exam is kept for a light review. This is arithmetic, not a prediction.' };
 }
 function current(uid, s, tz) {
   const today = T.today(tz);

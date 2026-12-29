@@ -19,6 +19,7 @@ export const subjectName = (id) => { const s = S.subjects.find((x) => x.id === N
 export const subjectColor = (id) => { const s = S.subjects.find((x) => x.id === Number(id)); return (s && s.color) || null; };
 
 export const DEPTS = {
+  hub: {label:'Study hub',icon:'layers',href:'#/hub',color:'#6f56cc',soft:'#e9e2ff'},
   home: { label: 'Home', icon: 'home', href: '#/', color: '#7c5cff', soft: '#ece8ff' },
   academics: { label: 'My Academics', icon: 'book', href: '#/academics', color: '#2f7bff', soft: '#dfeaff' },
   studio: { label: 'Study Studio', icon: 'pen', href: '#/studio', color: '#ff5fa2', soft: '#ffe1ee' },
@@ -82,8 +83,9 @@ export function formModal(title, fields, onSubmit, { submit = 'Save', wide, note
     btn.disabled = true; btn.textContent = 'Saving...';
     try { const r = await onSubmit(v); close(); return r; } catch (ex) { err.textContent = ex.message || 'Something went wrong.'; btn.disabled = false; btn.textContent = submit; }
   });
+  // modal() already focuses the first field. Delayed refocusing can redirect
+  // a learner's next keystrokes after they move to another input.
   const close = modal(title, body, { wide });
-  setTimeout(() => { const first = body.querySelector('input:not([type=checkbox]),textarea,select'); if (first) first.focus(); }, 40);
   return close;
 }
 // Run an async action with a busy button and consistent error toast.

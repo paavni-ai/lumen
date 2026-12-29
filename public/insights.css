@@ -1,0 +1,24 @@
+.ins-panel,.ins-brief {gap:1rem;min-width:0}
+.ins-panel :is(p,h3),.ins-brief p {margin:0}
+.ins-panel select {max-width:100%}
+.ins-brief {display:grid;gap:.65rem}
+.ins-strip,.ins-calendar {display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:clamp(3px,1vw,8px);text-align:center}
+.ins-strip a,.ins-day {border:1px solid var(--line);border-radius:12px;display:grid;place-content:center;gap:1px;background:var(--surface2);color:inherit;text-decoration:none;cursor:pointer;font:inherit;padding:6px 0;min-width:0;min-height:40px}
+.ins-day span {font-weight:650}
+.ins-calendar b,.ins-day small {font-size:.78rem}
+.ins-day[data-level="1"],.ins-strip a[data-active=true],.ins-stat[data-earned=true] {background:var(--accent-soft)}
+.ins-day[data-level="2"] {background:color-mix(in srgb,var(--accent) 24%,var(--surface))}
+.ins-day[data-level="3"] {background:color-mix(in srgb,var(--accent) 38%,var(--surface))}
+.ins-day[aria-pressed=true],.ins-selected {outline:2px solid var(--accent-deep);outline-offset:-2px}
+.ins-day:hover,.ins-strip a:hover {border-color:var(--accent)}
+.ins-detail {background:var(--accent-soft);padding:1rem;border-radius:16px;display:grid;gap:.65rem}
+.ins-stats {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,11rem),1fr));gap:.8rem}
+.ins-stat {display:grid;align-content:start;gap:.4rem;border-radius:18px;padding:1rem;background:var(--surface);border:1px solid var(--line)}
+.ins-stat strong {font:700 2rem var(--serif);color:var(--accent-deep)}
+.ins-topic {display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:.6rem;overflow-wrap:anywhere}
+.ins-topic+.ins-topic {border-top:1px solid var(--line);padding-top:.8rem}
+.ins-brief progress,.ins-stat progress {width:100%;max-width:100%;height:12px;accent-color:var(--accent)}
+@media(max-width:500px){.ins-calendar b,.ins-day small{font-size:.68rem}.ins-day{border-radius:8px}.ins-stats{grid-template-columns:repeat(2,minmax(0,1fr))}.ins-stat{padding:.7rem;overflow-wrap:anywhere}}
+.ins-finder summary {cursor:pointer;font-weight:700}
+.ins-finder[open] summary {margin-bottom:1rem}
+.week-reviews .ins-topic {padding-top:.8rem;padding-bottom:.8rem}

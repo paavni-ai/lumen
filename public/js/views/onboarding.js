@@ -10,6 +10,41 @@ export function onboardingView() {
   let step = 0; const TOTAL = 5;
   const root = h('div', { class: 'wizard view' });
 
+  function quickStart(err) {
+    const name = h('input', { required: true, maxlength: 100, placeholder: 'e.g. Biology', 'aria-label': 'First subject' });
+    const exam = h('input', { type: 'date' });
+    const destination = h('select', { 'aria-label':'First activity' },
+      h('option',{value:'cards'},'Create flashcards'),
+      h('option',{value:'practice'},'Try a mixed practice set'),
+      h('option',{value:'planner'},'Plan my week'),
+      h('option',{value:'workbench'},'Sketch on a whiteboard'),
+      h('option',{value:'pathways'},'Explore revision pathways'),
+      h('option',{value:'assignments'},'Plan an assignment'),
+      h('option',{value:'hub'},'Explore Study hub'),
+      h('option',{value:'home'},'Explore Home'));
+    const examples = h('div',{class:'row wrap'},['Biology','English','Physics','Chemistry','Economics','Statistics','Mathematical Methods'].map(label =>
+      h('button',{type:'button',class:'chip',onclick:()=>{ if (!created) {name.value=label; destination.value='practice'; name.focus();} }},label)));
+    let created;
+    const save = h('button', { class: 'btn', type: 'submit' }, 'Start studying');
+    return h('details', { class: 'card' }, h('summary', null, 'Short on time? Start with one subject'),
+      h('form', { class: 'stack', onsubmit: async e => {
+        e.preventDefault();
+        if (!name.value.trim() || save.disabled) return;
+        save.disabled = true;
+        try {
+          if (!created) created = (await api.post('/api/subjects', { name: name.value.trim(), exam_date: exam.value || null })).subject;
+          name.disabled = exam.disabled = true;
+          await api.put('/api/profile', { onboarded: true });
+          await loadMe();
+          const routes = {assignments:'#/assignments?subject='+created.id,hub:'#/hub?subject='+created.id,workbench:'#/workbench?subject='+created.id,pathways:'#/pathways?subject='+created.id,cards:'#/studio/cards?subject='+created.id, practice:'#/exams/mock?style=mixed&subject='+created.id,
+            planner:'#/planner/week?subject='+created.id,home:'#/'};
+          go(routes[destination.value]);
+        } catch (ex) { err.textContent = ex.message; save.disabled = false; }
+      } }, h('p', { class: 'small muted' }, 'Add your curriculum and goals later in Settings.'),
+      field('First subject', name),h('p',{class:'small'},'Choose a built-in practice pack or type your own subject.'), examples,
+      field('Exam date (optional)', exam), field('First activity',destination), save));
+  }
+
   function draw() {
     const err = h('div', { class: 'err', role: 'alert' });
     let body, title, sub;
@@ -33,6 +68,7 @@ export function onboardingView() {
       h('div', { class: 'steps' }, [...Array(TOTAL)].map((_, i) => h('i', { class: i <= step ? 'on' : '' }))),
       h('div', { class: 'stack', style: { gap: '22px' } },
         h('div', null, h('p', { class: 'muted small' }, 'Step ' + (step + 1) + ' of ' + TOTAL), h('h1', null, title), h('p', { class: 'muted', style: { marginTop: '6px' } }, sub)),
+        step === 0 ? quickStart(err) : null,
         h('div', { class: 'card stack' }, body), err,
         h('div', { class: 'row between' }, step > 0 ? h('button', { class: 'btn ghost', onclick: () => { step--; draw(); } }, 'Back') : h('span'), h('div', { class: 'row' }, h('button', { class: 'btn ghost', type: 'button', onclick: async () => { try { await api.put('/api/profile', { onboarded: true }); await loadMe(); go('#/'); } catch (ex) { err.textContent = ex.message; } } }, 'Skip setup'), next))));
   }

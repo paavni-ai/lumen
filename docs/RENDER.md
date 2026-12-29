@@ -5,8 +5,8 @@ settings survive restarts and redeploys. `render.yaml` in the repository root de
 For how Render compares with Railway, Fly.io, a VPS or your own Mac (prices checked December 2026), see
 `docs/HOSTING-OPTIONS.md`.
 
-**Why not Vercel:** Vercel has no permanent disk. Accounts live in one temporary copy for a few minutes
-and then disappear. Render's free plan has no disk either — a paid plan is required.
+**Storage:** Vercel needs [private storage](DEPLOY.md#vercel-with-private-storage) to retain accounts.
+The live Lumen deployment has this configured. Render's free plan has no disk either — a paid plan is required.
 
 ## What Render will create (from `render.yaml`)
 
@@ -141,7 +141,7 @@ issued automatically. Keep `TRUST_PROXY=1`.
 
 | Symptom | Cause and fix |
 |---|---|
-| Sign-in says "Incorrect email or password" right after you created the account | You are probably on the old Vercel URL, not the Render URL — Vercel wipes accounts. Use `https://lumen-xxxx.onrender.com`. |
+| Sign-in says "Incorrect email or password" right after you created the account | Check the domain where you registered. The Render, Vercel and localhost databases are separate. |
 | Can't reach the site after a while | Render's service may be suspended (billing) or still deploying; check the dashboard's Events/Logs. |
 | "Lumen needs a restart" banner | Manual Deploy → Deploy latest commit. |
 | Login fails with the right password | Caps Lock, or more than 10 attempts in 15 min (wait). As admin, reset a learner's password in **Admin > Users**, or re-run `npm run create-admin -- <email> <name>` in the Shell to set a new one. |

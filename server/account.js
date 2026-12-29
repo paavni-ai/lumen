@@ -15,6 +15,10 @@ module.exports = function mount(api, H) {
       const cols = db.prepare('PRAGMA table_info(' + t + ')').all().map((c) => c.name);
       if (cols.includes('user_id')) out[t] = all('SELECT * FROM ' + t + ' WHERE user_id=?', uid).map((r) => { const { storage_path, ...rest } = r; return rest; });
     }
+    for (const attempt of out.attempts || []) {
+      if (attempt.state !== 'in_progress') continue;
+      attempt.snapshot = JSON.stringify(JSON.parse(attempt.snapshot).map(({ answer, criteria, explanation, ...question }) => question.hideTopic ? { ...question, topic: null } : question));
+    }
     // tables owned through a parent record
     out.note_resources = all('SELECT r.* FROM note_resources r JOIN notes n ON n.id=r.note_id WHERE n.user_id=?', uid);
     out.event_skips = all('SELECT s.* FROM event_skips s JOIN events e ON e.id=s.event_id WHERE e.user_id=?', uid);

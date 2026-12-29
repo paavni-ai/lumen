@@ -150,3 +150,18 @@ test('routines: validation and isolation', async () => {
   assert.equal((await a.get('/api/focus/state')).body.templates.length, 3);
   assert.equal((await a.post('/api/focus/start', { minutes: 40, routine_id: r.id })).status, 201);
 });
+
+test('reclassifying a mistake preserves its correction, ownership and progress', async () => {
+  const m = (await a.post('/api/subjects/' + sid + '/mistakes', { question: 'Name the largest planet', correct_answer: 'Jupiter' })).body.mistake;
+  const path = '/api/mistakes/' + m.id;
+  await a.post(path + '/review', { result: 'got_it' });
+  assert.equal((await b.put(path, { error_type: 'recall' })).status, 404);
+  for (const error_type of ['concept', 'misread', 'calculation', 'application', 'recall']) {
+    const changed = (await a.put(path, { error_type })).body.mistake;
+    assert.equal(changed.error_type, error_type);
+    assert.equal(changed.streak, 1);
+    assert.equal(changed.reviews, 1);
+    assert.equal(changed.correct_answer, 'Jupiter');
+  }
+  assert.equal((await a.get('/api/mistakes?type=recall')).body.mistakes[0].id, m.id);
+});

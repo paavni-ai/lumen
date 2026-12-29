@@ -115,15 +115,38 @@ run('features', async (t) => {
     t.eq((await API(page, 'GET', '/api/subjects/' + s.id + '/flashcards')).body.cards.length, 1, 'CSV preview saves nothing');
     await page.click('.modal button:has-text("Import 2 cards")'); await page.waitForSelector('text=Imported 2 cards');
     t.eq((await API(page, 'GET', '/api/subjects/' + s.id + '/flashcards')).body.cards.length, 3, 'CSV import adds exactly the ready rows');
+    // The save toast can precede the card list repaint. Wait for the new rows before opening another dialog.
+    await page.locator('.cardrow').filter({ hasText: 'gracias, amigo' }).waitFor();
     // a file instead of pasting
-    const fs = require('fs'), path = require('path'), os = require('os');
-    const f = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'csv-')), 'more.csv'); fs.writeFileSync(f, '\uFEFFperro,dog,Animals\r\ngato,cat,Animals\r\n');
-    await page.click('button:has-text("Import CSV")'); await page.waitForSelector('.modal input[type=file]');
+    const fs = require('fs');
+    const f = { name: 'more.csv', mimeType: 'text/csv', buffer: Buffer.from('\uFEFFperro,dog,Animals\r\ngato,cat,Animals\r\n') };
+    const opener = page.getByRole('button', { name: 'Import CSV', exact: true });
+    t.check(await opener.evaluate(el => el === document.activeElement), 'CSV restores focus after list refresh');
+    // Repeated pointer activation must work even at the edge of the refreshed button.
+    await opener.click();
+    await page.waitForSelector('.modal input[type=file]');
     await page.setInputFiles('.modal input[type=file]', f);
     await page.waitForFunction(() => document.querySelector('.modal textarea').value.includes('perro'));
-    await page.click('.modal button:has-text("Preview")'); await page.waitForSelector('text=(no header: columns read as front, back, topic)');
-    await page.click('.modal button:has-text("Import 2 cards")'); await page.waitForSelector('text=Imported 2 cards');
-    t.check(true, 'CSV a chosen file is read, previewed and imported');
+    const preview = page.getByRole('button', { name: 'Preview', exact: true });
+    await preview.click();
+    await page.waitForSelector('.modal tbody tr');
+    t.check((await page.innerText('.modal [role=status]')).includes('no header'), 'CSV recognises a headerless file');
+    const disabled = page.locator('.modal button:has-text("Import")');
+    await page.fill('.modal input[type=text]', 'Week 3');
+    t.check(await disabled.isDisabled() && !(await page.locator('.modal tbody').count()), 'CSV deck changes invalidate preview');
+    await preview.press('Enter');
+    await page.waitForSelector('.modal tbody tr');
+    t.eq(await page.innerText('.modal tbody tr:first-child td:nth-child(5)'), 'Week 3', 'CSV preview shows the fallback deck');
+    await page.setInputFiles('.modal input[type=file]', f);
+    await page.waitForSelector('.modal [role=status]:has-text("Loaded")');
+    t.check(await disabled.isDisabled(), 'CSV file changes invalidate preview even for the same filename');
+    await preview.click();
+    await page.click('.modal button:has-text("Import 2 cards")');
+    await page.locator('.cardrow').filter({ hasText: 'perro' }).waitFor();
+    t.eq((await API(page, 'GET', '/api/subjects/' + s.id + '/flashcards')).body.cards.filter(c => c.deck === 'Week 3').length, 2, 'CSV file import saves both cards in the chosen deck');
+    await opener.press('Enter');
+    t.check(await page.locator('.modal textarea').evaluate(el => document.activeElement === el), 'CSV keyboard activation focuses the input');
+    await page.keyboard.press('Escape');
     // export downloads a real CSV
     await page.waitForSelector('a:has-text("Export CSV")');
     const [dl] = await Promise.all([page.waitForEvent('download'), page.click('a:has-text("Export CSV")')]);

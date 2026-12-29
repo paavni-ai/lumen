@@ -1,0 +1,34 @@
+const { run } = require('./e2e_lib');
+
+run('learning', async t => {
+  const page = await t.page({ width: 390, height: 844 });
+  await t.signup(page, 'learning@example.com');
+  const post = async (url, data) => (await t.api(page, 'POST', url, data)).body;
+  const sid = (await post('/api/subjects', { name: 'Methods' })).subject.id;
+  const base = '/api/subjects/' + sid;
+  for (const name of ['Numbers', 'Algebra', 'Calculus', 'Geometry']) await post(base + '/topics', { name });
+  await post(base + '/links', { topic: 'Algebra', requires: 'Numbers' });
+  await post(base + '/links', { topic: 'Calculus', requires: 'Algebra' });
+  await page.reload();
+  await t.go(page, 'academics/' + sid + '/map', '.kmnode');
+  const select = page.getByLabel('Trace a topic');
+  await select.selectOption({ label: 'Algebra' });
+  t.eq(await page.locator('.learning-focus .kmname').textContent(), 'Algebra', 'selected concept highlighted');
+  t.eq(await page.locator('.learning-muted .kmname').allTextContents(), ['Geometry'], 'only unrelated topics fade');
+  const summary = await page.locator('.learning-trace').textContent();
+  t.check(summary.includes('Numbers') && summary.includes('Calculus'), 'both directions described');
+  await select.selectOption({ label: 'Calculus' });
+  t.check((await page.locator('.learning-trace').textContent()).includes('Numbers'), 'trace reaches indirect prerequisites');
+  await select.selectOption({ label: 'All topics' });
+  t.eq(await page.locator('.learning-muted, .learning-focus').count(), 0, 'reset clears highlighting');
+  await t.go(page, 'performance/progress?subject=' + sid, '.learning-periods');
+  const picker = page.getByLabel('Comparison period');
+  const latest = page.locator('.learning-period').first();
+  const previous = await latest.textContent();
+  await picker.selectOption('52');
+  await page.waitForFunction(text => document.querySelector('.learning-period')?.textContent !== text, previous);
+  t.eq(await picker.inputValue(), '52', 'annual comparison survives repaint');
+  t.eq(await page.locator('.learning-period').count(), 2, 'two windows shown');
+  t.check(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'no horizontal page overflow at 390px');
+  t.eq(t.errors(page), [], 'no browser errors');
+});

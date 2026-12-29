@@ -21,18 +21,25 @@ function check(env = process.env) {
   try { const v = (env.TRUST_PROXY || '').trim(); if (/^(true|\*|all)$/i.test(v)) throw new Error('"' + v + '" would let any visitor fake their address'); proxy = v; } catch (e) { proxyErr = e.message; }
   add(proxyErr ? 'FAIL' : proxy ? 'PASS' : 'WARN', 'TRUST_PROXY is set for the host', proxyErr || 'not set: fine on your own computer, but behind a host\'s proxy every visitor would share one sign-up and login limit. Most hosts need TRUST_PROXY=1');
 
-  const dir = env.LUMEN_DATA_DIR || path.join(root, 'data');
-  let writable = false; try { fs.accessSync(fs.existsSync(dir) ? dir : path.dirname(dir), fs.constants.W_OK); writable = true; } catch {}   // looks only: never creates the folder
-  add(writable ? 'PASS' : 'FAIL', 'Data folder can be written', dir);
-  add(env.LUMEN_DATA_DIR ? 'PASS' : 'WARN', 'LUMEN_DATA_DIR points at a disk that survives a redeploy', 'not set: data would live inside the app folder, which most hosts wipe on every deploy');
+  const cloud = env.VERCEL === '1' || env.LUMEN_STORAGE === 'vercel-blob';
+  if (cloud) {
+    const configured = Boolean(env.BLOB_READ_WRITE_TOKEN?.trim());
+    add(configured ? 'PASS' : 'FAIL', 'The host keeps data between restarts',
+      configured ? 'Verify the private store using /healthz.' : 'Vercel has no permanent disk. Connect a private Blob store and redeploy.');
+    add('TODO', 'Private storage backup', 'Use the separate runner described in docs/cloud-recovery.md.');
+  } else {
+    const dir = env.LUMEN_DATA_DIR || path.join(root, 'data');
+    let writable = false; try { fs.accessSync(fs.existsSync(dir) ? dir : path.dirname(dir), fs.constants.W_OK); writable = true; } catch {}   // looks only: never creates the folder
+    add(writable ? 'PASS' : 'FAIL', 'Data folder can be written', dir);
+    add(env.LUMEN_DATA_DIR ? 'PASS' : 'WARN', 'LUMEN_DATA_DIR points at a disk that survives a redeploy', 'not set: data would live inside the app folder, which most hosts wipe on every deploy');
 
-  const temp = env.LUMEN_STORAGE === 'persistent' ? null : env.VERCEL ? 'Vercel' : env.NETLIFY ? 'Netlify' : env.AWS_LAMBDA_FUNCTION_NAME ? 'AWS Lambda' : null;
-  add(temp ? 'FAIL' : 'PASS', 'The host keeps data between restarts', temp + ' has no permanent disk: every account would be lost within minutes. Use a host with a persistent disk (docs/DEPLOY.md)');
+    const temp = env.LUMEN_STORAGE === 'persistent' ? null : env.VERCEL ? 'Vercel' : env.NETLIFY ? 'Netlify' : env.AWS_LAMBDA_FUNCTION_NAME ? 'AWS Lambda' : null;
+    add(temp ? 'FAIL' : 'PASS', 'The host keeps data between restarts', temp + ' has no permanent disk: every account would be lost within minutes. Use a host with a persistent disk (docs/DEPLOY.md)');
 
+    const backups = path.join(root, 'backups'); let n = 0; try { n = fs.readdirSync(backups).length; } catch {}
+    add(n ? 'PASS' : 'WARN', 'A backup routine exists', 'no backups yet in ' + backups + '. Schedule: npm run backup -- --prune-days 30 (daily)');
+  }
   add(env.AI_ENABLED === '1' ? 'WARN' : 'PASS', 'AI is off', 'AI_ENABLED=1 is set; Lumen needs no AI and no feature uses it');
-
-  const backups = path.join(root, 'backups'); let n = 0; try { n = fs.readdirSync(backups).length; } catch {}
-  add(n ? 'PASS' : 'WARN', 'A backup routine exists', 'no backups yet in ' + backups + '. Schedule: npm run backup -- --prune-days 30 (daily)');
 
   add('TODO', 'Launch policy reviewed by someone qualified in privacy law', 'docs/launch-policy.md is an adopted draft; the points marked "Check" depend on current law');
   add('TODO', 'An admin account exists (password resets are done by an admin)', 'npm run create-admin');

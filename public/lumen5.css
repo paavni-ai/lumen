@@ -1,0 +1,44 @@
+/* Release guide and cross-subject review */
+.v5-public { max-width:62rem; margin:auto; padding:clamp(.8rem,4vw,2.5rem) }
+.v5-new,.cr-view { overflow-wrap:anywhere; min-width:0 }
+.v5-new .row > *,.cr-view .row > *, .cr-view .stack > * { min-width:0; max-width:100% }
+.v5-intro,.cr-hero {
+  background:radial-gradient(ellipse at top right,var(--mint),transparent 68%),var(--accent-soft);
+  border-radius:var(--radius); padding:clamp(1.15rem,4vw,2.4rem);
+}
+.v5-intro h1 { font-size:clamp(2.2rem,6vw,3.7rem); margin:.18em 0 }
+.v5-intro p { max-width:54ch; font-size:1.06rem }
+.v5-intro .row,.v5-intro > a { margin-top:1.3rem }
+.v5-intro .ghost { background:var(--surface) }
+.v5-updates.card { padding:0 clamp(1rem,3vw,2rem) }
+.v5-entry { display:grid; grid-template-columns:minmax(11rem,1fr) 2fr; gap:1.2rem; padding:1.65rem 0 }
+.v5-entry + .v5-entry { border-top:1px solid var(--line) }
+.v5-name { display:flex; align-items:center; align-self:start; gap:.75rem; font-weight:650 }
+.v5-glyph { flex:none; display:grid; place-items:center; width:2.65rem; height:2.65rem; border-radius:14px; background:var(--accent-soft) }
+.v5-entry:nth-child(2) .v5-glyph { background:var(--mint) }
+.v5-entry:nth-child(3) .v5-glyph { background:var(--peach) }
+.v5-entry:nth-child(4) .v5-glyph { background:var(--blue) }
+.v5-entry:nth-child(5) .v5-glyph { background:var(--pink) }
+.v5-info p { margin-top:.55rem }
+.v5-info a { margin-top:1rem }
+.cr-view { gap:1rem }
+.cr-hero { display:grid; grid-template-columns:repeat(4,1fr); gap:1rem }
+.cr-hero b { font:600 clamp(1.8rem,4vw,2.6rem)/1.1 var(--serif); display:block }
+.cr-hero span { font-size:.93rem; font-weight:550 }
+.cr-options { display:grid; gap:1rem; grid-template-columns:minmax(0,2fr) minmax(0,1fr) }
+.cr-options select { width:100%; text-overflow:ellipsis }
+.cr-list ol { margin:0; padding-inline-start:1.65rem; max-height:46vh; overflow-y:auto }
+.cr-list li { padding:.8rem .25rem; border-top:1px solid var(--line) }
+.cr-list li::marker { font-variant-numeric:tabular-nums; font-weight:600 }
+.cr-list li div { white-space:pre-wrap }
+.cr-days { display:grid; grid-template-columns:repeat(7,minmax(0,1fr)); font-size:.9rem; text-align:center }
+.cr-track { height:5rem; width:min(65%,2.2rem); background:var(--surface2); border-radius:.4rem; margin:.38rem auto; display:flex; align-items:flex-end }
+.cr-track span { width:100%; background:var(--accent); border-radius:.4rem }
+.cr-subject { display:flex; flex-wrap:wrap; gap:.5rem; justify-content:space-between; border-top:1px solid var(--line); padding-top:.8rem; text-decoration:none }
+.cr-subject:hover { text-decoration:underline }
+@media(max-width:650px) {
+  .v5-entry,.cr-options { grid-template-columns:minmax(0,1fr); gap:.8rem }
+  .cr-hero { grid-template-columns:repeat(2,minmax(0,1fr)) }
+  .cr-days { font-size:.75rem }
+  .cr-view .btn,.v5-new .btn { white-space:normal }
+}

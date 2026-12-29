@@ -1,3 +1,8 @@
+import { ERR, mistakeForm } from './mistake-form.js';
+import { recallLab } from './recall.js';
+import { pairedPractice } from './paired-practice.js';
+import { analyseMistake } from './mistake-practice.js';
+import { recallPrompt, interleave, teach, workload, workedSteps, downloadDeck, challenge } from './practice.js';
 import { h, icon, api, S, live, pageHead, section, tile, badge, niceDay, formModal, toast, act, emptyState, subjectOptions, field, todayStr, confirmDialog, modal, query, setQuery, tabsBar, subjectName, safeFragment, ago, clear } from '../kit.js';
 import { pickImage } from '../pictures.js';
 import { renderMathInDom, hasMath } from '../math.js';
@@ -9,19 +14,23 @@ import { confetti } from '../fx.js';
 import { onLeave, colorOf } from '../state.js';
 
 const RATE = [[0, 'Again', 'Forgot it', 'bad'], [1, 'Hard', 'Barely', 'warn'], [2, 'Good', 'Remembered', 'good'], [3, 'Easy', 'Instantly', 'info']];
-const ERR = { concept: 'Concept gap', formula: 'Wrong formula', terminology: 'Terminology', calculation: 'Calculation', misread: 'Misread question', careless: 'Careless slip', application: 'Application', structure: 'Answer structure', other: 'Other', unclassified: 'Unclassified' };
-const TABS = [['notes', 'Notes'], ['cards', 'Flashcards'], ['reference', 'Formulas and guides'], ['revision', 'Revision lists'], ['mistakes', 'Mistake log'], ['museum', 'Mistake Museum'], ['journal', 'Journal']];
+const TABS = [['notes', 'Notes'], ['cards', 'Flashcards'], ['recall', 'Recall Lab'], ['practice', 'Paired practice'], ['reference', 'Formulas and guides'], ['revision', 'Revision lists'], ['mistakes', 'Mistake log'], ['museum', 'Mistake Museum'], ['journal', 'Journal']];
 
 export function studioView(parts) {
   const tab = TABS.some((t) => t[0] === parts[0]) ? parts[0] : 'notes';
   const q = query(); const subject = q.subject ? Number(q.subject) : (S.subjects.find((s) => !s.archived) || {}).id || null;
-  const needsSubject = tab === 'cards' || tab === 'reference';
+  const needsSubject = tab === 'recall' || tab === 'practice' || tab === 'cards' || tab === 'reference';
   const filter = h('select', { 'aria-label': 'Subject', style: { width: 'auto' }, onchange: (e) => setQuery('#/studio/' + tab, { subject: e.target.value }) }, h('option', { value: '' }, needsSubject ? 'Choose subject' : 'All subjects'), ...subjectOptions(S.subjects).map(([v, l]) => h('option', { value: v, selected: Number(v) === Number(needsSubject ? subject : q.subject || 0) }, l)));
-  const root = h('div', { class: 'view stack', style: { gap: '18px' } }, pageHead({ dept: 'studio', title: 'Study Studio', sub: 'Notes, flashcards, formulas, revision lists and the mistakes you are working through.', actions: [filter] }), tabsBar(TABS, tab, '#/studio'));
+  const root = h('div', { class: 'view stack', style: { gap: '18px' } }, pageHead({ dept: 'studio', title: 'Study Studio', sub: tab === 'practice' ? null : 'Notes, flashcards, formulas, revision lists and the mistakes you are working through.', actions: [filter] }), tabsBar(TABS, tab, '#/studio'));
   if (!S.subjects.some((s) => !s.archived)) { root.append(emptyState('pen', 'Add a subject first', 'Notes, cards and mistakes belong to a subject.', h('a', { class: 'btn', href: '#/academics' }, 'Add a subject'))); return root; }
   const sid = q.subject ? Number(q.subject) : null;
   if (tab === 'notes') root.append(notesTab(parts[1] ? Number(parts[1]) : null, sid));
+  if (tab === 'recall') root.append(recallLab(subject, Number(q.note), q.from === 'cards' ? q.deck || '' : null));
   if (tab === 'cards') root.append(cardsTab(subject));
+  if (tab === 'practice') {
+    root.classList.add('practice-studio');
+    root.append(pairedPractice(subject));
+  }
   if (tab === 'reference') root.append(referenceTab(subject));
   if (tab === 'revision') root.append(revisionTab(sid));
   if (tab === 'mistakes') root.append(mistakesTab(sid));
@@ -97,9 +106,13 @@ function notesTab(openId, sid) {
       const resBox = h('div', { class: 'row wrap' });
       const drawRes = (list) => resBox.replaceChildren(h('b', { class: 'small' }, 'Linked resources:'), list.length ? list.map((r) => h('span', { class: 'chip on' }, h('a', { href: '#/library?doc=' + r.id, style: { color: 'inherit', textDecoration: 'none' } }, r.title || r.filename), h('button', { class: 'iconbtn', style: { width: '22px', height: '22px' }, 'aria-label': 'Unlink', onclick: async () => { await act(null, async () => { await api.del('/api/notes/' + id + '/resources/' + r.id); const n = await api.get('/api/notes/' + id); drawRes(n.resources); }, 'Unlinked.'); } }, icon('x', 12)))) : h('span', { class: 'muted small' }, 'None'), h('button', { class: 'btn sm soft', onclick: async () => { const docs = (await api.get('/api/library')).documents; if (!docs.length) { toast('Upload a resource in the Resource Library first.', true); return; } formModal('Link a resource', [{ key: 'document_id', label: 'Resource', type: 'select', options: docs.map((d) => [String(d.id), d.title || d.filename]), required: true }], async (v) => { await api.post('/api/notes/' + id + '/resources', { document_id: Number(v.document_id) }); const n = await api.get('/api/notes/' + id); drawRes(n.resources); toast('Linked.'); }); } }, icon('plus', 13), 'Link'));
       drawRes(resources); count();
-      editBox.replaceChildren(h('div', { class: 'card stack', style: { gap: '12px' } }, title, h('div', { class: 'grid g3' }, subjSel, topicSel, nbSel), tools, h('div', null, ed), h('div', { class: 'row between wrap' }, h('div', { class: 'row' }, words, state, h('a', { class: 'btn sm ghost', href: '#/print/note/' + id, title: 'Printable page or PDF' }, icon('download', 14), 'Print'), readAloudButton(() => title.value + '. ' + ed.innerText)), h('div', { class: 'row' },
+      editBox.replaceChildren(h('div', { class: 'card stack', style: { gap: '12px' } }, title, h('div', { class: 'grid g3' }, subjSel, topicSel, nbSel), tools, h('div', null, ed), h('div', { class: 'row between wrap' }, h('div', { class: 'row' }, words, state, h('a', { class: 'btn sm ghost', href: '#/print/note/' + id, title: 'Printable page or PDF' }, icon('download', 14), 'Print'), readAloudButton(() => title.value + '. ' + ed.innerText)), h('div', { class: 'row wrap' },
         h('button', { class: 'btn sm ghost', onclick: () => { pinned = !pinned; touch(); toast(pinned ? 'Pinned.' : 'Unpinned.'); } }, pinned ? 'Unpin' : 'Pin'),
         h('button', { class: 'btn sm ghost', onclick: () => save() }, 'Save now'),
+        h('button', { class:'btn sm soft', onclick:()=>{
+          if (dirty || saving) return toast('Wait for the note to save or choose Save now.');
+          location.hash='#/studio/recall?subject='+subjSel.value+'&note='+id;
+        } }, 'Recall Lab'),
         h('button', { class: 'btn sm danger', onclick: async () => { if (await confirmDialog('Delete note?', '"' + title.value + '" moves to the trash for 30 days. XP you already earned stays.')) await act(null, async () => { dirty = false; await api.del('/api/notes/' + id); location.hash = '#/studio/notes' + (sid ? '?subject=' + sid : ''); }, 'Note deleted.'); } }, icon('trash', 14), 'Delete'))), resBox,
         h('button', { class: 'btn sm soft', style: { alignSelf: 'flex-start' }, onclick: () => { formModal('New notebook', [{ key: 'name', label: 'Name', type: 'text', required: true, max: 100 }], async (v) => { await api.post('/api/notebooks', { name: v.name, subject_id: Number(subjSel.value) }); toast('Notebook created. Pick it from the notebook list.'); openNote(id); }); } }, icon('plus', 13), 'New notebook')));
     } catch (e) { editBox.replaceChildren(h('div', { class: 'empty' }, h('h3', null, 'Could not open that note'), h('p', null, e.message), h('a', { class: 'btn soft', href: '#/studio/notes' }, 'Back to notes'))); }
@@ -112,23 +125,77 @@ function notesTab(openId, sid) {
 /* ---------- Flashcards ---------- */
 function cardsTab(subject) {
   if (!subject) return emptyState('cards', 'Choose a subject', 'Flashcards belong to a subject.');
-  let deck = '', mode = 'browse';
-  return live(async () => ({ fc: await api.get('/api/subjects/' + subject + '/flashcards'), q: await api.get('/api/subjects/' + subject + '/flashcards/queue' + (deck ? '?deck=' + encodeURIComponent(deck) : '')) }), ({ fc, q }, reload) => {
+  const focus = query().focus;
+  const norm = text => (text || 'General').trim().toLowerCase().replace(/\s+/g, ' ');
+  let deck = query().deck || '', mode = query().session === '1' ? 'session' : 'browse';
+  return live(async () => ({ plan: mode === 'session' ? await api.get('/api/session/today') : null, fc: await api.get('/api/subjects/' + subject + '/flashcards'), q: await api.get('/api/subjects/' + subject + '/flashcards/queue' + (deck ? '?deck=' + encodeURIComponent(deck) : '')) }), ({ fc, q, plan }, reload) => {
     const cardForm = (c) => formModal(c ? 'Edit card' : 'New flashcard', [
-      { key: 'front', label: 'Front (question)', type: 'textarea', rows: 3, value: c ? c.front : '', required: true, max: 1000, hint: 'Fill-in-the-blank: wrap the answer in double braces, like The {{mitochondria}} makes ATP. Then the back is optional.' }, { key: 'back', label: 'Back (answer)', type: 'textarea', rows: 4, value: c ? c.back : '', max: 2000 },
-      { key: 'topic', label: 'Topic', type: 'text', value: c ? c.topic || '' : '', max: 120 }, { key: 'deck', label: 'Deck', type: 'text', value: c ? c.deck || '' : deck, max: 60, hint: 'Optional grouping, like "Chapter 3".' },
+      { key: 'front', label: 'Front (question)', type: 'textarea', rows: 3, value: c ? c.front : '', required: true, max: 1000, hint: 'Fill-in-the-blank: wrap the answer in double braces, like The {{mitochondria}} makes ATP. Then the back is optional.' }, { key: 'back', label: 'Back (answer)', type: 'textarea', rows: 4, value: c ? c.back : '', max: 2000, hint: 'For worked examples, put each step on a new line.' },
+      { key: 'topic', label: 'Topic', type: 'text', value: c ? c.topic || '' : focus || '', max: 120 }, { key: 'deck', label: 'Deck', type: 'text', value: c ? c.deck || '' : deck, max: 60, hint: 'Optional grouping, like "Chapter 3".' },
       { key: 'difficulty', label: 'Difficulty', type: 'select', value: c ? c.difficulty : 'medium', options: [['easy', 'Easy'], ['medium', 'Medium'], ['hard', 'Hard']] }],
       async (v) => { if (c) await api.put('/api/flashcards/' + c.id, v); else await api.post('/api/subjects/' + subject + '/flashcards', v); toast(c ? 'Card updated.' : 'Card added.'); reload(); });
-    if (mode === 'study') return studyMode(q.queue, () => { mode = 'browse'; reload(); });
+    const exam = S.subjects.find(x => x.id === subject)?.exam_date;
+    const examDate = exam && exam > fc.today ? exam : null;
+    if (plan) {
+      const step = plan.steps.find(s => s.type === 'cards' && s.subject_id === subject);
+      const cards = new Map(fc.cards.map(c => [c.id, c]));
+      const round = (step?.pending || []).map(id => cards.get(id)).filter(Boolean);
+      return round.length ? studyMode(round, () => { location.hash = '#/session'; }, 'Return to session', examDate)
+        : h('a', { class: 'btn', href: '#/session' }, 'No cards left in this step. Return to session');
+    }
+    const finish = () => { mode = 'browse'; reload(); };
+    if (focus) {
+      const same = c => norm(c.topic) === norm(focus);
+      const due = q.queue.filter(same);
+      const cards = fc.cards.filter(same);
+      const exit = () => { location.hash = '#/studio/cards?subject=' + subject; };
+      if (due.length) return studyMode(due, exit, 'Back to cards', examDate);
+      if (cards.length) return challenge(cards, exit);
+      return h('div', { class: 'card stack' }, h('h2', null, focus),
+        h('p', null, 'Make a card about the step that needs practice. The topic is already filled in.'),
+        h('div', { class: 'row wrap' }, h('button', { class: 'btn', onclick: () => cardForm(null) }, 'Add a card'),
+          h('button', { class: 'btn ghost', onclick: exit }, 'All cards')));
+    }
+    if (mode === 'study' || mode === 'mixed') return studyMode(mode === 'mixed' ? interleave(q.queue) : q.queue, finish, 'Back to cards', examDate);
     const counts = fc.counts;
+    async function openImport(event) {
+      const trigger = event.currentTarget;
+      try {
+        const { importCardsModal } = await import('./cardsio.js');
+        if (!trigger.isConnected || document.querySelector('.modal')) return;
+        importCardsModal(subject, async () => {
+          const list = trigger.closest('.live');
+          await reload();
+          // The dialog's original opener was replaced along with the cards.
+          if (list?.isConnected && document.activeElement === document.body) list.querySelector('[data-csv-import]')?.focus();
+        }, deck);
+      } catch (e) { toast(e.message, true); }
+    }
     const deckBar = h('div', { class: 'chips' }, h('button', { class: 'chip' + (!deck ? ' on' : ''), onclick: () => { deck = ''; reload(); } }, 'All (' + counts.total + ')'), fc.decks.filter((d) => d.name).map((d) => h('button', { class: 'chip' + (deck === d.name ? ' on' : ''), onclick: () => { deck = d.name; reload(); } }, d.name + ' (' + d.n + ')')));
     const cards = fc.cards.filter((c) => !deck || (c.deck || '').toLowerCase() === deck.toLowerCase());
+    if (mode === 'challenge' && cards.length) {
+      const blind = new Set(fc.blindSpots);
+      const rank = c => blind.has(c.id) ? 0 : c.lapses ? 1 : c.due_at <= fc.today ? 2 : 3;
+      return challenge(cards.slice().sort((a, b) => rank(a) - rank(b) || a.due_at.localeCompare(b.due_at)), finish);
+    }
+    if (mode === 'teach' && cards.length) return teach(interleave(cards).slice(0, 10), finish);
     return h('div', { class: 'stack', style: { gap: '16px' } },
       h('div', { class: 'tiles' }, tile('Due now', String(q.due), 'cards to review', q.due ? 'warn' : ''), tile('New', String(q.fresh), 'not yet studied'), tile('Struggling', String(counts.struggling), 'forgotten 2+ times', counts.struggling ? 'bad' : ''), tile('Total', String(counts.total), 'in this subject')),
       h('div', { class: 'row wrap' }, h('button', { class: 'btn', disabled: !q.queue.length, onclick: () => { mode = 'study'; reload(); } }, icon('play', 16), q.queue.length ? 'Study ' + q.queue.length + ' card' + (q.queue.length === 1 ? '' : 's') : 'Nothing due'), h('button', { class: 'btn soft', onclick: () => cardForm(null) }, icon('plus', 16), 'New card')),
+      h('a',{class:'btn soft',href:'#/review?subject='+subject,style:{alignSelf:'flex-start'}},'Recommended review'),
       counts.total ? deckBar : null,
+      cards.length ? h('div', { class: 'row wrap' },
+        h('a',{class:'btn soft',href:'#/studio/recall?subject='+subject+'&from=cards&deck='+encodeURIComponent(deck)},'Quiz this deck'),
+        h('button', { class: 'btn soft', onclick: () => { mode = 'teach'; reload(); } }, 'Teach Lumi'),
+        h('button', { class: 'btn soft', onclick: () => { mode = 'challenge'; reload(); } }, 'Recall challenge'),
+        new Set(q.queue.map(c => c.topic)).size > 1 ? h('button', { class: 'btn soft', onclick: () => { mode = 'mixed'; reload(); } }, 'Mix topics') : null) : null,
+      cards.length ? workload(cards, fc.today, exam) : null,
+      fc.blindSpots?.length ? h('p', { class: 'small muted' }, 'Your last review felt certain but was rated Hard or Again on ' + fc.blindSpots.length + ' cards in this subject. Recall challenge prioritises them.') : null,
+      workedSteps(cards), downloadDeck(cards),
       h('div', { class: 'row wrap', style: { gap: '8px' } },
-        h('button', { class: 'btn sm soft', type: 'button', onclick: () => import('./cardsio.js').then((m) => m.importCardsModal(subject, reload)) }, icon('upload', 15), 'Import CSV'),
+        h('button', { class: 'btn sm soft', type: 'button', 'data-csv-import': '', 'aria-haspopup': 'dialog',
+          // Keep the hit area fixed when a refresh places the pointer at its edge.
+          style: { transform: 'none' }, onclick: openImport }, icon('upload', 15), 'Import CSV'),
         counts.total ? h('a', { class: 'btn sm ghost', href: '/api/subjects/' + subject + '/flashcards/export.csv' + (deck ? '?deck=' + encodeURIComponent(deck) : ''), download: '' }, icon('download', 15), 'Export CSV' + (deck ? ' (this deck)' : '')) : null,
         counts.total ? h('a', { class: 'btn sm ghost', href: '#/print/cards/' + subject }, 'Print cards') : null,
         counts.total ? h('a', { class: 'btn sm ghost', href: '#/print/cards/' + subject + '?fold=1' }, 'Fold-and-quiz sheet') : null),
@@ -171,11 +238,7 @@ function revisionTab(sid) {
 function mistakesTab(sid) {
   let status = 'open', type = '', search = query().q || '';
   return live(() => api.get('/api/mistakes?x=1' + (sid ? '&subject_id=' + sid : '') + (status ? '&status=' + status : '') + (type ? '&type=' + type : '') + (search ? '&q=' + encodeURIComponent(search) : '')), (d, reload) => {
-    const form = (m) => formModal(m ? 'Edit mistake' : 'Log a mistake', [
-      ...(m ? [] : [{ key: 'subject_id', label: 'Subject', type: 'select', value: sid || (S.subjects[0] || {}).id, options: subjectOptions(S.subjects), required: true }]),
-      { key: 'question', label: 'Question', type: 'textarea', rows: 3, value: m ? m.question : '', required: true, max: 2000 }, { key: 'student_answer', label: 'What you answered', type: 'textarea', rows: 2, value: m ? m.student_answer || '' : '', max: 2000 }, { key: 'correct_answer', label: 'Correct answer', type: 'textarea', rows: 2, value: m ? m.correct_answer || '' : '', max: 2000 }, { key: 'explanation', label: 'Why it was wrong', type: 'textarea', rows: 2, value: m ? m.explanation || '' : '', max: 2000 },
-      { key: 'topic', label: 'Topic', type: 'text', value: m ? m.topic || '' : '', max: 120 }, { key: 'error_type', label: 'Type of mistake', type: 'select', value: m ? m.error_type : 'concept', options: Object.entries(ERR) }, { key: 'severity', label: 'How much it matters', type: 'select', value: m ? String(m.severity) : '2', options: [['1', 'Minor'], ['2', 'Moderate'], ['3', 'Serious']] }],
-      async (v) => { const body = { ...v, severity: Number(v.severity) }; if (m) await api.put('/api/mistakes/' + m.id, body); else { const sj = v.subject_id; delete body.subject_id; await api.post('/api/subjects/' + sj + '/mistakes', body); } toast('Saved.'); reload(); });
+    const form = m => mistakeForm(sid, reload, m);
     const s = d.summary;
     return h('div', { class: 'stack', style: { gap: '16px' } },
       h('div', { class: 'tiles' }, tile('Open', String(s.open), 'still to fix', s.open ? 'warn' : ''), tile('Resolved', String(s.resolved), 'got it on 2 separate days', 'good'), tile('Most common', s.by_type[0] ? ERR[s.by_type[0].error_type] || s.by_type[0].error_type : '-', s.by_type[0] ? s.by_type[0].times + ' times' : 'No data yet')),
@@ -183,8 +246,14 @@ function mistakesTab(sid) {
       d.mistakes.length ? d.mistakes.map((m) => h('div', { class: 'card stack', style: { gap: '8px' } },
         h('div', { class: 'row between wrap' }, h('div', { class: 'row wrap' }, h('span', { class: 'schip' }, h('i', { style: { background: colorOf(S.subjects.find((x) => x.id === m.subject_id)) } }), m.subject), m.topic ? badge(m.topic) : null, badge(ERR[m.error_type] || m.error_type, 'info'), m.times_wrong > 1 ? badge('Wrong ' + m.times_wrong + 'x', 'bad') : null, m.resolved ? badge('Resolved', 'good') : m.streak ? badge('1 of 2 correct reviews', 'warn') : null),
           h('div', { class: 'row', style: { gap: 0 } }, h('button', { class: 'iconbtn', 'aria-label': 'Edit', onclick: () => form(m) }, icon('edit', 16)), h('button', { class: 'iconbtn', 'aria-label': 'Delete', onclick: async () => { if (await confirmDialog('Delete this mistake?', 'It moves to the trash for 30 days and is no longer tracked.')) await act(null, async () => { await api.del('/api/mistakes/' + m.id); reload(); }, 'Deleted.'); } }, icon('trash', 16)))),
-        h('p', { style: { whiteSpace: 'pre-wrap', fontWeight: 600 } }, m.question), m.student_answer ? h('p', { class: 'small' }, h('span', { class: 'muted' }, 'You answered: '), m.student_answer) : null, h('div', { class: 'callout good small', style: { whiteSpace: 'pre-wrap' } }, h('b', null, 'Correct: '), m.correct_answer || 'Not recorded'), m.explanation ? h('p', { class: 'small muted', style: { whiteSpace: 'pre-wrap' } }, m.explanation) : null,
-        !m.resolved ? h('div', { class: 'row wrap' }, h('span', { class: 'muted small' }, 'Try recalling it without looking, then check:'), h('button', { class: 'btn sm soft', onclick: async (e) => { await act(e.target, async () => { const r = await api.post('/api/mistakes/' + m.id + '/review', { result: 'got_it' }); toast(r.mistake && r.mistake.resolved ? 'Resolved - you have now got it on two separate days.' : 'Nice. One more correct recall on another day resolves it.'); reload(); }); } }, 'I got it'), h('button', { class: 'btn sm ghost', onclick: async (e) => { await act(e.target, async () => { await api.post('/api/mistakes/' + m.id + '/review', { result: 'still_wrong' }); reload(); }); } }, 'Still unsure')) : h('p', { class: 'muted small' }, 'Resolved after correct recalls on two separate days.'))) : emptyState('check', status === 'open' ? 'No open mistakes' : 'No mistakes here', 'Mistakes are recorded when you get an exam question wrong, or when you log one yourself. A mistake only counts as resolved after you recall it correctly on two different days.', h('button', { class: 'btn', onclick: () => form(null) }, 'Log a mistake')));
+        h('p', { style: { whiteSpace: 'pre-wrap', fontWeight: 600 } }, m.question),
+        !m.resolved ? h('div', { class: 'row wrap' },
+          h('button', { class: 'btn sm soft', onclick: () => analyseMistake(m, ERR, reload, () => form(m)) }, 'Analyse and practise'),
+          h('span', { class: 'small muted' }, m.due ? 'Ready to revisit' : 'Next suggested review · ' + niceDay(m.revisit))) : null,
+        !m.resolved ? recallPrompt(m.error_type) : null,
+        h('details', { open: m.resolved ? '' : null }, h('summary', null, 'Check my answer'),
+          m.student_answer ? h('p', { class: 'small' }, h('span', { class: 'muted' }, 'You answered: '), m.student_answer) : null, h('div', { class: 'callout good small', style: { whiteSpace: 'pre-wrap' } }, h('b', null, 'Correct: '), m.correct_answer || 'Not recorded'), m.explanation ? h('p', { class: 'small muted', style: { whiteSpace: 'pre-wrap' } }, m.explanation) : null,
+          !m.resolved ? h('div', { class: 'row wrap' }, h('button', { class: 'btn sm soft', onclick: async (e) => { await act(e.target, async () => { const r = await api.post('/api/mistakes/' + m.id + '/review', { result: 'got_it' }); toast(r.mistake && r.mistake.resolved ? 'Resolved - you have now got it on two separate days.' : 'Nice. One more correct recall on another day resolves it.'); reload(); }); } }, 'I got it'), h('button', { class: 'btn sm ghost', onclick: async (e) => { await act(e.target, async () => { await api.post('/api/mistakes/' + m.id + '/review', { result: 'still_wrong' }); reload(); }); } }, 'Still unsure')) : h('p', { class: 'muted small' }, 'Resolved after correct recalls on two separate days.')))) : emptyState('check', status === 'open' ? 'No open mistakes' : 'No mistakes here', 'Mistakes are recorded when you get an exam question wrong, or when you log one yourself. A mistake only counts as resolved after you recall it correctly on two different days.', h('button', { class: 'btn', onclick: () => form(null) }, 'Log a mistake')));
   });
 }
 

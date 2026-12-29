@@ -31,7 +31,7 @@ export function countdownView(id) {
       const close = modal('Your study plan', h('div', { class: 'stack' },
         h('p', { style: { margin: 0 } }, h('b', null, p.topics_left + ' topic' + (p.topics_left === 1 ? '' : 's')), ' over ', h('b', null, p.study_days + ' study day' + (p.study_days === 1 ? '' : 's')), ' before ' + niceDay(p.exam.date) + (p.rest_days_skipped ? ' (' + p.rest_days_skipped + ' rest day' + (p.rest_days_skipped === 1 ? '' : 's') + ' skipped)' : '') + '.'),
         p.warning ? h('div', { class: 'banner' }, icon('alert', 18), h('div', null, p.warning)) : null,
-        p.topics_left ? h('ol', { class: 'plan-days' }, p.days.map((x) => h('li', null, h('b', null, niceDay(x.day)), h('span', null, x.topics.map((t2) => t2.name).join(', ')))), p.review_day ? h('li', null, h('b', null, niceDay(p.review_day)), h('span', null, 'Light review')) : null)
+        p.topics_left ? h('ol', { class: 'plan-days' }, p.days.map((x) => h('li', null, h('b', null, niceDay(x.day)), h('span', null, x.topics.map((t2) => t2.name + (t2.reason ? ' (' + t2.reason + ')' : '')).join(', ')))), p.review_day ? h('li', null, h('b', null, niceDay(p.review_day)), h('span', null, 'Light review')) : null)
           : h('p', { class: 'muted' }, 'Every topic is already done or studied. Nothing left to plan.'),
         h('p', { class: 'muted small', style: { margin: 0 } }, p.note),
         h('div', { class: 'row', style: { gap: '8px' } },
@@ -56,6 +56,36 @@ export function countdownView(id) {
       d.mistakes_open ? h('a', { class: 'btn soft', href: '#/play/quiz?mode=mistakes&subject=' + id }, icon('alert', 15), 'Quiz my mistakes') : null,
       h('a', { class: 'btn soft', href: '#/session' }, icon('play', 15), "Today's session"),
       h('a', { class: 'btn ghost', href: '#/print/reference/' + id }, icon('download', 15), 'Print formula sheet')));
-    return h('div', { class: 'view stack', style: { gap: '18px' } }, head, hero, tiles, h('div', { class: 'split' }, h('div', { class: 'stack', style: { gap: '18px' } }, plan, due, left), h('div', { class: 'stack', style: { gap: '18px' } }, next)), h('p', { class: 'muted small' }, d.note));
+    return h('div', { class: 'view stack', style: { gap: '18px' } }, head, hero, tiles, h('div', { class: 'split' }, h('div', { class: 'stack', style: { gap: '18px' } }, plan, revisionCalendar(d), due, left), h('div', { class: 'stack', style: { gap: '18px' } }, next)), h('p', { class: 'muted small' }, d.note));
   });
+}
+
+// Use date strings throughout so a timezone change cannot move a deadline to yesterday.
+function revisionCalendar(d) {
+  const dates = new Map();
+  function add(day, title) {
+    if (!day) return;
+    if (!dates.has(day)) dates.set(day, new Set());
+    dates.get(day).add(title);
+  }
+  add(d.exam.date, 'Exam · ' + d.exam.title);
+  const planned = new Set(d.plan.tasks.map(t => t.id));
+  for (const t of d.plan.tasks) add(t.due_date, (t.status === 'done' ? 'Done · ' : '') + t.title);
+  for (const t of d.before) if (!planned.has(t.id)) add(t.due_date, t.title);
+  const days = [...dates.keys()].sort();
+  const months = [...new Set(days.map(x => x.slice(0, 7)))];
+  const month = h('select', { 'aria-label': 'Revision month' }, months.map(m =>
+    h('option', { value: m }, new Date(m + '-01T12:00:00').toLocaleDateString('en-AU', { month: 'long', year: 'numeric' }))));
+  const list = h('ol', { class: 'revision-dates', 'aria-live': 'polite' });
+  const current = d.today.slice(0, 7);
+  month.value = months.find(m => m >= current) || months.at(-1);
+  function render() {
+    list.replaceChildren(...days.filter(day => day.startsWith(month.value)).map(day =>
+      h('li', null, h('time', { datetime: day }, new Date(day + 'T12:00:00').toLocaleDateString('en-AU', { weekday: 'short', day: 'numeric', month: 'short' })),
+        h('div', null, [...dates.get(day)].map(title => h('div', null, title))))));
+  }
+  month.onchange = render;
+  render();
+  return section('Revision calendar', h('div', { class: 'stack' }, month, list),
+    [h('a', { class: 'btn sm soft', href: '#/exams/mock?subject=' + d.subject.id }, 'Build a mock exam')]);
 }

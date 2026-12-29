@@ -76,8 +76,10 @@ export function quizView() {
     function ask() {
       stopTimer(); paintTop();
       const q = qz.questions[i];
+      const certainty = h('select', { 'aria-label': 'Confidence before answering', style: { width: 'auto', maxWidth: '100%' } },
+        ['Confidence (optional)', 'Guessing', 'Unsure', 'Certain'].map((text, i) => h('option', { value: String(i) }, text)));
       const opts = q.options.map((o, k) => h('button', { class: 'q-opt', type: 'button', 'data-k': String(k), onclick: () => answer(k) }, h('span', { class: 'q-key', 'aria-hidden': 'true' }, String(k + 1)), h('span', null, rich(o))));
-      fill(card, h('p', { class: 'muted small', style: { margin: 0 } }, 'Question ' + (i + 1) + ' of ' + qz.total + (q.topic ? ' - ' + q.topic : '')), q.image ? h('img', { class: 'fc-img', src: q.image, alt: 'Picture for this question' }) : null, h('h2', { class: 'q-prompt' }, rich(q.prompt)), h('div', { class: 'q-opts' }, opts), h('div', { class: 'q-after' }));
+      fill(card, h('p', { class: 'muted small', style: { margin: 0 } }, 'Question ' + (i + 1) + ' of ' + qz.total + (q.topic ? ' - ' + q.topic : '')), q.image ? h('img', { class: 'fc-img', src: q.image, alt: 'Picture for this question' }) : null, h('h2', { class: 'q-prompt' }, rich(q.prompt)), qz.seconds ? null : certainty, h('div', { class: 'q-opts' }, opts), h('div', { class: 'q-after' }));
       bump(card, 'q-in');
       opts[0].focus();
       answeredAt = performance.now();
@@ -91,8 +93,11 @@ export function quizView() {
       if (busy) return; busy = true; stopTimer();
       const q = qz.questions[i], btns = [...card.querySelectorAll('.q-opt')];
       btns.forEach((b) => (b.disabled = true));
-      let r; try { r = await api.post('/api/quiz/' + qz.id + '/answer', { qid: q.id, choice: k, ms: Math.round(performance.now() - answeredAt) }); } catch (e) { toast(e.message, true); busy = false; btns.forEach((b) => (b.disabled = false)); return; }
+      const selector = card.querySelector('select');
+      const confidence = Number(selector?.value) || undefined;
+      let r; try { r = await api.post('/api/quiz/' + qz.id + '/answer', { qid: q.id, choice: k, confidence, ms: Math.round(performance.now() - answeredAt) }); } catch (e) { toast(e.message, true); busy = false; btns.forEach((b) => (b.disabled = false)); return; }
       combo = r.combo; score = r.score; hearts = r.hearts ?? hearts; hp = r.boss_hp ?? hp;
+      if (selector) selector.disabled = true;
       if (btns[r.answer]) btns[r.answer].classList.add('right');
       if (!r.correct && k >= 0 && btns[k]) { btns[k].classList.add('wrong'); bump(card, 'shake'); }
       if (r.correct) { floatText(btns[k], '+' + r.gained); if (combo >= 3) confetti(btns[k], { count: 14 }); window.dispatchEvent(new CustomEvent('lumen:cheer')); if (bossBox) bump(bossBox, 'hit'); }
@@ -102,6 +107,8 @@ export function quizView() {
       const after = card.querySelector('.q-after');
       fill(after, 
         h('p', { class: r.correct ? 'q-good' : 'q-bad' }, r.correct ? (combo >= 3 ? 'On fire! ' : 'Nice! ') + '+' + r.gained : (k === -1 ? 'Out of time. ' : 'Not quite. ') + 'Answer: ', r.correct ? null : rich(q.options[r.answer])),
+        confidence === 3 && !r.correct ? h('p', { class: 'callout warn' }, 'You felt certain. Compare the two answers and explain which detail changes your choice.') :
+          confidence && confidence < 3 && r.correct ? h('p', { class: 'callout info' }, 'Right but unsure? Hide the choices and say why this answer fits.') : null,
         r.explanation ? h('p', { class: 'small muted', style: { margin: 0 } }, r.explanation) : null,
         r.mistake ? h('p', { class: 'q-mistake small' + (r.mistake.resolved ? ' resolved' : '') }, r.mistake.resolved ? '\u2728 ' : '', r.mistake.note) : null,
         h('button', { class: 'btn', type: 'button', onclick: () => { if (r.done || i + 1 >= qz.total) finish(); else { i++; busy = false; ask(); } } }, r.done || i + 1 >= qz.total ? 'See results' : 'Next', icon('play', 14)));
@@ -123,6 +130,9 @@ export function quizView() {
         h('p', { style: { margin: 0 } }, s.correct + ' of ' + s.answered + ' right - best combo ' + s.best_combo),
         h('p', { class: 'small muted', style: { margin: 0 } }, r.game ? '+' + r.game.xp + ' XP for finishing.' : s.answered < 5 ? 'Answer at least 5 to earn XP.' : 'XP for quizzes is capped at 30 a day - you have had today\'s.'),
         h('div', { class: 'row wrap', style: { justifyContent: 'center' } }, h('button', { class: 'btn', type: 'button', onclick: () => start(qz.mode, qz.subject_id) }, 'Play again'), h('button', { class: 'btn ghost', type: 'button', onclick: menu }, 'Back to quizzes')))),
+        query().topic ? h('a', { class: 'btn soft', href: '#/session' }, 'Return to session') : null,
+        ...r.quiz.questions.filter(q => q.confidence === 3 && !q.correct).map(q =>
+          h('div', { class: 'callout warn' }, h('b', null, 'Revisit this confident miss'), h('p', null, q.prompt), h('p', null, q.options[q.answer]))),
         section('Review', h('ol', { class: 'q-review' }, r.quiz.questions.filter((q) => q.your !== undefined).map((q) => h('li', { class: q.correct ? 'ok' : 'no' }, h('b', null, rich(q.prompt)), h('div', { class: 'small' }, (q.correct ? 'Right: ' : 'Answer: ') + q.options[q.answer] + (q.correct || q.your < 0 ? '' : ' (you chose ' + q.options[q.your] + ')')))))));
       countUp(big, s.score, 900);
       if (s.new_best || s.boss_defeated || n === 3) confetti(big, { count: 34 });

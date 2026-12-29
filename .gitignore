@@ -1,7 +1,15 @@
 node_modules
 data
 .env
+.env.*
+!.env.example
+.vercel/
+*.log
+*.db
+*.db-shm
+*.db-wal
 test/shots
 backups/
 
 .claude/
+releases/

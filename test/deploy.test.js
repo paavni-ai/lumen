@@ -84,3 +84,11 @@ test('a host with no permanent disk is detected and announced, never silently ac
   assert.equal((await (await fetch(env.base + '/healthz')).json()).storage, undefined);
   assert.equal(check({ NODE_ENV: 'production', TRUST_PROXY: '1' }).find((r) => r.name.startsWith('The host keeps data')).level, 'PASS');
 });
+
+test('Vercel preflight recognises configured private storage without printing its value',()=>{
+  const config={VERCEL:'1',NODE_ENV:'production',TRUST_PROXY:'1',BLOB_READ_WRITE_TOKEN:'fake-test-only'};
+  const rows=require('../scripts/preflight').check(config);
+  assert.equal(rows.find(r=>r.name.startsWith('The host keeps data')).level,'PASS');
+  assert.ok(!JSON.stringify(rows).includes('fake-test-only'));
+  assert.ok(!rows.some(r=>r.name.includes('LUMEN_DATA_DIR')));
+});

@@ -1,0 +1,56 @@
+.eh-root { gap: 1.2rem; overflow-wrap: anywhere; font-variant-numeric: tabular-nums }
+.eh-root :is(.row,.stack,.eh-pick,.eh-columns,.pagehead2) > *, .eh-root .card { min-width: 0; max-width: 100%; margin: 0 }
+.eh-root .btn { white-space: normal; text-align: center; min-height: 42px }
+.eh-root .stack { gap: 1rem }
+.eh-root h2 { margin: 0; font-size: 1.2rem }
+.eh-root h3 { margin: .2rem 0 0; font-size: 1rem }
+.eh-pick { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(100%,16rem),1fr)); gap: .9rem }
+.eh-pick label { display: block; margin-bottom: .35rem; font-weight: 600 }
+.eh-pick select { width: 100%; font-weight: 500; min-width: 0; text-overflow: ellipsis; font-size: 1rem }
+.eh-overview { display: flex; flex-wrap: wrap; gap: 1rem; justify-content: space-between; align-items: center;
+  background: radial-gradient(ellipse at right top,var(--mint),transparent 65%),var(--accent-soft) }
+.eh-overview > div:first-child { flex: 1 1 16rem }
+.eh-overview .muted { color: var(--ink) }
+.eh-overview h2 { font-size: clamp(1.45rem,3vw,2rem); line-height: 1.2; margin: .25rem 0 }
+.eh-distance { font-size: clamp(1.25rem,2vw,1.65rem); padding: .5em .8em; background: var(--surface); border-radius: 1rem }
+.eh-neighbours { flex-basis: 100%; background: var(--surface); padding: 1rem; border-radius: .9rem }
+.eh-neighbours .btn { margin-top: .7rem }
+.eh-columns { display: grid; grid-template-columns: minmax(0,1.24fr) minmax(0,1fr); gap: 1rem; align-items: start }
+.eh-panel { display: grid; grid-template-columns: minmax(0,1fr); gap: .8rem }
+.eh-root .eh-list { list-style: none; margin: 0; padding: 0 }
+.eh-list li + li { margin-top: .5rem }
+.eh-sitting, .eh-score { display: grid; gap: .15rem; padding: .8rem; border: 1px solid var(--line); border-radius: .9rem;
+  color: var(--ink); background: var(--surface2); text-decoration: none }
+.eh-sitting[aria-current], .eh-score { background: var(--accent-soft) }
+.eh-sitting[aria-current] { border: 2px solid var(--accent) }
+.eh-sitting:hover { text-decoration: underline }
+.eh-score .muted { color: var(--ink) }
+.eh-score strong { font-size: 1.25rem }
+.eh-progress { display: flex; gap: .85rem; align-items: center; flex-wrap: wrap }
+.eh-progress progress { accent-color: var(--accent); height: .8rem; flex: 1 1 5rem; min-width: 0 }
+.eh-steps li { position: relative; padding-bottom: .65rem }
+.eh-steps li:not(:last-child)::before { content: ""; position: absolute; top: 1.75rem; bottom: -.5rem; left: .57rem; border-left: 2px solid var(--line) }
+.eh-steps label { display: flex; align-items: flex-start; gap: .9rem; min-height: 44px; cursor: pointer }
+.eh-steps input[type=checkbox] { flex: none; width: 1.2rem; height: 1.2rem; margin: .1rem 0 0; accent-color: var(--accent) }
+.eh-steps time { display: block; font-size: .87rem; color: var(--muted); margin-bottom: .2rem }
+.eh-steps li:has(:checked) strong { text-decoration: line-through }
+.eh-steps li > :is(p,.btn) { margin: .45rem 0 0 2.1rem; max-width: calc(100% - 2.1rem) }
+.eh-task, .eh-papers li { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: .5rem;
+  border-top: 1px solid var(--line); padding-top: .8rem }
+.eh-task > div { flex: 1 1 10rem }
+.eh-papers li a { color: var(--ink); text-decoration: underline; text-underline-offset: .2em }
+@media (max-width: 900px) {
+  .eh-columns { grid-template-columns: minmax(0,1fr) }
+  .eh-root .card { padding: 1rem }
+  .eh-root .btn { min-height: 44px }
+}
+@media print {
+  .eh-root :is(.pagehead2,.btn,.eh-progress,.eh-columns > .stack:last-child,.eh-columns .eh-panel + .eh-panel) { display: none !important }
+  .eh-root, .eh-root :is(.stack,.eh-columns,.eh-panel) { display: block !important }
+  .eh-root .card { padding: .65rem; background: white !important; border: none }
+  .eh-root .eh-steps { margin-top: .8rem }
+  .eh-root .eh-steps li { break-inside: avoid }
+  .eh-root .eh-steps label { min-height: 0 }
+  .eh-root .eh-steps li::before { content: none }
+  .eh-root .eh-panel > .muted { display: none }
+}

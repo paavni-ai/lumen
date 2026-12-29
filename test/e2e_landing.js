@@ -15,15 +15,30 @@ run('landing', async (t) => {
     t.eq(await page.locator('.auth').count(), 0, 'LANDING "/" shows the landing page, not the sign-in form');
     t.check(/study life/i.test(await page.innerText('.landing h1')), 'LANDING the hero has a clear headline');
     t.check(await page.locator('.landing-hero a[href="#/register"]').count() >= 1 && await page.locator('.landing-hero a[href="#/login"]').count() >= 1, 'LANDING the hero offers Start for free and Sign in');
-    t.check(await page.locator('.landing-nav a[href="#/register"]').count() === 1 && await page.locator('.landing-nav a[href="#/login"]').count() === 1, 'LANDING the top bar offers Start for free and Sign in');
+    t.check(await page.locator('.landing-nav a[href="#/register"]').count() === 1 && await page.locator('.landing-nav a[href="#/login"]').count() === 1, 'LANDING the top bar offers Sign up and Log in');
     t.eq(await page.locator('.landing-feature').count(), 9, 'LANDING all nine departments are introduced');
     t.eq(await page.locator('.landing-world').count(), 10, 'LANDING the world strip offers classic plus nine special worlds');
     t.eq(await page.locator('.landing-world').evaluateAll((bs) => bs.map((b) => b.dataset.worldPick)), WORLD_KEYS, 'LANDING the world strip lists every world key in order');
-    t.check(await page.locator('.landing-room svg.scene-svg').count() === 1 && await page.locator('.landing-room .lumi').count() === 1, 'LANDING the hero shows the real study-room artwork with Lumi');
+    t.check(await page.locator('.landing-room svg.scene-svg').count() === 1 && await page.locator('.landing-room .lumi').count() === 1, 'LANDING the preview shows the real study-room artwork with Lumi');
     t.eq(await page.locator('.landing-room .scene-btn').count(), 0, 'LANDING the decorative room is not a fake button');
     t.eq(await page.locator('.landing-world[aria-pressed="true"]').evaluateAll((bs) => bs.map((b) => b.dataset.worldPick)), ['none'], 'LANDING Classic Lumen is selected first');
+    t.check(await page.locator('.landing-window').evaluate(async img => { await img.decode(); return img.naturalWidth > 0; }), 'LANDING the study illustration loads');
+    t.eq(await page.locator('.landing-navlink').allTextContents(), ['Features', 'Worlds', 'How it works', 'FAQ', 'About us'], 'LANDING public navigation');
+    t.check(await page.locator('.landing-navlink').evaluateAll(links => links.every(link => document.querySelector(link.hash))), 'LANDING all links have section targets');
     t.eq(external, [], 'LANDING every asset is served locally (no paid or external services)');
     t.eq(t.errors(page), [], 'LANDING no console errors on load');
+
+    await page.getByRole('button', { name: 'Try a free demo' }).click();
+    for (let i = 0; i < 3; i++) {
+      await page.locator('.trial-options button').first().click();
+      await page.locator('.trial-panel [role=status] button').click();
+    }
+    t.check(/1 of 3 correct/.test(await page.innerText('.trial-panel')), 'LANDING sample lesson marks all three answers');
+    await page.getByRole('button', { name: 'Retry missed questions' }).click();
+    t.check(/1 \/ 2/.test(await page.innerText('.trial-panel')), 'LANDING retry contains only missed questions');
+    await page.locator('.trial-side button', { hasText: 'Biology' }).click();
+    t.check(/cell membrane/i.test(await page.innerText('.trial-panel')), 'LANDING changing subjects starts a new lesson');
+    t.eq(new URL(page.url()).hash, '', 'LANDING the demo never leaves the homepage');
 
     // ---- world preview: re-themes the page, never saved
     const wizard = page.locator('.landing-world[data-world-pick="wizard"]');
@@ -129,6 +144,7 @@ run('landing', async (t) => {
     t.check(audit.over <= 0, 'LANDING 360px phone: the landing page does not scroll sideways' + (audit.over > 0 ? ' (+' + audit.over + 'px)' : ''));
     t.eq(audit.cut, [], 'LANDING 360px phone: nothing is cut off at the edge');
     t.eq(audit.small, [], 'LANDING 360px phone: every link and button has a comfortable tap target');
+    t.check(await phone.getByRole('link', { name: 'About us' }).isVisible(), 'LANDING About us is visible on phones');
     // the world strip scrolls inside its own row, and tapping still works
     const strip = await phone.evaluate(() => { const s = document.querySelector('.landing-worlds'); return { sw: s.scrollWidth, cw: s.clientWidth, ox: getComputedStyle(s).overflowX }; });
     t.check(strip.sw > strip.cw && (strip.ox === 'auto' || strip.ox === 'scroll'), 'LANDING 360px phone: the world strip scrolls within its own row');

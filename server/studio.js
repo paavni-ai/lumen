@@ -33,7 +33,7 @@ function sanitize(html) {
   }
   return out + text(s.slice(last));
 }
-const ERROR_TYPES = ['concept', 'formula', 'terminology', 'calculation', 'misread', 'careless', 'application', 'structure', 'other'];
+const ERROR_TYPES = ['concept', 'recall', 'formula', 'terminology', 'calculation', 'misread', 'careless', 'application', 'structure', 'other'];
 const qhash = (q) => crypto.createHash('sha1').update(String(q).trim().toLowerCase().replace(/\s+/g, ' ')).digest('hex').slice(0, 16);
 
 // Shared by the Exam Centre: one mistake per question text, counted each time it recurs.
@@ -187,7 +187,18 @@ module.exports = function mount(api, H) {
     const rows = all('SELECT m.*, s.name AS subject FROM mistakes m JOIN subjects s ON s.id=m.subject_id WHERE ' + where.map((w) => (w.startsWith('(') ? w : 'm.' + w)).join(' AND ') + ' ORDER BY resolved, times_wrong DESC, last_seen DESC LIMIT 300', ...args);
     const by = all('SELECT error_type, COUNT(*) AS n, SUM(times_wrong) AS times FROM mistakes WHERE user_id=? GROUP BY error_type ORDER BY n DESC', req.user.id);
     const topics = all("SELECT topic, COUNT(*) AS n, SUM(times_wrong) AS times FROM mistakes WHERE user_id=? AND resolved=0 AND topic IS NOT NULL GROUP BY topic COLLATE NOCASE ORDER BY times DESC LIMIT 8", req.user.id);
-    res.json({ mistakes: rows.map(mOut), summary: { open: get('SELECT COUNT(*) AS n FROM mistakes WHERE user_id=? AND resolved=0', req.user.id).n, resolved: get('SELECT COUNT(*) AS n FROM mistakes WHERE user_id=? AND resolved=1', req.user.id).n, by_type: by, recurring_topics: topics }, types: ERROR_TYPES });
+    const today = T.today(tz(req));
+    const exams = new Map();
+    const mistakes = rows.map(m => {
+      if (m.resolved) return mOut(m);
+      if (!exams.has(m.subject_id)) {
+        const subject = get('SELECT id,name,exam_date FROM subjects WHERE id=? AND user_id=?', m.subject_id, req.user.id);
+        exams.set(m.subject_id, require('./studyplan').examFor(req.user.id, subject, today)?.date);
+      }
+      const revisit = require('./revision').revisit(m, today, tz(req), exams.get(m.subject_id));
+      return { ...mOut(m), revisit, due: revisit <= today };
+    });
+    res.json({ mistakes, summary: { open: get('SELECT COUNT(*) AS n FROM mistakes WHERE user_id=? AND resolved=0', req.user.id).n, resolved: get('SELECT COUNT(*) AS n FROM mistakes WHERE user_id=? AND resolved=1', req.user.id).n, by_type: by, recurring_topics: topics }, types: ERROR_TYPES });
   });
   // Mistake Museum: analytics over the log (see museum.js). Optional ?subject_id=.
   api.get('/mistakes/museum', (req, res) => {

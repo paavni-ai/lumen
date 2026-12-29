@@ -20,7 +20,7 @@ function overview() {
   return live(() => api.get('/api/academics'), (d, reload) => {
     const subs = d.subjects.filter((s) => showArchived || !s.archived);
     const head = pageHead({ dept: 'academics', title: 'My Academics', sub: 'Programmes, subjects, chapters and topics - the structure everything else hangs on.',
-      actions: [h('button', { class: 'btn', onclick: () => addSubjectModal(() => reload()) }, icon('plus', 16), 'Add subject'), h('a', { class: 'btn ghost', href: '#/goals' }, icon('target', 16), 'Goals')] });
+      actions: [h('button', { class: 'btn', onclick: () => addSubjectModal(() => reload()) }, icon('plus', 16), 'Add subject'), h('a', { class: 'btn ghost', href: '#/goals' }, icon('target', 16), 'Goals'), h('a',{class:'btn soft',href:'#/connections'},'Knowledge graph')] });
     const sub = subs.length ? h('div', { class: 'grid', style: { gridTemplateColumns: 'repeat(auto-fill,minmax(260px,1fr))' } }, subs.map((s) => h('a', { class: 'subcard', href: '#/academics/' + s.id, style: { '--c': colorOf(s), opacity: s.archived ? .6 : 1 } },
       h('div', { class: 'row between' }, h('h3', null, s.name), s.archived ? badge('Archived') : countdown(s.exam_date)),
       s.course ? h('p', { class: 'muted small' }, s.course) : null,
@@ -74,6 +74,7 @@ function subjectWorkspace(id) {
       const color = colorOf(subject);
       const allTopics = [...st.chapters.flatMap((c) => c.topics), ...st.loose];
       const head = pageHead({ dept: 'academics', title: subject.name, sub: subject.course || 'Chapters, topics and how this subject connects to the rest of Lumen.', actions: [
+        h('a',{class:'btn soft',href:'#/connections?subject='+id},'Knowledge graph'),
         h('button', { class: 'btn ghost', onclick: () => addSubjectModal(async () => { await reloadSubjects(); reload(); }, { id, name: subject.name, course: subject.course, exam_date: subject.exam_date, grading_scale: '' }) }, icon('edit', 16), 'Rename'),
         h('button', { class: 'btn ghost', onclick: () => settingsForm(subject, ac, reload) }, icon('gear', 16), 'Settings'),
         h('button', { class: 'btn danger', type: 'button', 'aria-label': 'Delete subject', title: 'Delete subject', onclick: async () => { if (await confirmDialog('Delete ' + subject.name + '?', 'Every note, card, task, question, attempt, upload and mark in this subject is deleted permanently.', 'Delete subject')) await act(null, async () => { await api.del('/api/subjects/' + id); await reloadSubjects(); location.hash = '#/academics'; }, 'Subject deleted.'); } }, icon('trash', 16))] });

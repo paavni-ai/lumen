@@ -1,61 +1,49 @@
-# Lumen launch policy (BRD OD-05) - adopted draft, needs legal review
+# Lumen launch policy (BRD OD-05)
 
-**Status:** adopted by the product owner on 20 Dec 2026 as the starting point. **It is not legal advice.** Before any public launch, have it reviewed by someone qualified in privacy and consumer law for the launch market (assumed: Australia first). Where this draft says "check", the answer depends on current law and must be confirmed.
+The product owner adopted a starting draft on 20 December 2026. This implementation review accompanies privacy notice version 2026-12-29. Public launch remains pending operator decisions and qualified review for the intended market, initially Australia. This document describes the software and open decisions. It does not establish legal compliance.
 
-## What this document decides, in plain words
-Before strangers can sign up, a product has to decide who may use it, what it asks them to agree to, what it keeps about them and for how long, how they get it back or delete it, and what happens if something goes wrong. That is what BRD item OD-05 calls the "authentication, age/consent, privacy and retention policy".
+## Registration and consent
 
-## 1. Who can sign up
-| Decision | Detail |
+Lumen is designed for individual learners. Registration requires confirmation that the learner is 13 or older and has read the notice. The server records the version and time. It relies on self-report and has no parental-consent process. The notice suggests reading it with a parent or guardian for ages 13 to 17.
+
+The version in `server/app.js` applies to new registrations. Existing accounts retain their original records. There is no automatic re-acceptance prompt. The original draft called for renewed confirmation after material changes. Before public launch, decide how to notify existing learners and collect any required new confirmation. Never backfill a version as accepted without the learner's action.
+
+## Data and access
+
+- Account data includes name, email, password hash, registration confirmation and session records. Sessions expire after 30 days. Signing out ends the current session. A password change replaces the current session and revokes the others. Expiration alone does not guarantee immediate deletion of the database row.
+- Learner records include subjects, notes, reviews, assessments, tasks, calendar entries, activity, uploaded documents and images, extracted text, journal entries, settings and rewards. Activity informs study recommendations and estimates. Optional check-in answers and time are stored with the profile. The learner can edit or clear the check-in. It does not count toward grades or rewards.
+- The app separates learner accounts. Administrators can see account details, counts and storage use, reset passwords, disable accounts and delete learner accounts. Infrastructure access to files, databases and backups is a separate privilege. Limit and review both kinds of access.
+- The server uses request addresses for rate limiting. The hosting service may process request metadata and logs. Review log access, redaction and retention, especially for calendar URLs. Browser storage can retain timer details, reminders, game progress and preferences on shared devices.
+- A calendar subscription is optional. Anyone holding the secret URL can see event and deadline titles, subject names, dates and times. Replacing or disabling the URL stops future access through the old URL. A subscribing service may retain copies.
+- AI is off by default. Study recommendations use application logic. A configured administrator connection test sends a fixed message to the selected provider when enabled. Review any change to external processing before enabling it.
+
+## Storage and retention
+
+| Area | Current behaviour |
 |---|---|
-| Launch market | Australia first. Other countries only after this policy is reviewed for them. |
-| Minimum age | **13.** At sign-up the learner confirms they are 13 or older. Lumen v1 has no parental-consent flow, so it does not accept under-13s. |
-| Learners aged 13 to 17 | Allowed. The sign-up screen and privacy notice suggest telling a parent or guardian, and say plainly what is stored. *Check:* whether the launch market's rules for children's data (for example any children's privacy code in force at launch) require more, such as parental consent or stricter defaults. |
-| Accounts | Individual learners only (BRD OD-03). No school or teacher accounts, and no sharing between users. |
+| Server disk | SQLite, documents and images live on the machine running Lumen. A temporary filesystem can lose data on restart or replacement. |
+| Private Vercel Blob | The server works on a temporary database copy, publishes a compressed snapshot and stores referenced uploads as separate private objects. The live snapshot alone is insufficient for recovery of uploads. |
+| Account lifetime | No automatic deletion for inactivity. The operator must decide and publish a retention policy for the installation. |
+| Trash | Supported deleted items have a 30-day recovery window. Cleanup runs when the trash is listed and at local startup. Expired rows may remain until cleanup. |
+| Learner deletion | The live database deletion cascades through linked records. File removal is best effort. In Blob mode cleanup follows successful snapshot publication. Check for failed cleanup or unreferenced uploads. Deletion does not erase downloaded files, browser storage, calendar copies or backups. |
+| Local backups | The original draft proposed 30 days. Running `npm run backup -- --prune-days 30` prunes eligible older backup folders after a successful local backup. Scheduling, monitoring, and pruning copies elsewhere require separate setup. |
+| Hosted copies | Local backup commands do not cover Blob. Confirm the host's retention, any other copies, storage locations and recovery procedures before promising a deletion deadline. |
 
-## 2. What the learner agrees to
-At sign-up the learner ticks one box: *"I am 13 or older and I have read the privacy notice."* The server refuses sign-up without it and records **which version** of the notice was accepted and **when**. If the notice changes materially, the version changes and learners are asked again (re-acceptance flow: to build when the notice first changes).
+## Learner controls
 
-## 3. What Lumen stores (and does not)
-- **Stored:** name, email, a salted password hash (never the password), the learner's own study records (subjects, topics, notes, flashcards and reviews, questions and attempts, marks, tasks and calendar, focus sessions, journal, mistakes, uploaded files and their extracted text), settings, progression (XP, quests, badges), the optional wellbeing check-in answers, and login sessions.
-- **Not collected:** date of birth, address, phone number, payment details, location, device fingerprints, advertising identifiers.
-- **Not shared:** no third parties, no advertising, no analytics trackers, no external scripts or fonts, and **no AI services** (the AI features were removed; the dormant AI layer makes no calls). Nothing is sold.
-- **The wellbeing check-in** is optional, private to the learner, never used for grades or progression, and can be cleared at any time. It is not a medical or psychological assessment.
+In Personalisation, open Your data. **Export my data** produces JSON containing selected account details and learner records, potentially including journal entries, check-ins, extracted text and trash. It excludes password hashes, sessions, browser-only state and original file contents. Download original documents separately in the Resource Library. The export is not a restorable server backup.
 
-## 4. How long it is kept
-| Data | Retention |
-|---|---|
-| Account and study records | While the account exists. |
-| Deleted account | Removed immediately from the live database, with every uploaded file. (Already built and tested.) |
-| Backups | Kept for **30 days**, then deleted automatically (`npm run backup -- --prune-days 30`). A deleted account can therefore survive in backups for up to 30 days; the privacy notice says so. |
-| Login sessions | 30 days, or until sign-out; changing the password signs out every other session. |
-| Inactive accounts | Not deleted automatically in v1 (there is no email system to warn people first). *Revisit* before launch. |
+Use the relevant editing controls for corrections where available. **Delete account** requires a password and typing DELETE. Administrator accounts cannot use this self-service action. The operator still needs a contact route for complaints, corrections outside the app, inaccessible accounts and deletion requests.
 
-## 5. The learner's rights, and how they use them
-| Right | How |
-|---|---|
-| See and download their data | Personalisation > Your data > Export my data (a complete JSON file). Built and tested. |
-| Correct it | Everything is editable in the app. |
-| Delete it | Personalisation > Your data > Delete account (password and confirmation required). Built and tested. |
-| Ask a question or complain | A contact address must be published in the privacy notice before launch. **To fill in:** the operator's name and contact email. |
+## Incident preparation
 
-## 6. Security baseline (already built)
-Hashed passwords (scrypt), HttpOnly SameSite session cookies (Secure in production), CSRF protection on every change, per-account and per-address login limits, a strict Content Security Policy, upload type and size checks with zip-bomb protection, strict per-account data isolation (tested), and verified backups. An independent security review found no cross-account data access, injection or cross-site scripting; the issues it did find are fixed.
+Before launch, name a responder, establish a reporting channel and rehearse containment, investigation and recovery. For a suspected incident, restrict access, preserve relevant evidence securely, assess the affected data and accounts and obtain qualified advice on notification obligations and timing. Rotate affected credentials and revoke compromised sessions or feed links. Verify restored data and reconcile deletions before reopening access.
 
-## 7. If something goes wrong (breach response)
-1. Contain: take the service offline or revoke sessions (`DELETE FROM sessions`), and rotate any server secrets.
-2. Assess within 72 hours: what data, whose, how.
-3. Notify affected learners, and the regulator where the law requires it. *Check:* the notification rules in the launch market (Australia has a notifiable data breaches scheme).
-4. Restore from a verified backup if data was damaged (`npm run restore`, drill documented in the README).
+## Before public launch
 
-## 8. What the app enforces (built with this policy)
-- Sign-up requires the age and privacy confirmation; the accepted version and time are stored.
-- A plain-language privacy notice at `/privacy.html`, linked from sign-up and from Personalisation.
-- Backup pruning after 30 days.
-
-## Before public launch (checklist)
-- [ ] Legal review of this policy and the privacy notice for the launch market.
-- [ ] Fill in the operator name and contact email in the privacy notice.
-- [ ] Confirm the minimum age and any extra rules for 13 to 17 year olds.
-- [ ] Decide on inactive-account deletion.
-- [ ] Run production over HTTPS (Secure cookies), schedule the backup cron with pruning, and test a restore.
+- [ ] Publish the actual operator name and monitored contact email in the notice. Preflight flags the placeholder. The check does not verify that an address works.
+- [ ] Obtain qualified review of the intended market, age threshold, parental involvement, registration, notice changes, processing, retention and incident response.
+- [ ] Document the installation's providers, storage locations, logs, backup schedule, deletion process and inactive-account decisions in the notice.
+- [ ] Confirm HTTPS, proxy configuration, secure cookies, account isolation, administrator access and rate limits in the deployed environment.
+- [ ] Test backup and recovery for the actual storage mode, including uploads. Verify cleanup after deletion and decide who handles failures.
+- [ ] Check that sign-up, Personalisation, exports and the public notice describe the same behaviour.

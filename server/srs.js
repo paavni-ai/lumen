@@ -1,6 +1,6 @@
 // Spaced repetition (SM-2 variant). Ratings: 0 again, 1 hard, 2 good, 3 easy.
 const { addDays } = require('./twin');
-function schedule(card, rating, todayStr) {
+function schedule(card, rating, todayStr, exam) {
   let { ease, interval_days: iv, reps, lapses } = card;
   if (rating === 0) { reps = 0; lapses += 1; ease = Math.max(1.3, ease - 0.2); iv = 0; }
   else {
@@ -10,6 +10,9 @@ function schedule(card, rating, todayStr) {
     reps += 1;
   }
   iv = Math.round(iv * 10) / 10;
-  return { ease, interval_days: iv, reps, lapses, due_at: addDays(todayStr, Math.round(iv)) };
+  // Optional last pre-exam pass. Keep the learned interval for future scheduling.
+  const normal = addDays(todayStr, Math.round(iv));
+  const before = exam && exam > addDays(todayStr, 1) && normal >= exam ? addDays(exam, -1) : null;
+  return { ease, interval_days: iv, reps, lapses, due_at: before || normal };
 }
 module.exports = { schedule };

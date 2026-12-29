@@ -64,7 +64,7 @@ module.exports = function mount(api, H) {
     if ('topic_id' in b) { if (b.topic_id) { const t = get('SELECT * FROM topics WHERE id=? AND user_id=?', Number(b.topic_id), req.user.id); if (!t || t.subject_id !== subject_id) return bad(res, 'Choose a topic from the same subject.', 404); topic_id = t.id; } else topic_id = null; }
     tx(() => {
       run('UPDATE documents SET title=?, tags=?, folder_id=?, subject_id=?, topic_id=? WHERE id=?', title, JSON.stringify(tags), folder_id, subject_id, topic_id, d.id);
-      if (subject_id !== d.subject_id) { run('UPDATE chunks SET subject_id=? WHERE document_id=?', subject_id, d.id); run('UPDATE concepts SET subject_id=?, topic_id=NULL WHERE document_id=?', subject_id, d.id); }
+      if (subject_id !== d.subject_id) { run('UPDATE routine_steps SET subject_id=? WHERE document_id=? AND user_id=?',subject_id,d.id,req.user.id); run('UPDATE study_queue SET subject_id=?,revision=revision+1 WHERE document_id=? AND user_id=?',subject_id,d.id,req.user.id); run('UPDATE chunks SET subject_id=? WHERE document_id=?', subject_id, d.id); run('UPDATE concepts SET subject_id=?, topic_id=NULL WHERE document_id=?', subject_id, d.id); }
     });
     // First time a resource is organised (topic or folder) earns the one-off milestone.
     let game = null; if ((topic_id || folder_id) && !get("SELECT 1 AS x FROM xp_ledger WHERE user_id=? AND event_key='resource:first'", req.user.id)) game = G.award(req.user.id, 'resource_first', { key: 'resource:first', src: 'document', id: d.id, subject_id, tz: req.tz });

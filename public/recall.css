@@ -1,0 +1,56 @@
+.rl-guest { max-width: 54rem; margin: auto; padding: clamp(.75rem,3vw,2rem) clamp(.75rem,3vw,2rem) 5rem }
+.rl-guest > a { margin-bottom: .8rem }
+.recall-lab { overflow-wrap: anywhere; line-height: 1.5 }
+.recall-lab :is(.row,.stack) > * { min-width: 0; max-width: 100% }
+.rl-banner {
+  display: flex; align-items: center; flex-wrap: wrap; justify-content: space-between;
+  padding: clamp(1rem,3vw,2rem); gap: .75rem; border-radius: var(--radius);
+  background: radial-gradient(ellipse at top right,var(--mint),transparent 75%),var(--accent-soft);
+}
+.rl-banner :is(h1,h2) { font-size: clamp(1.85rem,4vw,2.45rem); margin-top: .25rem }
+.rl-step,.rl-clock { font-size:.92rem; background:var(--surface); border-radius:2rem; padding:.4rem .85rem; font-weight:650 }
+.rl-clock { background:var(--accent-soft); font-variant-numeric:tabular-nums }
+.rl-guest .recall-lab,.recall-lab .stack { gap:1rem }
+.recall-lab textarea { resize:vertical; line-height:1.6; scroll-margin-top:12rem }
+.rl-editor textarea { padding:1rem; min-height:10rem }
+.rl-editor > :is(div,p):empty { display:none }
+.rl-editor select { flex:1 1 13rem }
+.rl-list { border:1px solid var(--line); background:var(--surface); border-radius:1rem; overflow:auto; max-height:45vh }
+.rl-item { display:flex; gap:1rem; padding:.8rem 1rem; align-items:baseline }
+.rl-item + .rl-item { border-top:1px solid var(--line) }
+label.rl-item { cursor:pointer }
+label.rl-item:has(:checked) { background:color-mix(in srgb,var(--accent-soft) 45%,var(--surface)) }
+.rl-item b { display:block }
+.recall-lab input[type=checkbox] { width:1.1rem; height:1.1rem; flex:none; accent-color:var(--accent) }
+.recall-lab .check { display:flex; align-items:center; gap:.5rem; cursor:pointer }
+.rl-sticky { position:sticky; top:.5rem; z-index:2 }
+.rl-sticky progress { width:100%; height:.65rem; accent-color:var(--accent) }
+.rl-sticky h3 { margin-right:auto }
+.rl-answers .f { font-size:1rem; font-weight:600 }
+.rl-answers textarea { font-weight:400 }
+.recall-lab h3:focus { outline:none }
+@media (max-width:900px) {
+  .rl-sticky { top:4rem }
+  .recall-lab .card { padding:1rem }
+  .recall-lab .btn { white-space:normal }
+  .rl-sticky .row { gap:.4rem; font-size:.83rem }
+}
+.rl-choices { min-width:0; border:0; padding:0; margin:0 }
+.rl-choices legend { font-weight:650; margin-bottom:.6rem }
+.rl-choices .check { padding:.6rem; border:1px solid var(--line); border-radius:.75rem; margin-bottom:.35rem }
+.rl-choices .check:has(:checked) { background:var(--accent-soft); border-color:var(--accent) }
+.rl-choices input { flex:none; width:1rem; height:1rem; accent-color:var(--accent) }
+.rl-paper .pentry { margin-top:1.2em }
+.rl-line { height:1.9em; border-bottom:1px solid var(--p-line) }
+.rl-key { margin-top:2em; break-before:page }
+.rl-worksheet select { width:auto }
+@media print {
+  :is(.view,.rl-guest,.recall-lab,.rl-stage):has(.rl-worksheet) { display:block!important; padding:0!important; margin:0; max-width:none }
+  :is(.view,.rl-guest,.recall-lab):has(.rl-worksheet) > :not(.recall-lab,.rl-stage) { display:none!important }
+}
+.recall-lab .rl-hide { display:none }
+.rl-mark { border-radius:1rem; padding:.15rem .65rem; background:var(--surface2); font-size:.87rem }
+.rl-result:has(:checked) .rl-mark { background:var(--mint) }
+.recall-lab input[hidden] { display:none }
+.rl-answers :is(input,textarea) { scroll-margin-top:13rem }
+.rl-editor [role=status] { scroll-margin-top:6rem }

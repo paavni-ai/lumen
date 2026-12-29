@@ -85,7 +85,7 @@ function client(base) {
     const ct = r.headers.get('content-type') || '';
     return { status: r.status, body: ct.includes('json') ? await r.json() : await r.text(), headers: r.headers };
   }
-  return { request: (m, u, b) => call(m, u, b), get: (u) => call('GET', u), post: (u, b) => call('POST', u, b), put: (u, b) => call('PUT', u, b), del: (u) => call('DELETE', u),
+  return { request: (m, u, b) => call(m, u, b), get: (u, headers) => call('GET', u, undefined, headers), post: (u, b) => call('POST', u, b), put: (u, b) => call('PUT', u, b), del: (u) => call('DELETE', u),
     upload: (u, files) => { const fd = new FormData(); for (const [name, data, type] of files) fd.append('files', new Blob([data], { type }), name); return call('POST', u, fd); },
     clearCookie: () => (cookie = '') };
 }

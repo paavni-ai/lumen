@@ -6,6 +6,7 @@ WORKDIR /app
 COPY package.json package-lock.json ./
 RUN npm ci --omit=dev --no-audit --no-fund
 COPY server ./server
+COPY docs/exam-practice/*.csv ./docs/exam-practice/
 COPY public ./public
 COPY scripts ./scripts
 RUN mkdir -p /data && chown -R node:node /data /app

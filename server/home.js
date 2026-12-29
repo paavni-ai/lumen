@@ -56,17 +56,32 @@ module.exports = function mount(api, H) {
       { key: 'focus', label: 'Complete a focus session', done: counts.sessions > 0, link: '#/focus' },
     ];
     // Recommended next action: the most useful real thing to do now.
+    const suggestion = !overdue.length && !activeAttempt && !pendingMark && counts.subjects
+      ? require('./revision').daily(uid, subjects, tz) : null;
     let next;
     if (!counts.subjects) next = { text: 'Add your first subject to set up your academic space.', link: '#/academics', cta: 'Add a subject' };
     else if (overdue.length) next = { text: overdue.length + ' task' + (overdue.length === 1 ? ' is' : 's are') + ' past due. Start with "' + overdue[0].title + '".', link: '#/planner', cta: 'Open planner' };
     else if (activeAttempt) next = { text: 'You have an attempt in progress: ' + activeAttempt.name + '.', link: '#/exams/attempt/' + activeAttempt.id, cta: 'Continue attempt' };
     else if (pendingMark) next = { text: 'Mark your written answers for ' + pendingMark.name + ' to see your result.', link: '#/exams/attempt/' + pendingMark.id, cta: 'Mark answers' };
+    else if (suggestion) next = suggestion;
     else if (dueTotal) next = { text: dueTotal + ' flashcard' + (dueTotal === 1 ? ' is' : 's are') + ' due for review.', link: '#/studio/cards', cta: 'Review cards' };
     else if (exams.length && exams[0].days <= 14) next = { text: exams[0].title + ' is in ' + exams[0].days + ' day' + (exams[0].days === 1 ? '' : 's') + '. Take a timed practice attempt.', link: '#/exams', cta: 'Open Exam Centre' };
     else if (steps.some((s) => !s.done)) { const s = steps.find((x) => !x.done); next = { text: s.label + '.', link: s.link, cta: 'Start' }; }
     else next = { text: 'Nothing is urgent. A short focus session keeps your momentum.', link: '#/focus', cta: 'Start focusing' };
+    // Use the learner's local week, including UTC boundary days.
+    const since = new Date(Date.parse(ws) + tz * 60000).toISOString().slice(0, 19).replace('T', ' ');
+    const recap = get(`SELECT COUNT(*) AS reviews, COUNT(DISTINCT ref_id) AS cards,
+      COUNT(CASE WHEN confidence=5 AND awarded<max THEN 1 END) AS blindSpots
+      FROM evidence WHERE user_id=? AND source='flashcard' AND at>=?`, uid, since);
+    recap.recovered = get('SELECT COUNT(*) n FROM mistakes WHERE user_id=? AND resolved=1 AND resolved_at>=?', uid, since).n;
+    recap.papers = get("SELECT COUNT(*) n FROM attempts WHERE user_id=? AND state='final' AND final_at>=?", uid, since).n;
+    const practiceDue = all(`SELECT p.subject_id, s.name, COUNT(*) AS count
+      FROM practice_pairs p JOIN subjects s ON s.id=p.subject_id
+      WHERE p.user_id=? AND s.archived=0 AND p.followup IS NULL AND p.due_ms<=?
+      GROUP BY p.subject_id ORDER BY MIN(p.due_ms)`, uid, Date.now());
     res.json({
-      user: { name: req.user.name }, next, context: { programme, period }, subjects: srows, goals, onboarding: { steps, complete: steps.every((s) => s.done) }, counts,
+      practiceDue,
+      recap, user: { name: req.user.name }, next, context: { programme, period }, subjects: srows, goals, onboarding: { steps, complete: steps.every((s) => s.done) }, counts,
       agenda: { today: t, tasks: tasksToday, events: evs.filter((e) => e.day === t), overdue, upcoming, upcomingEvents: evs.filter((e) => e.day > t).slice(0, 6), exams },
       study: { week: weekDays, weekMinutes: weekMin, weeklyGoalMin: gp.weekly_goal_min, dueCards: dueTotal, newCards: newTotal, openMistakes: get('SELECT COUNT(*) AS n FROM mistakes WHERE user_id=? AND resolved=0', uid).n },
       game: { visible: gp.enabled, xp: game.xp, level: game.level, streak: game.streak, todayXp: game.todayXp, quests: game.quests.filter((q) => q.state === 'active').slice(0, 3), suggestions: game.suggestions.filter((x) => x.available).slice(0, 3), unseen: game.unseen, prefs: gp, equipped: game.rewards.filter((r) => r.equipped).map((r) => ({ key: r.key, type: r.type, glyph: r.glyph, css: r.css, name: r.name })) },

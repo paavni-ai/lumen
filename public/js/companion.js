@@ -75,10 +75,22 @@ function setMood(mood, ms) {
   setClass(mood);
   if (ms) moodTimer = setTimeout(() => setClass(baseMood), reducedMotion() ? Math.min(ms, 1500) : ms);
 }
+// The top bar can move Lumi left as controls appear. Clamp the speech box to the viewport.
+export function positionSpeech() {
+  if (!root?.isConnected || !root.classList.contains('mini')) return;
+  const bubble = root.querySelector('.comp-say.show');
+  if (!bubble) return;
+  const rect = root.getBoundingClientRect();
+  const width = bubble.offsetWidth;
+  const center = rect.left + rect.width / 2;
+  const left = Math.max(10, Math.min(center - width / 2, document.documentElement.clientWidth - width - 10));
+  bubble.style.setProperty('--speech-left', (left - rect.left) + 'px');
+  bubble.style.setProperty('--speech-arrow', (center - left - 8) + 'px');
+}
 function say(text, ms = 4000) {
   if (!root || prefs().quiet) return;
   const b = root.querySelector('.comp-say');
-  b.textContent = text; b.classList.add('show');
+  b.textContent = text; b.classList.add('show'); positionSpeech();
   clearTimeout(bubbleTimer); bubbleTimer = setTimeout(() => b.classList.remove('show'), ms);
 }
 const pick = (arr) => arr[(said++) % arr.length];
@@ -99,6 +111,7 @@ export function companionNode() {
   bubble.setAttribute('aria-hidden', 'true');   // decorative chatter; rewards are already announced by the celebration toast
   root = document.createElement('div'); root.className = 'companion';
   root.append(btn, bubble);
+  window.addEventListener('resize', positionSpeech);
   btn.addEventListener('click', () => { setMood('happy', 2200); say(pick(['Hi hi!', 'You are doing great.', 'Want a quiz? Try Play!', 'Remember to stretch!'])); });
   window.addEventListener('lumen:reward', (e) => react(e.detail || {}));
   window.addEventListener('lumen:cheer', () => { if (!prefs().quiet) setMood('happy', 1200); });   // e.g. a right quiz answer: a smile, no speech
@@ -141,7 +154,8 @@ export const WARDROBE = [
 ];
 export function dressLumi(svg, level) {
   const body = svg && svg.querySelector('.l-body'); if (!body) return;
-  body.querySelectorAll('.acc-wrap').forEach((n) => n.remove());
+  body.querySelectorAll('.acc-wrap, .acc-glow').forEach((n) => n.remove());
+  svg.querySelector('.l-ahoge')?.removeAttribute('opacity');
   const lv = Number(level) || 1;
   const wear = WARDROBE.filter((w) => lv >= w.level);
   if (!wear.length) return;

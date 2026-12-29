@@ -1,0 +1,32 @@
+const { run } = require('./e2e_lib');
+
+run('session-mock', async t => {
+  const page = await t.page({ width: 390, height: 844 });
+  await t.signup(page, 'retry@example.com');
+  const post = async (url, data) => (await t.api(page, 'POST', url, data)).body;
+  const sid = (await post('/api/subjects', { name: 'Reading' })).subject.id;
+  const at = (await post('/api/subjects/' + sid + '/attempts', { mock: { pack: 'english', count: 1 } })).attempt;
+  const q = at.questions[0];
+  await post('/api/attempts/' + at.id + '/submit', { answers: { [q.id]: 'My interpretation' } });
+  await post('/api/attempts/' + at.id + '/mark', { question_id: q.id, points: [true, false] });
+  await post('/api/session/today', { minutes: 5 });
+  await page.reload();
+  await t.go(page, 'session', '.session-step');
+  await page.getByRole('link', { name: 'Retry one question' }).click({ timeout: 5000 });
+  await page.waitForSelector('.mock-builder', { timeout: 5000 });
+  t.eq(await page.getByLabel('Mock pack').inputValue(), 'english', 'original mock pack selected');
+  t.eq(await page.getByLabel('Priority topic').inputValue(), q.topic, 'partial mark topic selected');
+  t.eq(await page.getByLabel('Question count').inputValue(), '1', 'retry fits a single question');
+  page.setDefaultTimeout(6500);
+  await page.getByRole('button', { name: 'Start mock' }).click();
+  await page.getByLabel('Your answer', { exact: true }).fill('Evidence from the text.');
+  await page.getByRole('button', { name: 'Submit', exact: true }).click();
+  await page.waitForSelector('.mock-points');
+  t.eq((await t.api(page, 'GET', '/api/session/today')).body.complete, false, 'Pending marking keeps the session open');
+  await page.locator('.mock-points input').first().check();
+  await page.getByRole('button', { name: 'Save mark' }).click();
+  await page.getByRole('link', { name: 'Return to today’s session' }).click();
+  await page.getByText('Session complete!', { exact: true }).waitFor();
+  t.eq(await page.getByRole('link', { name: 'Retry one question' }).count(), 0, 'Finished retry completes the original session step');
+  t.eq(t.errors(page), [], 'no browser errors');
+});

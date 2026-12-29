@@ -1,0 +1,32 @@
+const { run } = require('./e2e_lib');
+
+run('mock-modes', async t => {
+  const page = await t.page({width:360,height:800});
+  await t.signup(page,'modes@example.com');
+  const sid = (await t.api(page,'POST','/api/subjects',{name:'English'})).body.subject.id;
+  await page.reload();
+  page.setDefaultTimeout(8000);
+  const open = () => t.go(page,'exams/mock?subject='+sid,'.mock-builder');
+  await open();
+  const style = page.getByLabel('Practice style');
+  const topic = page.getByLabel('Priority topic');
+  const start = () => page.getByRole('button',{name:'Start mock'}).click();
+  await topic.selectOption('Tone');
+  await style.selectOption('fresh');
+  t.check(await page.getByLabel('Question count').evaluate(el=>!el.validity.valid),'Insufficient capacity blocks fresh set');
+  await page.getByRole('button',{name:'Use 2 questions on this topic'}).click();
+  t.eq(await page.getByLabel('Question count').inputValue(),'2','Fit count to passage supply');
+  await start();
+  await page.waitForSelector('.qhead');
+  t.check((await page.locator('.qhead').innerText()).includes('Tone'),'Guided fresh practice shows topic');
+  await open();
+  await topic.selectOption('Tone');
+  await style.selectOption('fresh');
+  t.check((await page.locator('.mock-preview').innerText()).includes('No unused sources'),'Both passages reserved');
+  await style.selectOption('mixed');
+  t.check(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),'Fits small phone');
+  await start();
+  await page.waitForSelector('.qhead');
+  t.check(!(await page.locator('.qhead').innerText()).includes('Tone'),'Mixed practice hides topic');
+  t.eq(t.errors(page),[],'No browser errors');
+});

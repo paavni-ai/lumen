@@ -8,6 +8,80 @@ run('study', async (t) => {
   const plus = (n) => { const d = new Date(); d.setDate(d.getDate() + n); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); };
   void today; void plus;
 
+  {
+    const page = await t.page();
+    await t.signup(page, 'mistake-coach@example.com', { onboarded: true });
+    const sid = (await API(page, 'POST', '/api/subjects', { name: 'Maths' })).body.subject.id;
+    const base = '/api/subjects/' + sid;
+    await API(page, 'POST', base + '/mistakes', { question: 'Radius from diameter?', correct_answer: 'Divide by two', topic: 'Circles' });
+    await API(page, 'POST', base + '/flashcards', { front: 'Diameter from radius?', back: 'Double it', topic: 'circles' });
+    await page.reload();  // refresh the subject list after API setup
+    await t.go(page, 'studio/mistakes');
+    const click = name => page.getByRole('button', { name, exact: true }).click();
+    await click('Analyse and practise');
+    const dialog = page.getByRole('dialog');
+    for (const [route, choice, expected] of [
+      [null, 'I answered a different question', 'misread'],
+      ['I couldn’t get started', 'I couldn’t explain the idea', 'concept'],
+      ['I got stuck during the working', 'My calculation was off', 'calculation'],
+      ['I couldn’t get started', 'I knew the rules but couldn’t choose one', 'application'],
+    ]) {
+      if (route) await click(route);
+      await click(choice);
+      t.eq(await dialog.locator('select').inputValue(), expected, 'Mistake analysis suggests ' + expected);
+      await dialog.getByRole('button', { name: 'Back', exact: true }).click();
+    }
+    await click('I couldn’t get started');
+    await click('I knew the idea but forgot a fact');
+    t.eq(await dialog.locator('select').inputValue(), 'recall', 'Mistake analysis suggests recall');
+    await click('Save and practise');
+    await dialog.locator('textarea').first().fill('Half the diameter');
+    t.check(!(await dialog.innerText()).includes('Divide by two'), 'Correction stays hidden during recall');
+    await click('Compare with correction');
+    await click('Try another card on this topic');
+    await dialog.getByText('Diameter from radius?').waitFor();
+    await click('I recalled it independently');
+    await dialog.waitFor({ state: 'hidden' });
+    const m = (await API(page, 'GET', '/api/mistakes?type=recall')).body.mistakes[0];
+    t.check(m.streak === 1 && !m.resolved && !m.student_answer, 'Confirmed cause persists, scratch work stays private and first review counts once');
+    await page.close();
+  }
+
+  // A new learner can practise a short round without stepping through every setup page.
+  {
+    const page = await t.page();
+    await t.signup(page, 'quickstart@example.com', { onboarded: false });
+    await page.locator('.wizard details summary').click();
+    await page.fill('[aria-label="First subject"]', 'Geography');
+    await page.getByRole('button', { name: 'Start studying', exact: true }).click();
+    await page.waitForURL(/studio\/cards\?subject=/);
+    const sid = new URLSearchParams(new URL(page.url()).hash.split('?')[1]).get('subject');
+    for (let i = 0; i < 6; i++) {
+      await API(page, 'POST', '/api/subjects/' + sid + '/flashcards',
+        { front: 'Question ' + i, back: 'Step one\nStep ' + i, topic: i % 2 ? 'A' : 'B' });
+    }
+    await page.reload();
+    await page.getByRole('button', { name: 'Teach Lumi' }).click();
+    await page.getByRole('button', { name: 'Compare my explanation' }).click();
+    t.check((await t.text(page)).includes('Step one'), 'PRACTICE self-check shows the reference answer');
+    await page.getByRole('button', { name: 'End practice' }).click();
+    await page.getByRole('button', { name: 'Recall challenge' }).click();
+    await page.getByRole('button', { name: 'Check recall' }).click();
+    await page.getByRole('button', { name: 'Try again later' }).click();
+    await page.getByRole('button', { name: 'End challenge' }).click();
+    await t.go(page, 'session', '.session-start');
+    await page.getByRole('button', { name: '5 min', exact: true }).click();
+    await page.locator('.session-step a').first().click();
+    await page.getByRole('button', { name: 'Certain', exact: true }).click();
+    await page.locator('.fc').click();
+    await page.locator('.rate.good').click();
+    await page.waitForFunction(() => document.querySelector('.study')?.textContent.includes('Card 2 of 6'));
+    await page.getByRole('button', { name: 'End session' }).click();
+    await page.waitForSelector('.session-step');
+    t.check((await t.text(page, '.session-step')).includes('5 cards left'), 'PRACTICE returning to plan retains progress');
+    t.eq(t.errors(page), [], 'PRACTICE no browser errors');
+  }
+
   // ---------------------------------------------------------------- Typed answers and fill-in-the-blank cards
   {
     const page = await t.page(); await t.signup(page, 'typed@example.com');

@@ -1,5 +1,5 @@
 import { h, icon, api, S, pageHead, section, badge, toast, act, field, seg, formModal, niceDay, todayStr, addDays } from '../kit.js';
-import { applyTheme, go } from '../state.js';
+import { applyTheme, go, clearStudyTab } from '../state.js';
 import { refreshGame, G } from '../game.js';
 import { educationFields, examFields, prefsFields } from './forms.js';
 import { THEMES } from '../curricula.js';
@@ -35,7 +35,7 @@ function deleteAccount() {
   formModal('Delete your account', [
     { key: 'password', label: 'Your password', type: 'password', required: true },
     { key: 'confirm', label: 'Type DELETE to confirm', type: 'text', required: true },
-  ], async (v) => { await api.del('/api/account', { password: v.password, confirm: v.confirm }); toast('Account deleted.'); setTimeout(() => { location.hash = '#/login'; location.reload(); }, 600); },
+  ], async (v) => { await api.del('/api/account', { password: v.password, confirm: v.confirm }); clearStudyTab(); toast('Account deleted.'); setTimeout(() => { location.hash = '#/login'; location.reload(); }, 600); },
   { submit: 'Delete everything', danger: true, note: 'This permanently deletes your profile, notes, cards, tasks, attempts, uploaded files and progress. It cannot be undone. Export your data first if you want a copy.' });
 }
 

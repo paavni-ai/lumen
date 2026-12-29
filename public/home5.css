@@ -1,0 +1,157 @@
+/* Home · use the active theme and keep all styles inside the signed-in dashboard. */
+.lumen-home .h5-release {
+  display:flex; align-items:center; flex-wrap:wrap; gap:.4rem 1rem; margin-bottom:.9rem;
+}
+.lumen-home .hero2 .h5-release .home-date {
+  margin:0; line-height:1.4; font-size:.88rem; letter-spacing:0; color:var(--ink);
+}
+.lumen-home .h5-release a {
+  display:inline-flex; align-items:center; gap:.45rem; padding:.32rem .65rem;
+  font-size:.81rem; font-weight:700; background:var(--surface); border-radius:1rem;
+  text-decoration:none; color:var(--accent-deep);
+}
+.lumen-home .h5-release a:hover {text-decoration:underline}
+.lumen-home .h5-dash {
+  container: home-dashboard / inline-size; scroll-margin-top:5rem; min-width:0;
+  padding:clamp(.85rem,2vw,1.45rem); overflow-wrap:anywhere;
+  --h5-soft:color-mix(in srgb,var(--accent-soft) 65%,var(--surface));
+  --h5-mint:color-mix(in srgb,var(--mint) 48%,var(--surface));
+}
+.lumen-home .h5-dash :is(button,select,a,summary) {font-weight:600}
+.lumen-home .h5-dash :is(button,select,a,div) {min-width:0}
+.lumen-home .h5-dash [hidden] {display:none}
+.lumen-home .h5-dash :focus-visible {outline:3px solid var(--accent-deep); outline-offset:2px}
+.lumen-home .h5-dash button {cursor:pointer}
+.lumen-home .h5-tools {
+  display:flex; align-items:center; gap:.65rem; flex-wrap:wrap; font-size:.88rem;
+}
+.lumen-home .h5-tools nav {
+  display:grid; grid-template-columns:repeat(3, auto); flex:1 1 auto; gap:.5rem;
+}
+.lumen-home .h5-tools nav a {
+  position:relative; display:flex; justify-content:center; gap:.5rem; align-items:center;
+  min-height:2.9rem; padding:.5rem .75rem; text-align:center; line-height:1.3;
+  color:var(--ink); background:var(--h5-soft); text-decoration:none;
+  border-radius:.8rem; border:1px solid transparent;
+}
+.lumen-home .h5-tools nav a:nth-child(2) {background:var(--h5-mint)}
+.lumen-home .h5-tools nav a:nth-child(3) {background:color-mix(in srgb,var(--peach) 50%,var(--surface))}
+.lumen-home .h5-tools nav a:hover {border-color:var(--ink)}
+.lumen-home .h5-tools svg {flex:none}
+.lumen-home .h5-tools select {
+  flex:1 1 9.5rem; max-width:13rem; width:100%; min-height:2.9rem; border-radius:.8rem;
+  padding:.45rem .65rem; text-overflow:ellipsis; font-size:.88rem;
+}
+.lumen-home .h5-tools .btn {min-height:2.9rem; white-space:normal; padding:.55rem .75rem}
+.lumen-home .h5-panel {
+  display:grid; gap:1rem; margin-top:1.25rem; padding-top:1.15rem; border-top:1px solid var(--line);
+}
+.lumen-home .h5-heading {
+  display:flex; align-items:center; justify-content:space-between; gap:.65rem; flex-wrap:wrap;
+}
+.lumen-home .h5-heading h2 {font-size:clamp(1.45rem,3vw,1.8rem); letter-spacing:-.03em; margin:0 0 .2rem}
+.lumen-home .h5-caption {font-size:.83rem; color:var(--muted); line-height:1.5; margin:0}
+.lumen-home .h5-body {
+  display:grid; gap:1.2rem; grid-template-columns:minmax(0,1.9fr) minmax(0,1fr); align-items:start;
+}
+.lumen-home .h5-plot,.lumen-home .h5-summary {display:grid; gap:.75rem}
+.lumen-home .h5-metrics {
+  display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:.42rem;
+}
+.lumen-home .h5-metrics button {
+  display:grid; align-content:start; text-align:left; padding:.68rem .75rem; border-radius:.85rem;
+  font-size:.82rem; line-height:1.3; background:var(--surface); border:1px solid var(--line);
+}
+.lumen-home .h5-metrics button[aria-pressed=true] {
+  background:var(--h5-soft); border-color:var(--accent-deep); box-shadow:inset 0 0 0 1px var(--accent-deep);
+}
+.lumen-home .h5-metrics button b {display:block; font-size:1.33rem; letter-spacing:-.03em; margin:.2rem 0}
+.lumen-home .h5-metrics .h5-caption {font-weight:450; font-size:.77rem}
+.lumen-home .h5-bars {
+  display:grid; grid-template-columns:repeat(7,minmax(0,1fr)); gap:.35rem;
+  text-align:center; align-items:end;
+}
+.lumen-home .h5-bars button {
+  display:grid; gap:.38rem; justify-items:center; border:1px solid transparent;
+  background:transparent; border-radius:.68rem; padding:.45rem .1rem;
+  font:600 .77rem/1.25 var(--sans); font-variant-numeric:tabular-nums;
+}
+.lumen-home .h5-bars button[aria-pressed=true] {background:var(--h5-soft); border-color:var(--accent-deep)}
+.lumen-home :is(.h5-bars,.h5-metrics) button:hover {border-color:var(--accent-deep)}
+.lumen-home .h5-track {
+  display:flex; flex-direction:column; justify-content:flex-end;
+  width:min(1.45rem,70%); height:5rem; background:var(--surface2); border-radius:.38rem;
+}
+.lumen-home .h5-track i {display:block; background:var(--accent); border-radius:.38rem}
+.lumen-home .h5-bars [aria-pressed=true] i {background:var(--accent-deep)}
+.lumen-home .h5-day {
+  display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:.3rem 1rem;
+  padding:.7rem .9rem; background:var(--surface2); border-radius:.8rem; font-size:.86rem;
+}
+.lumen-home .h5-day a,.lumen-home .h5-topic a {
+  display:inline-flex; align-items:center; min-height:1.75rem; font-size:.86rem;
+}
+.lumen-home .h5-topic,.lumen-home .h5-badges {
+  display:grid; align-content:start; gap:.35rem; border-radius:1rem; padding:1rem; font-size:.9rem;
+}
+.lumen-home .h5-topic {background:var(--h5-soft)}
+.lumen-home .h5-topic > b {font-size:1.1rem}
+.lumen-home .h5-topic :is(.h5-caption,a),.lumen-home .h5-achievement .h5-caption {color:var(--ink)}
+.lumen-home .h5-badges {background:var(--h5-mint)}
+.lumen-home .h5-rank {display:flex; align-items:center; gap:.5rem; margin-bottom:.65rem}
+.lumen-home .h5-achievement progress {
+  display:block; width:100%; height:.75rem; accent-color:var(--accent-deep); margin:.2rem 0;
+}
+.lumen-home .h5-badges details summary {font-size:.85rem; text-decoration:underline; padding:.2rem 0}
+.lumen-home .h5-badges details ul {list-style:none; padding:0; display:grid; gap:.5rem; margin:0 0 .5rem}
+.lumen-home .h5-badges details li {
+  display:grid; gap:.2rem; padding:.6rem .75rem; border-radius:.65rem; background:var(--surface);
+}
+.lumen-home .h5-badges [data-complete=true] b::before {content:"✓ "; color:var(--good)}
+.lumen-home .h5-badges details > .h5-caption {color:var(--ink)}
+@container home-dashboard (max-width:53rem) {
+  .lumen-home .h5-tools nav {flex-basis:100%}
+  .lumen-home .h5-tools select {max-width:none}
+}
+@container home-dashboard (max-width:43rem) {
+  .lumen-home .h5-body {grid-template-columns:minmax(0,1fr)}
+  .lumen-home .h5-summary {grid-template-columns:repeat(auto-fit,minmax(min(15rem,100%),1fr))}
+  .lumen-home .h5-tools nav {grid-template-columns:repeat(3,minmax(0,1fr))}
+  .lumen-home .h5-tools nav a {flex-direction:column; font-size:.81rem; padding:.55rem .35rem}
+  .lumen-home .h5-heading .btn {min-height:2.6rem}
+  .lumen-home .h5-metrics button {padding:.58rem}
+}
+@container home-dashboard (max-width:28rem) {
+  .lumen-home .h5-metrics {grid-template-columns:repeat(2,minmax(0,1fr))}
+  .lumen-home .h5-metrics button {grid-template-columns:1fr auto; align-items:center; gap:.12rem .25rem}
+  .lumen-home .h5-metrics button b {font-size:1.1rem; margin:0; grid-column:1}
+  .lumen-home .h5-metrics button .h5-caption {grid-column:1/-1}
+  .lumen-home .h5-tools,.lumen-home .h5-tools nav {gap:.4rem}
+  .lumen-home .h5-tools select {flex:1 1 7.5rem; padding:.45rem .3rem}
+  .lumen-home .h5-tools .btn {font-size:.79rem; gap:.35rem; flex:1; padding:.4rem}
+  .lumen-home .h5-bars {gap:.2rem}
+  .lumen-home .h5-bars button {font-size:.71rem; padding:.45rem 0}
+}
+@container home-dashboard (max-width:19rem) {
+  .lumen-home .h5-tools nav {display:flex; flex-direction:column}
+  .lumen-home .h5-tools nav a {flex-direction:row; gap:.6rem; justify-content:start; padding:.4rem .65rem}
+  .lumen-home .h5-bars .h5-value {position:absolute; clip-path:inset(50%); width:1px; height:1px; overflow:hidden}
+}
+.lumen-home .h5-release .h5-short-date {display:none}
+.lumen-home .h5-bars [data-missing=true] .h5-track {
+  background:repeating-linear-gradient(135deg,var(--surface2) 0 5px,var(--line) 5px 7px);
+}
+@media(max-width:640px) {
+  .lumen-home .h5-release .h5-short-date {display:inline}
+  .lumen-home .h5-release .h5-long-date {display:none}
+  .lumen-home .h5-release {justify-content:space-between; gap:.3rem; margin-bottom:.6rem}
+  .lumen-home .h5-release a,.lumen-home .hero2 .h5-release .home-date {font-size:.79rem; gap:.35rem}
+  .lumen-home .hero2.has-scene {gap:12px}
+  .lumen-home .hero2 .nextact {gap:.5rem}
+  .lumen-home .hero2 .nextact .btn {flex:1 1 auto; padding:8px 12px}
+  .lumen-home .hero2 .nextact .grow {flex:2 1 9.5rem}
+  .lumen-home .hero2 .nextact .ico {display:none}
+}
+@media(max-width:360px) {
+  .lumen-home .h5-release svg {display:none}
+}

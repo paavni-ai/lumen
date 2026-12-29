@@ -181,16 +181,24 @@ module.exports = function mount(api, H) {
     const items = [];
     const subs = Object.fromEntries(all('SELECT id, name, color FROM subjects WHERE user_id=?', uid).map((s) => [s.id, s]));
     const sj = (id) => (id && subs[id] ? { subject_id: id, subject: subs[id].name, color: subs[id].color } : { subject_id: null });
-    for (const e of all('SELECT * FROM events WHERE user_id=?', uid)) {
-      const skips = all('SELECT day FROM event_skips WHERE event_id=?', e.id).map((r) => r.day);
-      for (const day of occurrences(e, from, to, skips)) items.push({ type: 'event', kind: e.kind, id: e.id, title: e.title, day, start: e.start_time, end: e.end_time, recurring: !!e.rrule, planned_min: e.start_time && e.end_time ? mins(e.end_time) - mins(e.start_time) : null, ...sj(e.subject_id) });
+    // Fetch exceptions once per date range, including when a series spans years.
+    const skipped = new Map();
+    for (const r of all(`SELECT s.event_id, s.day FROM event_skips s JOIN events e ON e.id=s.event_id
+      WHERE e.user_id=? AND s.day BETWEEN ? AND ?`, uid, from, to)) {
+      if (!skipped.has(r.event_id)) skipped.set(r.event_id, []);
+      skipped.get(r.event_id).push(r.day);
+    }
+    for (const e of all('SELECT * FROM events WHERE user_id=? AND start_date<=? AND (rrule IS NOT NULL OR start_date>=?)', uid,to,from)) {
+      for (const day of occurrences(e, from, to, skipped.get(e.id) || [])) items.push({ type: 'event', kind: e.kind, id: e.id, title: e.title, day, start: e.start_time, end: e.end_time, recurring: !!e.rrule, planned_min: e.start_time && e.end_time ? mins(e.end_time) - mins(e.start_time) : null, ...sj(e.subject_id) });
     }
     for (const t of all('SELECT * FROM tasks WHERE user_id=? AND due_date>=? AND due_date<=?', uid, from, to)) items.push({ type: 'task', kind: t.kind, id: t.id, title: t.title, day: t.due_date, start: t.due_time, status: t.status, priority: t.priority, ...sj(t.subject_id) });
+    const datedExams = new Set(items.filter(i => i.type === 'task' && i.kind === 'exam').map(i => i.subject_id + '/' + i.day));
     for (const s of all("SELECT id, name, color, exam_date FROM subjects WHERE user_id=? AND archived=0 AND exam_date>=? AND exam_date<=?", uid, from, to)) {
-      if (!all("SELECT 1 FROM tasks WHERE user_id=? AND kind='exam' AND subject_id=? AND due_date=?", uid, s.id, s.exam_date).length) items.push({ type: 'exam', kind: 'exam', id: s.id, title: s.name + ' exam', day: s.exam_date, ...sj(s.id) });
+      if (!datedExams.has(s.id + '/' + s.exam_date)) items.push({ type: 'exam', kind: 'exam', id: s.id, title: s.name + ' exam', day: s.exam_date, ...sj(s.id) });
     }
     return items.sort((a, b) => (a.day + (a.start || '99')).localeCompare(b.day + (b.start || '99')));
   }
+  require('./smart-planner').mount(api,H,calendar);
   api.get('/calendar', (req, res) => {
     const from = req.query.from, to = req.query.to;
     if (!isDate(from) || !isDate(to) || to < from) return bad(res, 'Choose a valid date range.');
@@ -203,9 +211,10 @@ module.exports = function mount(api, H) {
     const items = calendar(req.user.id, start, end);
     const planned = items.filter((i) => i.kind === 'study' && i.planned_min).reduce((n, i) => n + i.planned_min, 0);
     const actual = Math.round(all("SELECT credited_sec FROM focus_sessions WHERE user_id=? AND day>=? AND day<=? AND status='done'", req.user.id, start, end).reduce((n, r) => n + r.credited_sec, 0) / 60);
-    const p = parse(get('SELECT prefs FROM profiles WHERE user_id=?', req.user.id)?.prefs, {});
+    const isRest = require('./study-coach').restCalendar(req.user.id);
+    const rest = Array.from({length:7}, (_,i)=>T.addDays(start,i)).filter(isRest);
     const hrs = get('SELECT weekly_hours FROM profiles WHERE user_id=?', req.user.id)?.weekly_hours;
-    res.json({ start, end, planned_min: planned, actual_focus_min: actual, target_min: hrs ? Math.round(hrs * 60) : null });
+    res.json({ start, end, items, rest, planned_min: planned, actual_focus_min: actual, target_min: hrs ? Math.round(hrs * 60) : null });
   });
 
   // ---- reminders: generated lazily from real dated records, deduplicated, respecting preferences ----

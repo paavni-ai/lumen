@@ -1,0 +1,73 @@
+.smart-plan, .smart-confirm { overflow-wrap:anywhere; min-width:0 }
+.smart-plan :is(.stack,.row,.smart-line) > *, .smart-confirm > * { min-width:0; max-width:100% }
+.smart-intro {
+  background:linear-gradient(115deg,var(--mint),var(--accent-soft));
+  padding:clamp(1rem,3vw,1.8rem); display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:.75rem; border-radius:var(--radius);
+}
+.smart-overview { display:grid; gap:1rem }
+.smart-intro > div { display:grid; gap:.35rem }
+@media(min-width:1100px) {
+  .smart-overview:has(.smart-exams) { grid-template-columns:minmax(0,1.5fr) minmax(0,1fr) }
+  .smart-exams { max-height:18rem; overflow:auto }
+}
+.smart-intro h2 { font-size:clamp(1.7rem,4vw,2.2rem) }
+.smart-line,.smart-option {
+  display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:.65rem; padding:.7rem 0;
+}
+.smart-missions > * + *, .smart-list > * + * { border-top:1px solid var(--line) }
+.smart-exams { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,13rem),1fr)); gap:.75rem }
+.smart-exam {
+  display:grid; align-content:start; gap:.25rem; border-radius:1rem; padding:1rem;
+  color:var(--ink); background:var(--surface2); text-decoration:none;
+}
+.smart-exam:hover { background:var(--accent-soft) }
+.smart-exam b { font:600 1.35rem var(--serif) }
+.smart-settings { display:grid; grid-template-columns:1fr 1fr 1.5fr; gap:.8rem }
+.smart-settings > *, .smart-settings select { min-width:0; width:100% }
+.smart-key { display:flex; flex-wrap:wrap; gap:.4rem 1rem; font-size:.9rem }
+.smart-key span::before { content:""; display:inline-block; width:.7rem; height:.7rem; border-radius:50%; background:var(--accent); margin-right:.4rem }
+.smart-key span + span::before { background:var(--good) }
+.smart-days { display:grid; grid-template-columns:repeat(7,minmax(0,1fr)); gap:.4rem }
+.smart-day {
+  display:grid; align-content:start; gap:.5rem; padding:.7rem .45rem; text-align:center;
+  background:var(--surface2); border-radius:.75rem; font-size:.86rem; font-variant-numeric:tabular-nums;
+}
+.smart-day.is-off { background:var(--accent-soft) }
+.smart-day.is-full { box-shadow:inset 0 0 0 1px var(--bad) }
+.smart-bar { background:var(--line); border-radius:1rem; height:.55rem; overflow:hidden }
+.smart-bar i { display:block; height:100%; background:var(--good) }
+.smart-bar i i { background:var(--accent) }
+.smart-toggle {
+  background:var(--surface); color:var(--ink); padding:.35rem .2rem; border-radius:.55rem; border:1px solid var(--line);
+  min-height:2rem; line-height:1.2; font-size:.8rem; cursor:pointer;
+}
+.smart-toggle[aria-pressed=true] { font-weight:700; text-decoration:underline }
+.smart-how summary { cursor:pointer; font-weight:600; font-size:.92rem }
+.smart-how .stack { gap:.45rem; margin-top:.5rem }
+.smart-detail { display:grid; justify-items:start; gap:.15rem; min-width:0 }
+.smart-detail small { color:var(--muted) }
+.smart-option { justify-content:flex-start; flex-wrap:nowrap; cursor:pointer; padding:.9rem .55rem; gap:1rem }
+.smart-option:has(:checked) { background:var(--accent-soft) }
+.smart-option input { width:1.2rem; height:1.2rem; flex:none; accent-color:var(--accent) }
+.smart-confirm .smart-detail { border-bottom:1px solid var(--line); padding-bottom:.75rem }
+@media(max-width:1140px) {
+  .smart-days { grid-template-columns:repeat(4,minmax(0,1fr)) }
+  .smart-settings { grid-template-columns:repeat(2,minmax(0,1fr)) }
+  .smart-settings > :last-child { grid-column:1/-1 }
+}
+@media(max-width:640px) {
+  .smart-settings,.smart-days { grid-template-columns:1fr }
+  .smart-plan .card { padding:1rem }
+  .smart-day { grid-template-columns:1.2fr 1fr 1fr; align-items:center; gap:.25rem; padding:.45rem .6rem }
+  .smart-day b { text-align:left }
+  .smart-bar { grid-column:1/-1; grid-row:2 }
+  .smart-day .small:last-child:not(:nth-child(4)) { grid-column:1/-1 }
+  .smart-toggle { min-height:2.35rem }
+}
+.smart-planner > :is(.pagehead2,.tabs) { margin:0 }
+.smart-planner .pagehead2 { overflow-wrap:anywhere }
+.smart-planner :is(.ph-actions,.ph-actions select,.schip,.grow) { max-width:100%; min-width:0 }
+.smart-planner .ph-actions select { max-width:min(100%,18rem); text-overflow:ellipsis }
+.smart-planner .ph-actions .btn { white-space:normal }
+.smart-planner .schip i { flex:none }
+.smart-confirm .smart-detail { overflow-wrap:anywhere }

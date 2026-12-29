@@ -36,6 +36,15 @@ function drawRoom(part, world) {
     win.append(svgEl('circle', { class: 'sc-sun', cx: part === 'dusk' ? 300 : part === 'dawn' ? 236 : 304, cy: part === 'day' ? 44 : 92, r: part === 'day' ? 15 : 18 }));
     for (const [y, s, d] of [[48, 1, 0], [80, 0.8, -14]]) win.append(svgEl('g', { class: 'sc-cloud', style: 'animation-delay:' + d + 's' }, svgEl('path', { d: 'M0 ' + y + 'a10 10 0 0 1 18 -6a13 13 0 0 1 24 4a9 9 0 0 1 2 18h-40a8 8 0 0 1 -4 -16z', transform: 'scale(' + s + ')', 'transform-origin': '0 ' + y })));
   }
+  // Distant hills sit behind the window frame. Rain stays inside the glass.
+  win.append(svgEl('path', { d: 'M206 93Q239 66 278 89T336 81V114H206Z', fill: part === 'night' ? '#594e8e' : '#9aaaca' }),
+    svgEl('path', { d: 'M206 108Q230 99 258 101T336 91V114H206Z', fill: part === 'night' ? '#40376b' : '#7fb4a3' }));
+  const rain = svgEl('g', { class: 'sc-rain' }, svgEl('rect', { x: 206, y: 18, width: 130, height: 96, fill: '#344277', opacity: .43 }));
+  for (let i = 0; i < 38; i++) {
+    const x = 212 + (i * 43) % 134, y = 11 + (i * 23) % 100;
+    rain.append(svgEl('path', { d: 'M' + x + ' ' + y + 'l-3 9', stroke: '#edf7ff', opacity: .75, 'stroke-linecap': 'round', style: 'animation-delay:-' + (i % 11) * .27 + 's' }));
+  }
+  win.append(rain);
   svg.append(win, svgEl('rect', { class: 'sc-frame', x: 206, y: 18, width: 130, height: 96, rx: 12 }), svgEl('path', { class: 'sc-bar', d: 'M271 18v96M206 66h130' }));
   // shelf with books and a small trophy
   svg.append(svgEl('rect', { class: 'sc-shelf', x: 22, y: 70, width: 110, height: 6, rx: 3 }));
@@ -53,7 +62,7 @@ function drawRoom(part, world) {
       svg.append(svgEl('circle', { class: 'sc-light c' + (i % 4), cx: x, cy: y + 3, r: 3.2, style: 'animation-delay:' + ((i % 4) * 1.1).toFixed(1) + 's' })));
   }
   // lamp glow at night
-  if (part === 'night' || part === 'dusk') svg.append(svgEl('circle', { class: 'sc-glow', cx: 300, cy: 150, r: 70, fill: 'url(#scLamp)' }));
+  svg.append(svgEl('circle', { class: 'sc-glow', display: part === 'night' || part === 'dusk' ? 'inline' : 'none', cx: 300, cy: 150, r: 70, fill: 'url(#scLamp)' }));
   // the active special world hangs its decorations in the room
   const activeWorld = world !== undefined ? world : (S.prefs && S.prefs.world);
   const decor = worldDecor(activeWorld && activeWorld !== 'none' ? activeWorld : null); if (decor) svg.append(decor);
@@ -88,25 +97,97 @@ export function roomArt({ part = partOfDay(), world = null } = {}) {
   return drawRoom(part, world);
 }
 
-export function studyScene({ name } = {}) {
+export function studyScene({ name, recap, study } = {}) {
   const part = partOfDay();
   const s = G.summary;
   const world = S.prefs && S.prefs.world && S.prefs.world !== 'none' ? S.prefs.world : null;
   const lines = world ? [...worldLines(world), ...LINES[part]] : LINES[part];
   const say = h('div', { class: 'scene-say', 'aria-hidden': 'true' });
   const btn = h('button', { class: 'scene-btn', type: 'button', 'aria-label': 'Lumi\'s study room: Lumi is reading at a desk, and the window shows ' + DESC[part] + '. Press to say hi.' }, drawRoom(part));
+  if (recap) {
+    const room = btn.querySelector('.scene-svg');
+    const charms = [
+      [228, 45, '#ffd778', recap.cards, 'practising cards'],
+      [250, 61, '#ffa8d4', recap.recovered, 'resolving mistakes'],
+      [274, 39, '#81ebdc', recap.papers, 'completing papers']
+    ];
+    const earned = [];
+    for (const [x, y, fill, count, activity] of charms) {
+      if (!count) continue;
+      room.append(svgEl('path', { d: 'M' + x + ' 19V' + y, stroke: '#615285', 'stroke-width': 1.3 }),
+        svgEl('path', { d: 'M0 -10 L3 -3 L10 -2 L5 3 L6 10 L0 6 L-6 10 L-5 3 L-10 -2 L-3 -3 Z',
+          class: 'weekly-star', transform: 'translate(' + x + ' ' + y + ')', fill, stroke: '#634979', 'stroke-linejoin': 'round' }));
+      earned.push(activity);
+    }
+    if (earned.length) {
+      const message = 'This week’s stars are for ' + earned.join(', ') + '.';
+      btn.setAttribute('aria-label', btn.getAttribute('aria-label') + ' ' + message);
+      btn.title = message;
+    }
+  }
   const chips = s && s.prefs && s.prefs.enabled !== false ? h('div', { class: 'scene-chips' },
     h('span', { class: 'scene-chip' }, 'Level ' + s.level.n + ' \u00b7 ' + s.level.name),
     s.streak.current > 0 ? h('span', { class: 'scene-chip flame' }, h('span', { class: 'sc-flame', 'aria-hidden': 'true' }), s.streak.current + '-day streak') : h('span', { class: 'scene-chip' }, 'Start a streak today'),
     h('div', { class: 'scene-xp', role: 'progressbar', 'aria-label': 'Progress to the next level', 'aria-valuemin': '0', 'aria-valuemax': '100', 'aria-valuenow': String(Math.round(s.level.pct)) }, h('i', { style: { width: s.level.pct + '%' } }))) : null;
-  const root = h('div', { class: 'scene', 'data-part': part, 'data-mood': part === 'night' ? 'sleepy' : 'idle' }, say, btn, chips);
-  let timer = null, n = 0;
-  const speak = (text, ms = 3600) => { say.textContent = text; say.classList.add('show'); clearTimeout(timer); timer = setTimeout(() => say.classList.remove('show'), ms); };
-  const mood = (m, ms) => { root.dataset.mood = m; if (ms) setTimeout(() => { if (root.isConnected) root.dataset.mood = part === 'night' ? 'sleepy' : 'idle'; }, ms); };
+  const status = h('span', { class: 'sr-only', role: 'status' });
+  const controls = h('div', { class: 'room-tools', role: 'group', 'aria-label': 'Study room controls' });
+  const root = h('div', { class: 'scene', 'data-part': part }, say, btn, controls, chips, status);
+  const rest = part === 'night' ? 'sleepy' : 'idle';
+  let timer, greeting, moodTimer, n = 0, tip = 0;
+  function speak(text, ms = 4600, announce = true) {
+    clearTimeout(greeting);
+    clearTimeout(timer);
+    if (announce) status.textContent = text;
+    say.textContent = text;
+    say.classList.add('show');
+    timer = setTimeout(() => say.classList.remove('show'), ms);
+  }
+  function mood(m, ms) {
+    clearTimeout(moodTimer);
+    root.dataset.mood = m;
+    if (ms) moodTimer = setTimeout(() => { root.dataset.mood = rest; }, ms);
+  }
+  mood(rest);
   btn.addEventListener('click', () => { mood('happy', 2200); speak(lines[n++ % lines.length]); });
+  function toggle(label, key, initial, change) {
+    const control = h('button', { type: 'button', 'aria-pressed': String(initial) }, label);
+    root.dataset[key] = String(initial);
+    control.addEventListener('click', () => {
+      const active = root.dataset[key] !== 'true';
+      root.dataset[key] = String(active);
+      control.setAttribute('aria-pressed', String(active));
+      change(active);
+    });
+    controls.append(control);
+  }
+  toggle('Lamp', 'lit', part === 'night' || part === 'dusk', (on) => {
+    btn.querySelector('.sc-glow').setAttribute('display', on ? 'inline' : 'none');
+  });
+  toggle('Cat awake', 'awake', false, (awake) => {
+    btn.querySelector('.sc-cat-eye').setAttribute('d', awake ? 'M241 190v2M248 190v2' : 'M239 192q2 2 4 0M246 192q2 2 4 0');
+    btn.querySelector('.sc-cat-tail').setAttribute('d', awake ? 'M208 197q-17 2-14-16' : 'M208 197c-10 4-14-4-8-7');
+    mood(awake ? 'happy' : 'sleepy', 2200);
+    speak(awake ? 'Purr… I have a study buddy!' : 'Time for a little catnap.');
+  });
+  const description = btn.getAttribute('aria-label');
+  toggle('Rain', 'rain', false, (on) => {
+    btn.setAttribute('aria-label', description + (on ? ' Rain is falling outside.' : ''));
+    speak(on ? 'A rainy day by the window.' : 'The rain has cleared.');
+  });
+  const tips = [
+    study?.dueCards > 0 && 'Try a due card. Say the answer before you flip it.',
+    study?.openMistakes > 0 && 'Retry one mistake without peeking at the solution.',
+    'Close your notes. Write three things you remember.',
+    'Explain one idea out loud, then check what you missed.',
+    'Before a break, jot down where to start next time.'
+  ].filter(Boolean);
+  controls.append(h('button', { type: 'button', onclick: () => {
+    mood('happy', 2200);
+    speak(tips[tip++ % tips.length], 6500);
+  } }, 'Study tip'));
   const onReward = (e) => { const d = e.detail || {}; if ((G.summary && G.summary.prefs.quiet) || !root.isConnected) return; mood('celebrate', 2600); speak(d.leveledUp ? 'Level up!! So proud of you!' : d.xp > 0 ? '+' + d.xp + ' XP! Yay!' : 'Nice!'); };
   window.addEventListener('lumen:reward', onReward);
-  onLeave(() => { window.removeEventListener('lumen:reward', onReward); clearTimeout(timer); });
-  if (!(G.summary && G.summary.prefs.quiet)) setTimeout(() => { if (root.isConnected) { mood('happy', 1800); speak((part === 'night' ? 'Hi' : 'Hello') + (name ? ', ' + name : '') + '! ' + LINES[part][0], 4200); } }, 500);
+  onLeave(() => { window.removeEventListener('lumen:reward', onReward); clearTimeout(timer); clearTimeout(moodTimer); clearTimeout(greeting); });
+  if (!(G.summary && G.summary.prefs.quiet)) greeting = setTimeout(() => { if (root.isConnected) { mood('happy', 1800); speak((part === 'night' ? 'Hi' : 'Hello') + (name ? ', ' + name : '') + '! ' + LINES[part][0], 4200, false); } }, 500);
   return root;
 }

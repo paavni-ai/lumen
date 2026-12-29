@@ -182,3 +182,22 @@ export function tempStorageBar(host) {
   return h('div', { class: 'stale-bar', role: 'alert' }, icon('alert', 18), h('div', null, h('b', null, 'This copy of Lumen cannot save your work. '),
     'It is running on ' + host + ', which gives Lumen no permanent storage. Accounts and everything you add here disappear within minutes, and signing in will fail at random. Do not use it for real study yet.'));
 }
+
+// Keep the demo available even if the deployment is still waiting for its store.
+export async function storageNotice(root,show) {
+  let data;
+  try {
+    const response=await fetch('/healthz',{cache:'no-store'});
+    data=await response.json();
+  } catch {return;}
+  if(!root.isConnected || root.querySelector('.stale-bar'))return;
+  if(data.storage==='temporary')show(tempStorageBar(data.host||'this host'));
+  if(data.storage==='unconfigured'){
+    const submit=root.querySelector('form button[type=submit]');
+    if(root.classList.contains('auth') && submit)submit.disabled=true;
+    show(h('div',{class:'stale-bar',role:'alert'},icon('alert',18),
+      h('div',null,h('b',null,'Account setup is incomplete. '),
+        'The site owner needs to connect a private Vercel Blob store. ',
+        h('a',{href:'#/recall'},'Try a quiz without signing in'))));
+  }
+}

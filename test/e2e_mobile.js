@@ -6,7 +6,7 @@ const { run } = require('./e2e_lib');
 const auth = require('../server/auth');
 const ANDROID = 'Mozilla/5.0 (Linux; Android 14; Pixel 7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Mobile Safari/537.36';
 const WINDOWS = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36 Edg/131.0.0.0';
-const ROUTES = ['', 'academics', 'studio', 'studio/cards', 'studio/mistakes', 'studio/museum', 'studio/journal', 'exams', 'planner', 'planner/week', 'planner/forecast', 'performance', 'performance/mastery', 'performance/dna',
+const ROUTES = ['', 'academics', 'studio', 'studio/cards', 'studio/practice', 'studio/mistakes', 'studio/museum', 'studio/journal', 'exams', 'planner', 'planner/week', 'planner/forecast', 'performance', 'performance/mastery', 'performance/dna',
   'library', 'focus', 'settings', 'quests', 'play', 'play/games', 'play/games/memory', 'play/games/bubbles', 'play/games/breathe', 'session', 'focus/flight', 'trash'];
 
 // what a finger and an eye would trip over on this page

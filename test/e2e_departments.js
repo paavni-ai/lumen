@@ -22,8 +22,9 @@ run('suiteA', async (t) => {
     t.check(true, 'T-01 register through the form lands in onboarding');
     await page.click('text=Skip setup');
     await page.waitForSelector('main#main');
+    await page.waitForSelector('main .trial');
     let home = await t.text(page, 'main');
-    t.check(/empty on purpose/i.test(home), 'T-01 new account Home says the space is empty on purpose (first-use state)');
+    t.check(/add your first subject/i.test(home) && await page.locator('main .trial').isVisible(), 'T-01 new account Home offers a sample lesson and first subject');
     t.check(!/\b[1-9]\d*\s*(XP|days?)\b/.test(home.replace(/Level 1/, '')) , 'T-01 new account shows no earned XP or streak days');
     const d0 = (await t.api(page, 'GET', '/api/home')).body;
     t.eq([d0.counts.subjects, d0.game.xp, d0.game.streak.current], [0, 0, 0], 'T-01 API agrees: zero subjects, zero XP, zero streak');
@@ -38,7 +39,9 @@ run('suiteA', async (t) => {
     t.check(/Biology/.test(await t.text(page, 'main')), 'T-01 subject persists after reload');
     await t.go(page, '');
     home = await t.text(page, 'main');
-    t.check(!/empty on purpose/i.test(home), 'T-01 Home leaves the first-use state once a subject exists');
+    t.check((await page.getByLabel('Practice subject', {exact:true}).locator('option:checked').innerText()) === 'Biology' &&
+      (await page.locator('main #practice-tools a[href*="style=mixed"]').count()) === 1 &&
+      !(await page.locator('main .trial').count()) && !/try a sample lesson below/i.test(home), 'T-01 Home leaves the first-use state once a subject exists');
     t.eq(t.errors(page), [], 'T-01 no console errors or 5xx');
   }
 

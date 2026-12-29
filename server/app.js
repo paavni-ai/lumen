@@ -27,10 +27,26 @@ app.use((req, res, next) => {
   if (config.production && req.secure) res.set('Strict-Transport-Security', 'max-age=15552000');   // once seen over HTTPS, stay on HTTPS (180 days)
   next();
 });
-// for the host's health check: says only that the process is up and the database answers. No data, no sign-in.
-app.get('/healthz', (req, res) => { try { get('SELECT 1 AS ok'); const t = config.temporaryStorage; res.set('Cache-Control', 'no-store').json(t ? { ok: true, storage: 'temporary', host: t } : { ok: true }); } catch { res.status(503).json({ ok: false }); } });
 app.use(express.json({ limit: '1mb' }));
 app.use('/api', auth.csrfGuard);
+if (config.cloud) {
+  const {needsSetup}=require('./storage-context');
+  app.get('/api/me',(req,res,next)=>{
+    if(needsSetup || !/(?:^|;\s*)sid=/.test(req.headers.cookie||''))
+      return res.set('Cache-Control','private, no-store').status(401).json({error:'Please sign in.'});
+    next();
+  });
+  app.use(['/api', '/cal', '/healthz'], needsSetup
+    ? (req,res)=>res.set('Cache-Control','private, no-store').status(503).json({
+        ok:false,storage:'unconfigured',error:'Accounts are unavailable until the site owner connects private storage.'
+      })
+    : require('./cloud-storage').session);
+}
+for(const [path,route] of [['/login','login'],['/signup','register'],['/register','register'],['/app','hub']]){
+  app.get(path,(_req,res)=>res.redirect('/#/'+route));
+}
+// for the host's health check: says only that the process is up and the database answers. No data, no sign-in.
+app.get('/healthz', (req, res) => { try { get('SELECT 1 AS ok'); const t = config.temporaryStorage; res.set('Cache-Control', 'no-store').json(t ? { ok: true, storage: 'temporary', host: t } : config.cloud ? { ok: true, storage: 'persistent' } : { ok: true }); } catch { res.status(503).json({ ok: false }); } });
 require('./calfeed').mountPublic(app);   // public, token-authenticated calendar feed (/cal/<token>.ics); before static + SPA fallback
 
 const wrap = (fn) => (req, res, next) => Promise.resolve(fn(req, res, next)).catch(next);
@@ -43,7 +59,7 @@ const THEMES = ['lavender', 'pink', 'blue', 'mint', 'peach', 'butter', 'minimal'
 const parse = (s, d) => { try { return JSON.parse(s); } catch { return d; } };
 
 // ---------- auth ----------
-const PRIVACY_VERSION = '2026-12-20';   // bump when public/privacy.html changes materially (learners must then re-accept)
+const PRIVACY_VERSION = '2026-12-29';   // Recorded at registration only. Existing accounts retain their original version.
 app.post('/api/auth/register', wrap(async (req, res) => {
   const name = str(req.body.name, 80), email = str(req.body.email, 200).toLowerCase(), pw = typeof req.body.password === 'string' ? req.body.password : '';
   if (!name) return bad(res, 'Please enter your name.');
@@ -79,6 +95,7 @@ app.post('/api/auth/logout', (req, res) => { auth.endSession(req, res); res.json
 
 const api = express.Router();
 api.use(auth.requireAuth);
+if (config.cloud) api.use(require('./cloud-storage').loadUpload);
 app.use('/api', api);
 api.use((req, res, next) => { const o = Number(req.get('x-tz-offset')); req.tz = Number.isFinite(o) && Math.abs(o) <= 840 ? o : 0; next(); });
 
@@ -88,14 +105,29 @@ function profileOf(uid) {
 }
 const H = { wrap, bad, str, num, parse, profileOf, get ownSubject() { return ownSubject; } };
 require('./learning')(api, H);
+require('./card-review').mount(api, H);
+require('./workbench').mount(api, H);
+require('./desk').mount(api,H,ownDoc);
+require('./study-queue').mount(api,H);
+require('./hub').mount(api,H);
+require('./challenges').mount(api,H);
+require('./trends').mount(api,H);
+require('./submission').mount(api,H);
+require('./connections').mount(api,H);
+require('./schedule').mount(api,H);
+require('./assignments').mount(api,H);
+require('./write').mount(api,H);
+require('./research').mount(api,H);
 require('./game').mount(api, H);
 require('./academics')(api, H);
 require('./planner')(api, H);
 require('./studio')(api, H);
+require('./paired-practice')(api, H);
 require('./focus')(api, H);
 require('./exams')(api, H);
 require('./papers')(api, H);
 require('./performance')(api, H);
+require('./insights')(api, H);
 require('./library')(api, H);
 require('./home')(api, H);
 require('./account')(api, H);
@@ -131,7 +163,7 @@ api.put('/prefs', (req, res) => {
   }   // validated here, written after every check passes
   if ('widgets' in b) {
     // FR-HOME-06 / FR-PREF-04: {} resets to the default; otherwise only known widget ids, no duplicates.
-    const WIDGET_IDS = ['agenda', 'coming', 'subjects', 'recent', 'quests', 'week', 'goals', 'shortcuts'];
+    const WIDGET_IDS = ['agenda', 'coming', 'subjects', 'recent', 'quests', 'week', 'goals', 'shortcuts', 'activity', 'milestones'];
     const w = b.widgets;
     if (!w || typeof w !== 'object' || Array.isArray(w)) return bad(res, 'Invalid widget layout.');
     const out = {};
@@ -272,7 +304,7 @@ const upload = multer({
   // fields/parts are capped too: text fields are buffered in memory (an unlimited count can exhaust the heap)
   limits: { fileSize: config.maxUploadBytes, files: 10, fields: 10, fieldSize: 10 * 1024, parts: 20 },
 });
-const docOut = (d) => ({ id: d.id, subject_id: d.subject_id, filename: d.filename, size: d.size, status: d.status, status_detail: d.status_detail, unit_label: d.unit_label, unit_count: d.unit_count, doc_type: d.doc_type, summary: d.summary, ai_analysed: !!d.ai_analysed, analysis: parse(d.analysis, null), created_at: d.created_at });
+const docOut = (d) => ({ id: d.id, ftype:d.ftype, title:d.title, subject_id: d.subject_id, filename: d.filename, size: d.size, status: d.status, status_detail: d.status_detail, unit_label: d.unit_label, unit_count: d.unit_count, doc_type: d.doc_type, summary: d.summary, ai_analysed: !!d.ai_analysed, analysis: parse(d.analysis, null), created_at: d.created_at });
 
 api.get('/subjects/:id/documents', (req, res) => {
   const s = ownSubject(req, res); if (!s) return;
@@ -280,7 +312,7 @@ api.get('/subjects/:id/documents', (req, res) => {
 });
 api.post('/subjects/:id/documents', (req, res, next) => {
   const s = ownSubject(req, res); if (!s) return;
-  upload.array('files', 10)(req, res, (err) => { try {   // this callback runs outside Express error handling: never let it throw
+  upload.array('files', 10)(req, res, async (err) => { try {   // this callback runs outside Express error handling: never let it throw
     if (err) { deleteFiles((req.files || []).map((f) => f.path)); return bad(res, err.code === 'LIMIT_FILE_SIZE' ? 'File is too large (max 25 MB).' : err.code === 'LIMIT_FILE_COUNT' ? 'Upload at most 10 files at once.' : /LIMIT_(FIELD|PART)/.test(err.code || '') ? 'Too many form fields in the upload.' : 'Upload failed: ' + err.message); }
     // the subject may have been deleted while the upload was streaming
     if (!get('SELECT 1 AS x FROM subjects WHERE id=? AND user_id=?', s.id, req.user.id)) { deleteFiles((req.files || []).map((f) => f.path)); return bad(res, 'That subject no longer exists.', 404); }
@@ -291,7 +323,8 @@ api.post('/subjects/:id/documents', (req, res, next) => {
       const sn = ex.sniff(buf, Buffer.from(name, 'latin1').toString('utf8') === name ? name : name);
       if (sn.error || !buf.length) { deleteFiles([f.path]); results.push({ filename: name, error: sn.error || 'The file is empty.' }); continue; }
       const r = run('INSERT INTO documents (user_id, subject_id, filename, mime, ftype, size, storage_path) VALUES (?,?,?,?,?,?,?)', req.user.id, s.id, name, f.mimetype, sn.type, f.size, toStored(f.path));
-      ingest.enqueue(Number(r.lastInsertRowid));
+      if (config.cloud) await ingest.processDocument(Number(r.lastInsertRowid));
+      else ingest.enqueue(Number(r.lastInsertRowid));
       results.push({ filename: name, document: docOut(get('SELECT * FROM documents WHERE id=?', r.lastInsertRowid)) });
     }
     if (!results.length) return bad(res, 'No files received.');
@@ -316,11 +349,12 @@ api.get('/documents/:id/file', (req, res) => {
   const fp = storedPath(d.storage_path); if (!fp) return bad(res, 'File is missing.', 404);
   res.sendFile(fp, { dotfiles: 'allow' }, (e) => { if (e && !res.headersSent) bad(res, 'File is missing.', 404); });
 });
-api.post('/documents/:id/reprocess', (req, res) => {
+api.post('/documents/:id/reprocess', async (req, res) => {
   const d = ownDoc(req, res); if (!d) return;
   if (['queued', 'extracting', 'analysing'].includes(d.status)) return bad(res, 'This document is already being processed.', 409);
   run("UPDATE documents SET status='queued', status_detail=NULL WHERE id=?", d.id);
-  ingest.enqueue(d.id);
+  if (config.cloud) await ingest.processDocument(d.id);
+  else ingest.enqueue(d.id);
   res.json({ document: docOut(get('SELECT * FROM documents WHERE id=?', d.id)) });
 });
 api.delete('/documents/:id', (req, res) => {
@@ -412,6 +446,9 @@ admin.delete('/users/:id', (req, res) => {
 
 
 // ---------- static ----------
+for (const file of ['pdf.mjs','pdf.worker.mjs']) {
+  app.get('/pdfjs/'+file, (req,res)=>res.type('application/javascript').sendFile(require.resolve('pdfjs-dist/build/'+file)));
+}
 app.use(express.static(path.join(config.root, 'public'), { extensions: ['html'] }));
 app.use('/api', (req, res) => bad(res, 'Not found.', 404));
 app.use((req, res, next) => (req.method === 'GET' ? res.sendFile(path.join(config.root, 'public', 'index.html')) : next()));

@@ -1,5 +1,8 @@
 # Where to host Lumen — research notes (December 2026)
 
+**Update, 26 December** — These comparisons cover local disk storage. The live Vercel site now uses
+[private Blob storage](DEPLOY.md#vercel-with-private-storage) for a small personal installation.
+
 Lumen is one Node process (Node 22.5+) with an embedded SQLite database and an uploads folder.
 Any host that works must give it: **a real persistent disk**, **one instance only** (SQLite is a single
 file), **HTTPS**, and Node 22.5 or newer. Vercel, Netlify and AWS Lambda fail the first requirement —

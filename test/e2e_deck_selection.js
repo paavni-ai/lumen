@@ -1,0 +1,36 @@
+const {run}=require('./e2e_lib');
+run('deck-selection',async t=>{
+  const p=await t.page({width:360,height:810},{reducedMotion:'reduce'});
+  p.setDefaultTimeout(10000);
+  const button=name=>p.getByRole('button',{name,exact:true});
+  await t.signup(p,'cardlist@example.com');
+  const sid=(await t.api(p,'POST','/api/subjects',{name:'Chemistry'})).body.subject.id;
+  const path='/api/subjects/'+sid+'/flashcards';
+  for(const [front,deck] of [['Water is {{H2O}}','Blue'],['Water is {{H2O}}','Green'],['=1+2','Other']])
+    await t.api(p,'POST',path,{front,deck,back:'Reference',topic:'Formulae'});
+  await p.reload();
+  await t.go(p,'decks?subject='+sid,'.batch-list');
+  const filter=p.getByRole('combobox',{name:'Study status',exact:true});
+  await filter.selectOption({label:'Repeated questions'});
+  t.eq(await p.locator('.batch-list label').count(),2,'Repeated prompts grouped');
+  await p.getByText('Hide fill-in answers').click();
+  t.check(!(await p.locator('.batch-list').innerText()).includes('H2O'),'Blanks hidden');
+  await p.getByRole('combobox',{name:'Deck filter',exact:true}).selectOption({label:'Blue'});
+  await button('Select matches (up to 500)').click();
+  await filter.selectOption({label:'All cards'});
+  await p.getByRole('combobox',{name:'Deck filter',exact:true}).selectOption({label:'Other'});
+  await p.getByText(/1 selected outside this filter/).waitFor();
+  await button('Select matches (up to 500)').click();
+  const download=p.waitForEvent('download');
+  await button('Download text CSV').click();
+  const csv=require('node:fs').readFileSync(await (await download).path(),'utf8');
+  t.check(csv.includes('Blue')&&csv.includes('Other')&&!csv.includes('Green')&&csv.includes("'=1+2"),'Export only selected cards and protect formulas');
+  await button('Study selected').click();
+  await p.locator('.study').waitFor();
+  t.check(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),'Review fits mobile');
+  await p.locator('.study button').filter({hasText:'Show answer'}).click();
+  await p.locator('.ratings button').nth(2).click();
+  await p.waitForFunction(()=>document.querySelector('.study')?.innerText.includes('Water'));
+  t.eq((await t.api(p,'GET',path)).body.cards.filter(c=>c.last_reviewed).length,1,'Rating persists');
+  t.eq(t.errors(p),[],'No browser errors');
+});

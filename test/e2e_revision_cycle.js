@@ -1,0 +1,51 @@
+// Follow a learner from a recommendation through scoring, another attempt,
+// report drill-down and the planner. Seed a bank, then use UI actions only.
+const {run}=require('./e2e_lib');
+run('revision-cycle',async t=>{
+  const p=await t.page({width:390,height:850},{reducedMotion:'reduce'});
+  p.setDefaultTimeout(10000);
+  await t.signup(p,'cycle@example.com');
+  const post=async(path,body)=>(await t.api(p,'POST','/api/'+path,body)).body;
+  const button=name=>p.getByRole('button',{name,exact:true});
+  const sid=(await post('subjects',{name:'Economics'})).subject.id;
+  const base='subjects/'+sid;
+  const bank=(await post(base+'/banks',{name:'Unit 1'})).bank;
+  await post('banks/'+bank.id+'/questions',{topic:'Prices',type:'numeric',stem:'The price rises from 2 to 3. What is the increase?',answer:1,marks:1});
+  await p.reload();
+  await t.go(p,'?report=weekly&subject='+sid,'.h5-metrics');
+  const metric=async i=>p.locator('.h5-metrics b').nth(i).innerText();
+  t.eq(await metric(1),'—','No score before any attempts');
+  const tools=p.locator('.h5-tools');
+  await tools.getByText('Exam intelligence',{exact:true}).click();
+  const start=button('Start focused paper');
+  await start.waitFor();
+  t.eq(await p.getByLabel('Question source').inputValue(),'bank','Bank selected from available evidence');
+  const attempt=async answer=>{
+    await start.click();
+    await p.locator('.qcard input[type=number]').fill(String(answer));
+    await button('Finish').click();
+    await p.locator('.scorebig').waitFor();
+    await p.getByText('Compare marks and plan practice',{exact:true}).click();
+    await p.locator('.ei-table').waitFor();
+  };
+  await attempt(2);
+  t.check((await t.text(p,'.ei-advice')).includes('missed 1 mark'),'Incorrect answer changes recommendation');
+  t.check((await t.text(p,'.ei-table')).includes('0/1'),'First paper reflects lost mark');
+  await button('Focus on Prices').click();
+  await attempt(1);
+  t.eq(await t.text(p,'.ei-change'),'Score change · +100 pp','Second attempt compared to first');
+  t.check((await t.text(p,'.ei-table')).includes('1/1'),'Second paper shows recovered mark');
+  await t.go(p,'?report=weekly&subject='+sid,'.h5-metrics');
+  t.eq(await metric(0),'2','Both attempts contribute responses');
+  t.eq(await metric(1),'50%','Weekly score counts both responses');
+  await p.locator('.h5-metrics button').nth(1).click();
+  await p.locator('.h5-day a').click();
+  await p.waitForURL(/performance\/activity/);
+  t.check(p.url().includes('subject='+sid),'Daily drilldown keeps subject');
+  await t.go(p,'?report=weekly&subject='+sid,'.h5-metrics');
+  await tools.getByText('Smart plan',{exact:true}).click();
+  await p.locator('.smart-plan').waitFor();
+  t.check(p.url().includes('subject='+sid),'Plan keeps selected subject');
+  t.check(await p.evaluate(()=>innerWidth>=document.documentElement.scrollWidth),'Revision cycle fits mobile');
+  t.eq(t.errors(p),[],'No browser errors');
+});

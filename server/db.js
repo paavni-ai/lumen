@@ -9,9 +9,7 @@ const config = require('./config');
 if (process.env.NODE_TEST_CONTEXT && !path.resolve(config.dataDir).startsWith(path.resolve(require('os').tmpdir()))) {
   throw new Error('Refusing to open ' + config.dataDir + ' during tests. Require ./helpers before any server module.');
 }
-fs.mkdirSync(config.dataDir, { recursive: true });
-const db = new DatabaseSync(path.join(config.dataDir, 'lumen.db'));
-db.exec('PRAGMA journal_mode = WAL; PRAGMA foreign_keys = ON; PRAGMA busy_timeout = 5000;');
+const { requests } = require('./storage-context');
 
 // Ordered, append-only migrations. user_version tracks progress.
 const MIGRATIONS = [
@@ -422,19 +420,122 @@ CREATE TABLE images (
 CREATE INDEX idx_images_user ON images(user_id);
 ALTER TABLE flashcards ADD COLUMN image_id INTEGER;
 `,
+`
+CREATE TABLE practice_pairs (
+  user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  subject_id INTEGER NOT NULL REFERENCES subjects(id) ON DELETE CASCADE,
+  pack TEXT NOT NULL, topic TEXT NOT NULL,
+  initial TEXT NOT NULL, started_ms INTEGER NOT NULL, due_ms INTEGER NOT NULL,
+  followup TEXT, finished_ms INTEGER,
+  PRIMARY KEY(user_id, subject_id, pack, topic));
+CREATE INDEX practice_due ON practice_pairs(user_id, followup, due_ms);
+`,
+`
+-- Only the latest approved set is reversible. Deleting a linked record invalidates the set.
+CREATE TABLE planner_changes (
+  id INTEGER PRIMARY KEY, user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  batch TEXT NOT NULL, quantity INTEGER NOT NULL,
+  task_id INTEGER REFERENCES tasks(id) ON DELETE CASCADE,
+  event_id INTEGER REFERENCES events(id) ON DELETE CASCADE,
+  previous_date TEXT, expected TEXT NOT NULL, created_at TEXT NOT NULL DEFAULT (datetime('now')));
+CREATE INDEX idx_planner_changes ON planner_changes(user_id);
+`,
+`
+CREATE TABLE workbench_sheets (
+ id INTEGER PRIMARY KEY, user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+ subject_id INTEGER NOT NULL REFERENCES subjects(id) ON DELETE CASCADE,
+ title TEXT NOT NULL, content TEXT NOT NULL, revision TEXT NOT NULL,
+ updated_at TEXT NOT NULL DEFAULT (datetime('now')));
+CREATE INDEX idx_workbench_sheets ON workbench_sheets(user_id,subject_id,updated_at);
+CREATE TABLE pdf_regions (
+ id INTEGER PRIMARY KEY, user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+ document_id INTEGER NOT NULL REFERENCES documents(id) ON DELETE CASCADE,
+ page INTEGER NOT NULL, x REAL NOT NULL, y REAL NOT NULL, w REAL NOT NULL, h REAL NOT NULL,
+ comment TEXT NOT NULL, color TEXT NOT NULL,
+ UNIQUE(user_id,document_id,page,x,y,w,h));
+CREATE TABLE reading_annotations (
+ id INTEGER PRIMARY KEY, user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+ document_id INTEGER NOT NULL REFERENCES documents(id) ON DELETE CASCADE,
+ unit INTEGER NOT NULL, position INTEGER NOT NULL, quote TEXT NOT NULL, comment TEXT NOT NULL, color TEXT NOT NULL,
+ UNIQUE(user_id,document_id,unit,position,quote));
+CREATE INDEX idx_reading_annotations ON reading_annotations(user_id,document_id);
+`,
+`
+CREATE TABLE study_queue (
+ id INTEGER PRIMARY KEY AUTOINCREMENT, user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+ subject_id INTEGER NOT NULL REFERENCES subjects(id) ON DELETE CASCADE,
+ document_id INTEGER REFERENCES documents(id) ON DELETE CASCADE,
+ sheet_id INTEGER REFERENCES workbench_sheets(id) ON DELETE CASCADE,
+ tool TEXT NOT NULL, label TEXT NOT NULL, minutes INTEGER NOT NULL,
+ position INTEGER NOT NULL, done INTEGER NOT NULL DEFAULT 0, revision INTEGER NOT NULL DEFAULT 1);
+CREATE INDEX idx_study_queue ON study_queue(user_id,position);
+`,
+`
+CREATE TABLE study_routines (
+ id INTEGER PRIMARY KEY AUTOINCREMENT, user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+ name TEXT NOT NULL COLLATE NOCASE, created_at TEXT NOT NULL DEFAULT (datetime('now')),
+ UNIQUE(user_id,name));
+CREATE TABLE routine_steps (
+ id INTEGER PRIMARY KEY, user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+ routine_id INTEGER NOT NULL REFERENCES study_routines(id) ON DELETE CASCADE,
+ subject_id INTEGER NOT NULL REFERENCES subjects(id) ON DELETE CASCADE,
+ document_id INTEGER REFERENCES documents(id) ON DELETE CASCADE,
+ sheet_id INTEGER REFERENCES workbench_sheets(id) ON DELETE CASCADE,
+ tool TEXT NOT NULL, label TEXT NOT NULL, minutes INTEGER NOT NULL, position INTEGER NOT NULL);
+CREATE INDEX idx_routine_steps ON routine_steps(user_id,routine_id,position);
+`,
+`
+CREATE TABLE assignments (id INTEGER PRIMARY KEY AUTOINCREMENT, user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE, subject_id INTEGER NOT NULL REFERENCES subjects(id) ON DELETE CASCADE, title TEXT NOT NULL, due_date TEXT, brief TEXT NOT NULL, rubric TEXT NOT NULL, milestones TEXT NOT NULL, checklist TEXT NOT NULL, submitted_at TEXT, revision INTEGER NOT NULL DEFAULT 1, updated_at TEXT NOT NULL DEFAULT (datetime('now')));
+CREATE INDEX idx_assignments ON assignments(user_id,subject_id,due_date);
+CREATE TABLE research_sources (id INTEGER PRIMARY KEY AUTOINCREMENT,user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,subject_id INTEGER NOT NULL REFERENCES subjects(id) ON DELETE CASCADE,collection TEXT NOT NULL,title TEXT NOT NULL,details TEXT NOT NULL,revision TEXT NOT NULL,updated_at TEXT NOT NULL DEFAULT (datetime('now')));
+CREATE INDEX idx_research_sources ON research_sources(user_id,subject_id,updated_at);
+CREATE TABLE writing_drafts (id INTEGER PRIMARY KEY AUTOINCREMENT, user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE, subject_id INTEGER NOT NULL REFERENCES subjects(id) ON DELETE CASCADE, assignment_id INTEGER REFERENCES assignments(id) ON DELETE SET NULL, title TEXT NOT NULL, goal INTEGER NOT NULL DEFAULT 0, content TEXT NOT NULL, revision TEXT NOT NULL, updated_at TEXT NOT NULL DEFAULT (datetime('now')), UNIQUE(user_id,assignment_id));
+CREATE INDEX idx_writing_drafts ON writing_drafts(user_id,subject_id);
+CREATE TABLE writing_versions (id INTEGER PRIMARY KEY AUTOINCREMENT,user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,draft_id INTEGER NOT NULL REFERENCES writing_drafts(id) ON DELETE CASCADE,label TEXT NOT NULL,title TEXT NOT NULL,goal INTEGER NOT NULL,content TEXT NOT NULL,created_at TEXT NOT NULL DEFAULT (datetime('now')));
+CREATE INDEX idx_writing_versions ON writing_versions(user_id,draft_id);
+CREATE TABLE scheduled_blocks (event_id INTEGER PRIMARY KEY REFERENCES events(id) ON DELETE CASCADE,user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,source TEXT NOT NULL,batch TEXT NOT NULL,expected TEXT NOT NULL,quantity INTEGER NOT NULL);
+CREATE INDEX idx_scheduled_blocks ON scheduled_blocks(user_id,batch);
+CREATE INDEX idx_recent_assignments ON assignments(user_id,updated_at DESC,id DESC);
+CREATE INDEX idx_recent_writing_drafts ON writing_drafts(user_id,updated_at DESC,id DESC);
+CREATE INDEX idx_recent_research_sources ON research_sources(user_id,updated_at DESC,id DESC);
+CREATE INDEX idx_recent_workbench_sheets ON workbench_sheets(user_id,updated_at DESC,id DESC);
+CREATE TABLE saved_searches (id INTEGER PRIMARY KEY AUTOINCREMENT, user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE, term TEXT NOT NULL, category TEXT NOT NULL, subject_id INTEGER REFERENCES subjects(id) ON DELETE CASCADE);
+CREATE UNIQUE INDEX idx_saved_searches ON saved_searches(user_id,term,category,COALESCE(subject_id,0));
+`,
 ];
 
-const current = db.prepare('PRAGMA user_version').get().user_version;
-for (let v = current; v < MIGRATIONS.length; v++) {
-  db.exec('BEGIN');
-  try { db.exec(MIGRATIONS[v]); db.exec('PRAGMA user_version = ' + (v + 1)); db.exec('COMMIT'); }
-  catch (e) { db.exec('ROLLBACK'); throw e; }
+function openDatabase(dir, local = false) {
+  fs.mkdirSync(dir, { recursive: true });
+  const db = new DatabaseSync(path.join(dir, 'lumen.db'));
+  try {
+    db.exec('PRAGMA foreign_keys = ON; PRAGMA busy_timeout = 5000;');
+    if (local) db.exec('PRAGMA journal_mode = WAL;');
+    const current = db.prepare('PRAGMA user_version').get().user_version;
+    if (current > MIGRATIONS.length) throw new Error('Newer database schema. Update Lumen.');
+    for (let v = current; v < MIGRATIONS.length; v++) {
+      db.exec('BEGIN');
+      db.exec(MIGRATIONS[v]);
+      db.exec('PRAGMA user_version = ' + (v + 1));
+      db.exec('COMMIT');
+    }
+    return db;
+  } catch (e) { db.close(); throw e; }
 }
 
+const db = config.cloud ? {
+  prepare: (sql) => requests.getStore().db.prepare(sql),
+  exec: (sql) => requests.getStore().db.exec(sql),
+} : openDatabase(config.dataDir, true);
+
 const q = {
+  // SQLite in early Node 22 builds only exposes all() for multi-row results.
+  rows: (sql,...params) => {
+    const statement=db.prepare(sql);
+    return statement.iterate ? statement.iterate(...params) : statement.all(...params);
+  },
   get: (sql, ...p) => db.prepare(sql).get(...p),
   all: (sql, ...p) => db.prepare(sql).all(...p),
   run: (sql, ...p) => db.prepare(sql).run(...p),
   tx(fn) { db.exec('BEGIN'); try { const r = fn(); db.exec('COMMIT'); return r; } catch (e) { db.exec('ROLLBACK'); throw e; } },
 };
-module.exports = { db, ...q };
+module.exports = { db, openDatabase, ...q };

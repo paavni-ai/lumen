@@ -65,3 +65,64 @@ test('practice done BEFORE building the plan does not tick its weak-topic step',
   const p = (await a.post('/api/session/today')).body, topic = p.steps.find((x) => x.type === 'topic');
   assert.ok(topic, 'a topic step exists'); assert.equal(topic.done, false, 'earlier answers shaped the plan but do not complete it');
 });
+
+test('timed session prioritises a near exam, saves remaining ids and counts Again once', async () => {
+  const a = client(env.base);
+  await a.post('/api/auth/register', { name: 'S', email: 'budget@example.com', password: 'password123' });
+  const create = async (name, date) => {
+    const subject = (await a.post('/api/subjects', { name, exam_date: date })).body.subject;
+    for (let i = 0; i < 14; i++) await a.post('/api/subjects/' + subject.id + '/flashcards', { front: 'Q' + i, back: 'A' + i });
+    return subject.id;
+  };
+  await create('Later', day(25));
+  const soon = await create('Soon', day(2));
+  for (const minutes of [-1, 0, 181, 2.5, '5']) assert.equal((await a.post('/api/session/today', { minutes })).status, 400);
+  const p = (await a.post('/api/session/today', { minutes: 5 })).body;
+  assert.equal(p.minutes_left, 5);
+  assert.equal(p.steps[0].subject_id, soon);
+  const ids = p.steps[0].pending;
+  assert.equal(ids.length, 12);
+  const review = (id, rating, confidence) => a.post('/api/flashcards/' + id + '/review', { rating, confidence, examReview: true });
+  assert.equal((await review(ids[0], 3, 9)).status, 400);
+  assert.equal((await review(ids[0], 3, 5)).body.next_due, day(1));
+  await review(ids[1], 0, 1);
+  await review(ids[1], 0, 1);
+  assert.equal((await a.get('/api/session/today')).body.steps[0].pending.length, 10);
+  for (const id of ids.slice(2)) await review(id, 2);
+  assert.equal((await a.get('/api/session/today')).body.complete, true);
+  assert.equal((await a.get('/api/subjects/' + soon + '/flashcards')).body.counts.due, 1);
+});
+
+test('a targeted quiz completes topic practice without adding grade evidence', async () => {
+  const a = client(env.base);
+  await a.post('/api/auth/register', { name: 'S', email: 'target@example.com', password: 'password123' });
+  const sid = (await a.post('/api/subjects', { name: 'Science' })).body.subject.id;
+  await a.post('/api/subjects/' + sid + '/mistakes', { question: 'Q', correct_answer: 'A', topic: 'Forces' });
+  for (let i = 0; i < 5; i++) await a.post('/api/subjects/' + sid + '/flashcards', { front: 'Q' + i, back: 'A' + i, topic: 'Forces' });
+  await a.post('/api/session/today');
+  const quiz = (await a.post('/api/quiz/start', { mode: 'quick', subject_id: sid, topic: 'Forces' })).body.quiz;
+  const answer = (q, confidence) => a.post('/api/quiz/' + quiz.id + '/answer', { qid: q.id, choice: 1, confidence });
+  assert.equal((await answer(quiz.questions[0], 99)).status, 400);
+  for (const q of quiz.questions.slice(0, 3)) assert.equal((await answer(q, 3)).status, 200);
+  const fin = (await a.post('/api/quiz/' + quiz.id + '/finish')).body;
+  assert.equal(fin.quiz.questions[0].confidence, 3);
+  assert.equal((await a.get('/api/session/today')).body.steps.find(x => x.type === 'topic').done, true);
+  assert.equal(require('../server/db').get('SELECT COUNT(*) n FROM evidence WHERE subject_id=?', sid).n, 0);
+});
+
+test('a confident miss is actionable until the next review, and stays private', async () => {
+  const a = client(env.base), b = client(env.base);
+  await a.post('/api/auth/register', { name: 'A', email: 'ca@example.com', password: 'password123' });
+  await b.post('/api/auth/register', { name: 'B', email: 'cb@example.com', password: 'password123' });
+  const sid = (await a.post('/api/subjects', { name: 'Physics' })).body.subject.id;
+  const url = '/api/subjects/' + sid + '/flashcards';
+  const card = (await a.post(url, { front: 'Unit of force?', back: 'Newton' })).body.card;
+  const review = '/api/flashcards/' + card.id + '/review';
+  await a.post(review, { rating: 0, confidence: 5 });
+  assert.deepEqual((await a.get(url)).body.blindSpots, [card.id]);
+  assert.equal((await a.get('/api/home')).body.recap.blindSpots, 1);
+  assert.equal((await b.get('/api/home')).body.recap.blindSpots, 0);
+  assert.equal((await b.get(url)).status, 404);
+  await a.post(review, { rating: 2, confidence: 3 });
+  assert.deepEqual((await a.get(url)).body.blindSpots, []);
+});

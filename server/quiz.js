@@ -25,10 +25,18 @@ function buildPool(uid, subjectId, topic, seed) {
   const qs = [];
   // fill-in-the-blank cards: the prompt shows blanks, the right option is what goes in them, wrong options are other cards' blanks
   const blanks = [...new Set(all('SELECT front FROM flashcards WHERE user_id=?' + (subjectId ? ' AND subject_id=?' : ''), ...(subjectId ? [uid, subjectId] : [uid])).flatMap((c) => (hasCloze(c.front) ? [clean(clozeAnswers(c.front).join(' / '), 160)] : [])))];
+  const groups = new Map();
+  const keyFor = c => JSON.stringify([c.subject_id, (c.topic || '').toLowerCase(), hasCloze(c.front)]);
+  for (const c of cards) {
+    const key = keyFor(c);
+    if (!groups.has(key)) groups.set(key, new Set());
+    groups.get(key).add(clean(hasCloze(c.front) ? clozeAnswers(c.front).join(' / ') : c.back, 160));
+  }
   for (const c of cards) {
     const cloze = hasCloze(c.front);
     const right = cloze ? clean(clozeAnswers(c.front).join(' / '), 160) : clean(c.back, 160);
-    const source = cloze && blanks.length >= MIN_POOL ? blanks : backs;
+    const related = groups.get(keyFor(c));
+    const source = related.size >= MIN_POOL ? [...related] : cloze && blanks.length >= MIN_POOL ? blanks : backs;
     if (source.length < MIN_POOL && backs.length < MIN_POOL) continue;
     const wrong = shuffle((source.length >= MIN_POOL ? source : backs).filter((b) => b.toLowerCase() !== right.toLowerCase()), seed + c.id).slice(0, 3);
     if (wrong.length < 3) continue;
@@ -66,7 +74,7 @@ function view(s) {
   const qs = JSON.parse(s.questions), ans = JSON.parse(s.answers), m = MODES[s.mode];
   return { id: s.id, mode: s.mode, subject_id: s.subject_id, label: m.label, seconds: m.seconds || null, total: qs.length, answered: s.answered, correct: s.correct, combo: s.combo, best_combo: s.best_combo, score: s.score,
     hearts: s.hearts, max_hearts: m.hearts || null, boss_hp: s.boss_hp, boss_max: m.hp || null, state: s.state,
-    questions: qs.map((q) => ({ ...publicQ(q), ...(ans[q.id] ? { your: ans[q.id].choice, correct: ans[q.id].correct, answer: q.answer, explanation: q.explanation } : {}) })) };
+    questions: qs.map((q) => ({ ...publicQ(q), ...(ans[q.id] ? { your: ans[q.id].choice, confidence: ans[q.id].confidence, correct: ans[q.id].correct, answer: q.answer, explanation: q.explanation } : {}) })) };
 }
 function bestOf(uid, mode) { return get("SELECT MAX(score) AS b FROM quiz_sessions WHERE user_id=? AND mode=? AND state='done'", uid, mode).b || 0; }
 
@@ -114,7 +122,9 @@ function mount(api, H) {
     const gained = correct ? 100 + Math.min(combo - 1, 5) * 20 + speedBonus : 0;
     let hearts = s.hearts, hp = s.boss_hp;
     if (s.mode === 'boss') { if (correct) hp = Math.max(0, hp - (10 + Math.min(combo, 5) * 2)); else hearts = Math.max(0, hearts - 1); }
-    ans[q.id] = { choice, correct };
+    const confidence = req.body?.confidence;
+    if (confidence != null && ![1, 2, 3].includes(confidence)) return bad(res, 'Invalid confidence level.');
+    ans[q.id] = { choice, correct, confidence };
     const answered = s.answered + 1, done = answered >= qs.length || (s.mode === 'boss' && (hp === 0 || hearts === 0));
     run('UPDATE quiz_sessions SET answers=?, answered=?, correct=correct+?, combo=?, best_combo=?, score=score+?, hearts=?, boss_hp=? WHERE id=?', JSON.stringify(ans), answered, correct ? 1 : 0, combo, best, gained, hearts, hp, s.id);
     // Mistake quiz: the answer is a real revisit of that mistake, under the one shared rule (two different days to resolve)

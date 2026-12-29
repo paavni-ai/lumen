@@ -15,10 +15,14 @@ export async function refreshGame() {
 export function paintChip() {
   const el = document.getElementById('xpchip'); if (!el) return;
   const s = G.summary;
+  const mobile = document.getElementById('xpchip-m');
+  mobile?.replaceChildren();
   el.replaceChildren();
   if (!s || !s.prefs.enabled) { el.classList.add('hidden'); return; }
   el.classList.remove('hidden');
   const l = s.level;
+  mobile?.append(h('a', { href: '#/quests', class: 'mchip', 'aria-label': s.streak.current+' | Lv '+l.n+' · '+s.streak.current+' day streak. Open quests' },
+    icon('flame',14),s.streak.current+' | Lv '+l.n));
   const up = lastXp !== null && s.xp > lastXp; lastXp = s.xp;
   el.append(h('a', { href: '#/quests', class: 'xpc' + (up ? ' xp-pulse' : ''), title: 'Level ' + l.n + ' - ' + l.name + '. ' + s.xp + ' XP. Open your quests and progress.' },
     h('div', { class: 'xp-top' }, h('b', null, 'Lv ' + l.n), h('span', null, l.name), s.streak.current > 0 ? h('em', { class: 'xp-fl' }, icon('flame', 14), String(s.streak.current)) : null),

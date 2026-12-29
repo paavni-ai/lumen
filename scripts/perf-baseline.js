@@ -5,7 +5,7 @@ const path = require('path');
 process.chdir(path.resolve(__dirname, '..'));
 const { boot, client } = require('../test/helpers');   // first: throwaway data dir
 const RUNS = Number(process.argv[2]) || 25;
-const SIZE = { subjects: 8, topics_per_subject: 12, cards_per_subject: 300, reviews: 1500, notes: 400, tasks: 600, mistakes: 300, journal: 300, focus: 400, questions: 200, docs: 40 };
+const SIZE = { subjects: 8, topics_per_subject: 12, cards_per_subject: 300, reviews: 1500, notes: 400, tasks: 600, mistakes: 300, journal: 300, focus: 400, questions: 200, docs: 40, queue_steps: 50, annotations_per_document: 20, assignments: 80, drafts: 120, sources: 300 };
 
 (async () => {
   const env = await boot({ ai: false });
@@ -23,6 +23,16 @@ const SIZE = { subjects: 8, topics_per_subject: 12, cards_per_subject: 300, revi
       for (let k = 1; k < 6; k++) db.run("INSERT INTO topic_links (user_id, subject_id, topic, requires, source) VALUES (?,?,?,?,'manual')", uid, sid, 'Topic ' + s + '-' + k, 'Topic ' + s + '-' + (k - 1));
       for (let c = 0; c < SIZE.cards_per_subject; c++) db.run('INSERT INTO flashcards (user_id, subject_id, topic, front, back, reps, interval_days, due_at, last_reviewed) VALUES (?,?,?,?,?,?,?,?,?)', uid, sid, 'Topic ' + s + '-' + (c % 12), 'Front ' + c, 'Back ' + c, c % 4, c % 20, day(-(c % 30)), c % 4 ? ts(c % 60) : null);
     }
+    const subjectAt=i=>subs[i%subs.length];
+    for(let i=0;i<SIZE.assignments;i++)
+      db.run('INSERT INTO assignments(user_id,subject_id,title,due_date,brief,rubric,milestones,checklist) VALUES(?,?,?,?,?,?,?,?)',
+        uid,subjectAt(i),'Practical '+i,day(-i%30),'Explain your findings.','[]','[]','[]');
+    for(let i=0;i<SIZE.drafts;i++)
+      db.run('INSERT INTO writing_drafts(user_id,subject_id,title,content,revision) VALUES(?,?,?,?,?)',
+        uid,subjectAt(i),'Draft '+i,JSON.stringify([['p',['Here is an example. '.repeat(300)]]]),'d'+i);
+    for(let i=0;i<SIZE.sources;i++)
+      db.run('INSERT INTO research_sources(user_id,subject_id,title,collection,details,revision) VALUES(?,?,?,?,?,?)',
+        uid,subjectAt(i),'Source '+i,'My sources',JSON.stringify({kind:'book',notes:'Consider this evidence. '.repeat(30),quotes:[]}), 's'+i);
     for (let i = 0; i < SIZE.reviews; i++) db.run("INSERT INTO evidence (user_id, subject_id, topic, topic_key, skill, awarded, max, source, at) VALUES (?,?,?,?,'recall',?,1,'flashcard',?)", uid, subs[i % subs.length], 'Topic', 'topic', i % 5 ? 1 : 0, ts(i % 80));
     for (let i = 0; i < SIZE.notes; i++) db.run('INSERT INTO notes (user_id, subject_id, title, body, words) VALUES (?,?,?,?,?)', uid, subs[i % subs.length], 'Note ' + i, '<p>' + 'word '.repeat(80) + '</p>', 80);
     for (let i = 0; i < SIZE.tasks; i++) db.run('INSERT INTO tasks (user_id, subject_id, title, due_date, status, priority) VALUES (?,?,?,?,?,2)', uid, subs[i % subs.length], 'Task ' + i, day(30 - (i % 60)), i % 3 ? 'todo' : 'done');
@@ -34,9 +44,26 @@ const SIZE = { subjects: 8, topics_per_subject: 12, cards_per_subject: 300, revi
   const bank = (await a.post('/api/subjects/' + subs[0] + '/banks', { name: 'Bank' })).body.bank;
   for (let i = 0; i < SIZE.questions; i++) await a.post('/api/banks/' + bank.id + '/questions', { type: 'short', stem: 'Question stem number ' + i, marks: 2, topic: 'Topic 0-' + (i % 12) });
   for (let i = 0; i < SIZE.docs; i += 10) await a.upload('/api/subjects/' + subs[i % subs.length] + '/documents', [...Array(10)].map((_, j) => ['doc' + (i + j) + '.txt', 'Searchable photosynthesis text ' + (i + j) + ' '.repeat(200), 'text/plain']));
+  db.tx(()=>{
+    for(let i=0;i<SIZE.queue_steps;i++)db.run("INSERT INTO study_queue(user_id,subject_id,tool,label,minutes,position) VALUES(?,?,'session',?,15,?)",uid,subs[i%subs.length],'Review '+i,i);
+    for(const doc of db.all('SELECT id FROM documents WHERE user_id=?',uid)){
+      for(let i=1;i<=SIZE.annotations_per_document;i++)db.run("INSERT INTO reading_annotations(user_id,document_id,unit,position,quote,comment,color) VALUES (?,?,1,0,?,?,'gold')",uid,doc.id,'Searchable photosynthesis text'.slice(0,i),'Revision note '+i);
+    }
+  });
   console.log('Seeded in ' + ((Date.now() - t0) / 1000).toFixed(1) + 's: ' + JSON.stringify(SIZE));
 
   const S = subs[0], endpoints = [
+    ['Study hub','/api/workspace'],['Assignments','/api/subjects/'+S+'/assignments'],
+    ['Writing desk','/api/subjects/'+S+'/writing'],['Research Centre','/api/subjects/'+S+'/research'],
+    ['Knowledge graph','/api/connections'],['Study scheduler','/api/schedule'],
+    ['Study trends','/api/trends?weeks=12'],['Challenges','/api/challenges'],
+    ['All tools search, no match','/api/search?q=unmatched'],['Saved searches','/api/saved-searches'],
+    ['Study queue','/api/study-queue'],['Reading notebook','/api/reading-notebook'],['Filtered notebook','/api/reading-notebook?q=revision&color=gold&offset=40'],
+    ['Activity and milestones', '/api/insights?days=84'], ['Home activity', '/api/insights?days=7'],
+    ['Mock builder', '/api/subjects/'+S+'/mock-exams'], ['Study coach','/api/session/coach'],
+    ['Weekly planner','/api/planner/week'],
+    ['Smart plan','/api/planner/smart'], ['Card review','/api/card-review'],
+    ['Tricky cards','/api/card-review?mode=tricky'], ['Subject report','/api/insights?days=7&subject='+S],
     ['Home', '/api/home'], ['Game summary (nav chip)', '/api/game/summary'], ['Performance Lab', '/api/performance'], ['Mastery + readiness', '/api/subjects/' + S + '/twin'],
     ['Study DNA', '/api/performance/dna'], ['Revision forecast', '/api/forecast/reviews'], ['Mistake Museum', '/api/mistakes/museum'], ['Mistake log', '/api/mistakes?status=open'],
     ['Knowledge Map', '/api/subjects/' + S + '/map'], ['Learning Vault', '/api/subjects/' + S + '/vault'], ['Vault search', '/api/subjects/' + S + '/vault?q=front 1'],

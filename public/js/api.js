@@ -1,7 +1,8 @@
-const H = { 'X-Requested-With': 'lumen', 'X-TZ-Offset': String(new Date().getTimezoneOffset()) };
+// A tab can remain open while the local offset changes.
+const headers = () => ({ 'X-Requested-With': 'lumen', 'X-TZ-Offset': String(new Date().getTimezoneOffset()) });
 export class ApiError extends Error { constructor(msg, status, data) { super(msg); this.status = status; this.data = data; } }
 async function req(method, url, body) {
-  const opts = { method, headers: { ...H }, credentials: 'same-origin' };
+  const opts = { method, headers: headers(), credentials: 'same-origin' };
   if (body !== undefined) { opts.headers['Content-Type'] = 'application/json'; opts.body = JSON.stringify(body); }
   let res;
   try { res = await fetch(url, opts); } catch { throw new ApiError('Cannot reach the server. Check your connection and try again.', 0); }

@@ -1,8 +1,12 @@
+import { examIntelligence } from './exam-intelligence.js';
+import { examDraft } from './exam-draft.js';
+import { mockTab } from './mock.js';
 import { h, icon, api, S, live, pageHead, section, tile, badge, niceDay, formModal, toast, act, emptyState, subjectOptions, field, todayStr, confirmDialog, modal, query, setQuery, tabsBar, subjectName, ago, clear, fmtMin, loading, errorBox } from '../kit.js';
 import { onLeave, colorOf } from '../state.js';
-import { bar, colorFor, pct } from '../charts.js';
+import { bar, pct } from '../charts.js';
 
-const TABS = [['practice', 'Practice'], ['banks', 'Question banks'], ['papers', 'Past papers'], ['history', 'History']];
+const TABS = [['practice', 'Practice'], ['mock', 'Mock exams'], ['intelligence', 'Exam Intelligence'], ['banks', 'Question banks'], ['papers', 'Past papers'], ['history', 'History']];
+const scoreColor = percent => percent >= 75 ? 'var(--good)' : percent >= 50 ? 'var(--accent-deep)' : 'var(--bad)';
 const TYPE_LABEL = { mcq: 'Multiple choice', truefalse: 'True / false', numeric: 'Numeric', short: 'Short answer', long: 'Extended answer' };
 const clock = (sec) => { sec = Math.max(0, Math.round(sec)); const hh = Math.floor(sec / 3600), m = Math.floor((sec % 3600) / 60), s = sec % 60; return (hh ? hh + ':' : '') + String(m).padStart(2, '0') + ':' + String(s).padStart(2, '0'); };
 const subj = () => { const q = query(); return q.subject ? Number(q.subject) : (S.subjects.find((s) => !s.archived) || {}).id || null; };
@@ -14,9 +18,11 @@ export function examsView(parts) {
   const subject = subj();
   const root = h('div', { class: 'view stack', style: { gap: '18px' } });
   const filter = h('select', { 'aria-label': 'Subject', style: { width: 'auto' }, onchange: (e) => setQuery('#/exams/' + tab, { subject: e.target.value }) }, ...subjectOptions(S.subjects).map(([v, l]) => h('option', { value: v, selected: Number(v) === subject }, l)));
-  root.append(pageHead({ dept: 'exams', title: 'Exam Centre', sub: 'Build question banks, sit timed or untimed practice, and study what past papers show. Marks here are your own practice, never official results.', actions: [filter] }), tabsBar(TABS, tab, '#/exams'));
+  const tabs = tabsBar(TABS, tab, '#/exams');
+  if (subject) for (const link of tabs.querySelectorAll('a')) link.hash += '?subject=' + subject;
+  root.append(pageHead({ dept: 'exams', title: 'Exam Centre', sub: 'Build question banks, sit timed or untimed practice, and study what past papers show. Marks here are your own practice, never official results.', actions: [h('a',{class:'btn soft',href:'#/exam-hub'+(subject?'?subject='+subject:'')},'Exam command centre'), filter] }), tabs);
   if (!subject) { root.append(emptyState('target', 'Add a subject first', 'Question banks and practice belong to a subject.', h('a', { class: 'btn', href: '#/academics' }, 'Add a subject'))); return root; }
-  root.append(tab === 'practice' ? practiceTab(subject) : tab === 'banks' ? banksTab(subject) : tab === 'papers' ? papersTab(subject) : historyTab(subject));
+  root.append(tab === 'intelligence' ? examIntelligence(subject) : tab === 'mock' ? mockTab(subject) : tab === 'practice' ? practiceTab(subject) : tab === 'banks' ? banksTab(subject) : tab === 'papers' ? papersTab(subject) : historyTab(subject));
   return root;
 }
 
@@ -30,7 +36,7 @@ async function retest() {
 function practiceTab(subject) {
   return live(async () => { const [banks, att, an] = await Promise.all([api.get('/api/subjects/' + subject + '/banks'), api.get('/api/subjects/' + subject + '/attempts'), api.get('/api/subjects/' + subject + '/paper-analysis')]); return { banks, att, an }; }, ({ banks, att, an }, reload) => {
     const total = banks.banks.reduce((n, b) => n + b.questions, 0);
-    if (!total) return h('div', { class: 'stack', style: { gap: '16px' } }, emptyState('target', 'Write some questions first', 'Practice is built from questions you add to a bank - your own, from your textbook, or copied from a past paper. Nothing is made up for you.', h('div', { class: 'row' }, h('a', { class: 'btn', href: '#/exams/banks?subject=' + subject }, 'Open question banks'), h('a', { class: 'btn soft', href: '#/exams/papers?subject=' + subject }, 'Add a past paper'))), recent(att.attempts));
+    if (!total) return h('div', { class: 'stack', style: { gap: '16px' } }, emptyState('target', 'Write some questions first', 'Practice is built from questions you add to a bank - your own, from your textbook, or copied from a past paper. Or choose Mock exams for built-in practice.', h('div', { class: 'row' }, h('a', { class: 'btn', href: '#/exams/banks?subject=' + subject }, 'Open question banks'), h('a', { class: 'btn soft', href: '#/exams/papers?subject=' + subject }, 'Add a past paper'), h('a', { class: 'btn soft', href: '#/exams/mock?subject=' + subject }, 'Build a mock'))), recent(att.attempts, subject));
     const sel = { banks: new Set(banks.banks.map((b) => b.id)), topics: new Set(), types: new Set(), difficulty: '', count: Math.min(10, total), mode: 'untimed', duration: 30, shuffle: true, weighted: false };
     const poolInfo = h('p', { class: 'muted small' });
     const refresh = () => { poolInfo.textContent = 'Up to ' + Math.min(100, total) + ' questions available in this subject.'; };
@@ -61,19 +67,19 @@ function practiceTab(subject) {
         field('Question banks', bankChips), topicNames.length ? field('Topics (leave empty for all)', chips(topicNames.map((t) => (t === 'Untagged' ? 'untagged' : t)), sel.topics, (x) => x)) : null,
         field('Question types (leave empty for all)', chips(Object.keys(TYPE_LABEL), sel.types, (x) => TYPE_LABEL[x])),
         h('div', { class: 'row wrap' }, field('Difficulty', diff), field('Questions', count), field('Mode', modeSeg)), durWrap, weighted, h('label', { class: 'check' }, h('input', { type: 'checkbox', checked: true, onchange: (e) => (sel.shuffle = e.target.checked) }), 'Shuffle the order'), poolInfo, err, h('div', null, start))),
-      h('div', { class: 'row wrap' }, h('a', { class: 'btn soft', href: '#/exams/retest?subject=' + subject }, icon('refresh', 16), 'Re-test my open mistakes')), recent(att.attempts));
+      h('div', { class: 'row wrap' }, h('a', { class: 'btn soft', href: '#/exams/retest?subject=' + subject }, icon('refresh', 16), 'Re-test my open mistakes')), recent(att.attempts, subject));
   });
 }
-function recent(attempts) {
+function recent(attempts, subject) {
   if (!attempts.length) return null;
-  return section('Recent attempts', h('div', { class: 'list' }, attempts.slice(0, 6).map(attemptRow)), h('a', { href: '#/exams/history', class: 'small' }, 'All history'));
+  return section('Recent attempts', h('div', { class: 'list' }, attempts.slice(0, 6).map(attemptRow)), h('a', { href: '#/exams/history?subject=' + subject, class: 'small' }, 'All history'));
 }
 const stateBadge = (a) => a.state === 'in_progress' ? badge('In progress', 'warn') : a.state === 'pending_marking' ? badge('Needs your marking', 'info') : badge('Final', 'good');
 function attemptRow(a) {
-  return h('a', { class: 'li', href: '#/exams/attempt/' + a.id, style: { textDecoration: 'none', color: 'inherit' } }, h('div', { class: 'grow' }, h('b', null, a.name), h('span', { class: 'muted small' }, ago(a.started_at) + (a.timed_out ? ' - timed out' : ''))), a.pct !== null && a.pct !== undefined ? h('b', { style: { color: colorFor(a.pct / 100) } }, Math.round(a.pct) + '%') : null, stateBadge(a));
+  return h('a', { class: 'li', href: '#/exams/attempt/' + a.id, style: { textDecoration: 'none', color: 'inherit' } }, h('div', { class: 'grow' }, h('b', null, a.name), h('span', { class: 'muted small' }, ago(a.started_at) + (a.timed_out ? ' - timed out' : ''))), a.pct !== null && a.pct !== undefined ? h('b', { style: { color: scoreColor(a.pct) } }, Math.round(a.pct) + '%') : null, stateBadge(a));
 }
 function historyTab(subject) {
-  return live(() => api.get('/api/subjects/' + subject + '/attempts'), (d) => d.attempts.length ? section('All attempts', h('div', { class: 'list' }, d.attempts.map(attemptRow))) : emptyState('history', 'No attempts yet', 'Finished practice is listed here with its marks, so you can see progress over time.', h('a', { class: 'btn', href: '#/exams/practice' }, 'Start practice')));
+  return live(() => api.get('/api/subjects/' + subject + '/attempts'), (d) => d.attempts.length ? section('All attempts', h('div', { class: 'list' }, d.attempts.map(attemptRow))) : emptyState('history', 'No attempts yet', 'Finished practice is listed here with its marks, so you can see progress over time.', h('a', { class: 'btn', href: '#/exams/practice?subject=' + subject }, 'Start practice')));
 }
 
 /* ---------- Question banks ---------- */
@@ -180,56 +186,160 @@ async function paperModal(p, reloadParent) {
 
 /* ---------- Attempt: take, mark, review ---------- */
 function attemptPage(id) {
+  const drafts = new Map();
+  const flags = new Set();
   const root = h('div', { class: 'view stack', style: { gap: '16px' } });
-  let attempt = null, idx = 0, answers = {}, timer = null, saveT = null, fetchedAt = 0, submitting = false;
-  const remaining = () => (attempt.remaining_sec === null || attempt.remaining_sec === undefined ? null : attempt.remaining_sec - (Date.now() - fetchedAt) / 1000);
-  async function load() { try { const r = await api.get('/api/attempts/' + id); attempt = r.attempt; fetchedAt = Date.now(); answers = { ...(attempt.answers || {}) }; paint(); } catch (e) { root.replaceChildren(errorBox(e, load), h('a', { class: 'btn soft', href: '#/exams' }, 'Back to Exam Centre')); } }
-  async function saveNow() { clearTimeout(saveT); saveT = null; try { const r = await api.put('/api/attempts/' + id + '/answers', { answers }); if (r.remaining_sec !== null && r.remaining_sec !== undefined) { attempt.remaining_sec = r.remaining_sec; fetchedAt = Date.now(); } } catch (e) { if (e.status === 409) { toast('Time ran out - your saved answers were submitted.', true); load(); } } }
-  const queueSave = () => { clearTimeout(saveT); saveT = setTimeout(saveNow, 700); };
-  // An answer typed in the last 700ms must not be lost on reload, tab close or navigating away.
-  const flushSave = () => {
-    if (!saveT || !attempt || attempt.state !== 'in_progress') return;
-    clearTimeout(saveT); saveT = null;
-    try { fetch('/api/attempts/' + id + '/answers', { method: 'PUT', keepalive: true, credentials: 'same-origin', headers: { 'Content-Type': 'application/json', 'X-Requested-With': 'lumen', 'X-TZ-Offset': String(new Date().getTimezoneOffset()) }, body: JSON.stringify({ answers }) }); } catch {}
-  };
-  window.addEventListener('beforeunload', flushSave); window.addEventListener('pagehide', flushSave);
-  onLeave(() => { flushSave(); window.removeEventListener('beforeunload', flushSave); window.removeEventListener('pagehide', flushSave); });
+  let attempt = null, idx = 0, answers = {}, timer = null, fetchedAt = 0, submitting = false, leftPage = false;
+  let autoAttempted = false;
+  const remaining = () => (attempt.remaining_sec == null ? null : attempt.remaining_sec - (Date.now() - fetchedAt) / 1000);
+  const draft = examDraft(id, {
+    position: () => ({ index: idx, flags: [...flags].map(String) }),
+    onClosed: latest => {
+      toast(latest.timed_out ? 'Time ran out. Your saved answers were submitted.' : 'This attempt was already submitted.', true);
+      openAttempt(latest);
+    },
+    reload: load
+  });
+  function openAttempt(latest) {
+    if (leftPage) return;
+    attempt = latest;
+    fetchedAt = Date.now();
+    answers = { ...(attempt.answers || {}) };
+    idx = attempt.index || 0;
+    flags.clear();
+    for (const q of attempt.questions) if (attempt.flags?.includes(String(q.id))) flags.add(q.id);
+    draft.init(attempt);
+    paint();
+  }
+  async function load() {
+    try { openAttempt((await api.get('/api/attempts/' + id)).attempt); }
+    catch (e) {
+      if (attempt) toast(e.message, true);
+      else root.replaceChildren(errorBox(e, load), h('a', { class: 'btn soft', href: '#/exams' }, 'Back to Exam Centre'));
+    }
+  }
+  function move(i) {
+    if (idx === i) return;
+    idx = i;
+    draft.update();
+    draft.save();
+    paint();
+    root.querySelector('.qstem')?.focus();
+  }
   async function submit(auto) {
-    if (submitting) return; submitting = true; clearInterval(timer);
-    try { const r = await api.post('/api/attempts/' + id + '/submit', { answers }); attempt = r.attempt; fetchedAt = Date.now(); if (auto) toast('Time is up - your answers were submitted.'); paint(); } catch (e) { toast(e.message, true); submitting = false; load(); }
-    submitting = false;
+    if (submitting || attempt.state !== 'in_progress' || leftPage) return;
+    submitting = true;
+    root.inert = true;
+    try {
+      const result = await draft.submit();
+      if (!result || leftPage) return;
+      if (auto || result.timed_out) toast('Time is up. Your saved answers were submitted.');
+      openAttempt(result);
+    } finally {
+      root.inert = false;
+      submitting = false;
+    }
   }
   function paint() {
     clearInterval(timer);
+    if (timer && attempt.state !== 'in_progress') document.title = 'Lumen - your personal study space';
     if (attempt.state === 'in_progress') root.replaceChildren(taking()); else if (attempt.state === 'pending_marking') root.replaceChildren(marking()); else root.replaceChildren(results());
   }
   /* taking */
   function taking() {
     const qs = attempt.questions, q = qs[idx]; const answered = (x) => answers[x.id] !== undefined && String(answers[x.id]).trim() !== '';
-    const clockEl = h('span', { class: 'clock' }, ''), tick = () => { const r = remaining(); if (r === null) return; clockEl.textContent = clock(r); clockEl.classList.toggle('low', r < 120); document.title = clock(r) + ' - Lumen'; if (r <= 0 && !submitting) submit(true); };
-    if (remaining() !== null) { tick(); timer = setInterval(tick, 500); onLeave(() => { clearInterval(timer); document.title = 'Lumen - your personal study space'; }); }
-    const setAns = (v) => { answers[q.id] = v; queueSave(); nav.querySelectorAll('button')[idx].classList.toggle('ans', answered(q)); };
+    const clockEl = h('span', { class: 'clock' }, ''), tick = () => { const r = remaining(); if (r === null) return; clockEl.textContent = clock(r); clockEl.classList.toggle('low', r < 120); document.title = clock(r) + ' - Lumen'; if (r <= 0 && !submitting && !autoAttempted) { autoAttempted = true; submit(true); } };
+    if (remaining() !== null) { tick(); timer = setInterval(tick, 500); }
+    const setAns = (v) => { answers[q.id] = v; draft.update(q.id, v); nav.children[idx].classList.toggle('ans', answered(q)); nav.children[idx].setAttribute('aria-label', label(q, idx)); progress.textContent = summary(); };
+    const label = (x, i) => 'Question ' + (i + 1) + (answered(x) ? ', answered' : ', unanswered') + (flags.has(x.id) ? ', flagged' : '');
+    const summary = () => qs.filter(answered).length + ' of ' + qs.length + ' answered · ' + flags.size + ' flagged';
+    const progress = h('span', { class: 'small' }, summary());
     let input;
-    if (q.type === 'mcq') input = h('div', { class: 'opts', role: 'radiogroup' }, q.options.map((o, i) => { const b = h('button', { type: 'button', role: 'radio', 'aria-checked': String(String(answers[q.id]) === String(i)), class: 'opt' + (String(answers[q.id]) === String(i) ? ' sel' : ''), onclick: () => { setAns(String(i)); input.querySelectorAll('.opt').forEach((x, k) => { x.classList.toggle('sel', k === i); x.setAttribute('aria-checked', String(k === i)); }); } }, h('span', { class: 'l' }, String.fromCharCode(65 + i)), h('span', null, o)); return b; }));
-    else if (q.type === 'truefalse') input = h('div', { class: 'opts', role: 'radiogroup' }, ['true', 'false'].map((v) => h('button', { type: 'button', role: 'radio', class: 'opt' + (answers[q.id] === v ? ' sel' : ''), onclick: () => { setAns(v); input.querySelectorAll('.opt').forEach((x) => x.classList.toggle('sel', x.dataset.v === v)); }, 'data-v': v }, h('span', { class: 'l' }, v === 'true' ? 'T' : 'F'), h('span', null, v === 'true' ? 'True' : 'False'))));
-    else if (q.type === 'numeric') input = h('input', { type: 'number', step: 'any', value: answers[q.id] ?? '', placeholder: 'Your answer', 'aria-label': 'Your numeric answer', style: { maxWidth: '260px' }, oninput: (e) => setAns(e.target.value) });
-    else input = h('textarea', { rows: q.type === 'long' ? 12 : 5, placeholder: 'Write your answer', 'aria-label': 'Your answer', value: answers[q.id] ?? '', oninput: (e) => setAns(e.target.value) }, answers[q.id] ?? '');
-    const nav = h('div', { class: 'qnav', role: 'navigation', 'aria-label': 'Questions' }, qs.map((x, i) => h('button', { type: 'button', class: (answered(x) ? 'ans ' : '') + (i === idx ? 'cur' : ''), 'aria-label': 'Question ' + (i + 1) + (answered(x) ? ', answered' : ''), onclick: () => { saveNow(); idx = i; paint(); } }, String(i + 1))));
-    const unanswered = qs.filter((x) => !answered(x)).length;
+    if (q.type === 'mcq' || q.type === 'truefalse') {
+      const binary = q.type === 'truefalse';
+      const choices = binary ? ['True', 'False'] : q.options;
+      const values = choices.map((choice, i) => binary ? choice.toLowerCase() : String(i));
+      const selection = values.indexOf(String(answers[q.id]));
+      function choose(i) {
+        setAns(values[i]);
+        Array.from(input.children).forEach((node, k) => {
+          node.classList.toggle('sel', k === i);
+          node.setAttribute('aria-checked', String(k === i));
+          node.tabIndex = k === i ? 0 : -1;
+        });
+      }
+      input = h('div', { class: 'opts', role: 'radiogroup', 'aria-labelledby': 'exam-stem' },
+        choices.map((choice, i) => h('button', {
+          type: 'button', role: 'radio', 'aria-checked': String(i === selection),
+          tabindex: Math.max(0, selection) === i ? 0 : -1,
+          class: 'opt' + (i === selection ? ' sel' : ''), onclick: () => choose(i),
+          onkeydown: event => {
+            if (!['ArrowRight', 'ArrowDown', 'ArrowLeft', 'ArrowUp'].includes(event.key)) return;
+            event.preventDefault();
+            const step = ['ArrowRight', 'ArrowDown'].includes(event.key) ? 1 : -1;
+            const next = (i + step + choices.length) % choices.length;
+            choose(next);
+            input.children[next].focus();
+          }
+        }, h('span', { class: 'l', 'aria-hidden': 'true' }, binary ? choice[0] : String.fromCharCode(65 + i)),
+        h('span', null, choice))));
+    }
+    else if (q.type === 'numeric') input = h('input', { type: 'number', step: 'any', value: answers[q.id] ?? '', placeholder: 'Your answer', 'aria-describedby': 'exam-stem', 'aria-label': 'Your numeric answer', style: { maxWidth: '260px' }, oninput: (e) => setAns(e.target.value) });
+    else input = h('textarea', { rows: q.type === 'long' ? 12 : 5, maxlength: 8000, placeholder: 'Write your answer', 'aria-describedby': 'exam-stem', 'aria-label': 'Your answer', value: answers[q.id] ?? '', oninput: (e) => setAns(e.target.value) }, answers[q.id] ?? '');
+    const nav = h('div', { class: 'qnav', role: 'navigation', 'aria-label': 'Questions' }, qs.map((x, i) => h('button', { type: 'button', class: (answered(x) ? 'ans ' : '') + (i === idx ? 'cur' : ''), 'aria-label': label(x, i), 'aria-current': idx === i ? 'step' : null, onclick: () => move(i) }, String(i + 1))));
+    for (const [i, item] of qs.entries()) if (flags.has(item.id)) {
+      const b = nav.children[i];
+      b.textContent += ' ⚑';
+    }
+    const submitPaper = async () => {
+      const left = qs.filter(x => !answered(x)).length;
+      if ((left || flags.size) && !(await confirmDialog('Submit with ' + left + ' unanswered?',
+        flags.size + ' flagged for review. Blank questions score zero.', 'Submit'))) return;
+      await submit(false);
+    };
+    const tools = h('div', { class: 'row wrap' },
+      h('button', { class: 'btn sm soft', 'aria-pressed': String(flags.has(q.id)), onclick: () => {
+        if (flags.has(q.id)) flags.delete(q.id); else flags.add(q.id);
+        draft.update();
+        paint();
+        root.querySelector('[aria-pressed]')?.focus();
+      } }, flags.has(q.id) ? 'Remove flag' : '⚑ Flag question'),
+      flags.size ? h('button', { class: 'btn sm ghost', onclick: () => {
+        const indexes = qs.map((x, i) => flags.has(x.id) ? i : -1).filter(i => i >= 0);
+        move(indexes.find(i => i > idx) ?? indexes[0]);
+      } }, 'Review flagged (' + flags.size + ')') : null,
+      document.fullscreenEnabled ? h('button', { class: 'btn sm ghost', onclick: async () => {
+        try {
+          if (document.fullscreenElement) await document.exitFullscreen();
+          else await document.documentElement.requestFullscreen();
+        } catch { toast('Full screen is unavailable here.', true); }
+      } }, 'Toggle full screen') : null,
+      attempt.duration_min && attempt.max ? badge('Pace · ' + clock(attempt.duration_min * 60 * q.marks / attempt.max) + ' for this question') : null);
     return h('div', { class: 'stack', style: { gap: '16px' } },
-      h('div', { class: 'examtop' }, h('div', { class: 'grow' }, h('b', null, attempt.name), h('div', { class: 'muted small' }, 'Question ' + (idx + 1) + ' of ' + qs.length + ' - ' + attempt.max + ' marks total')), remaining() !== null ? h('div', null, clockEl, h('div', { class: 'muted small', style: { textAlign: 'right' } }, 'time left')) : badge('Untimed'), h('button', { class: 'btn', onclick: async () => { if (unanswered && !(await confirmDialog('Submit with ' + unanswered + ' unanswered?', 'Blank questions score zero.', 'Submit'))) return; await saveNow(); submit(false); } }, 'Submit')),
-      h('div', { class: 'qcard' }, h('div', { class: 'qhead' }, badge('Q' + (idx + 1)), badge(q.marks + (q.marks === 1 ? ' mark' : ' marks'), 'info'), badge(TYPE_LABEL[q.type]), q.topic ? badge(q.topic) : null), h('p', { class: 'qstem' }, q.stem), input),
-      h('div', { class: 'row between' }, h('button', { class: 'btn ghost', disabled: idx === 0, onclick: () => { saveNow(); idx--; paint(); } }, 'Previous'), nav, idx < qs.length - 1 ? h('button', { class: 'btn soft', onclick: () => { saveNow(); idx++; paint(); } }, 'Next') : h('button', { class: 'btn', onclick: async () => { if (unanswered && !(await confirmDialog('Submit with ' + unanswered + ' unanswered?', 'Blank questions score zero.', 'Submit'))) return; await saveNow(); submit(false); } }, 'Finish')),
-      h('p', { class: 'muted small' }, 'Answers save automatically. ' + (remaining() !== null ? 'The clock runs on the server; refreshing will not reset it and the attempt submits itself when time is up.' : 'There is no time limit.')));
+      h('div', { class: 'examtop' }, h('div', { class: 'grow' }, h('h1', { class: 'exam-name' }, attempt.name), h('div', { class: 'muted small' }, 'Question ' + (idx + 1) + ' of ' + qs.length + ' - ' + attempt.max + ' marks total')), remaining() !== null ? h('div', null, clockEl, h('div', { class: 'muted small', style: { textAlign: 'right' } }, 'time left')) : badge('Untimed'), h('button', { class: 'btn', onclick: submitPaper }, 'Submit')),
+      h('div', { class: 'row between wrap' }, progress, draft.status),
+      tools,
+      h('div', { class: 'qcard' }, h('div', { class: 'qhead' }, badge('Q' + (idx + 1)), badge(q.marks + (q.marks === 1 ? ' mark' : ' marks'), 'info'), badge(TYPE_LABEL[q.type]), q.topic ? badge(q.topic) : null), h('p', { class: 'qstem', id: 'exam-stem', tabindex: -1 }, q.stem), input),
+      h('div', { class: 'row between wrap exam-move' }, h('button', { class: 'btn ghost', disabled: idx === 0, onclick: () => move(idx - 1) }, 'Previous'), nav, idx < qs.length - 1 ? h('button', { class: 'btn soft', onclick: () => move(idx + 1) }, 'Next') : h('button', { class: 'btn', onclick: submitPaper }, 'Finish')),
+      h('p', { class: 'muted small' }, 'Answers, flags and your place save together. ' + (remaining() !== null ? 'The clock runs on the server; refreshing will not reset it and the attempt submits itself when time is up.' : 'There is no time limit.')));
+  }
+  function focusRemaining() {
+    const node = root.querySelector('.qcard[data-pending]') || root.querySelector('h1');
+    if (!node) return;
+    node.tabIndex = -1;
+    node.focus({ preventScroll: true });
+    node.scrollIntoView({ block: 'start' });
   }
   /* marking */
   function marking() {
     const pend = attempt.questions.filter((q) => q.score && q.score.status === 'pending');
     return h('div', { class: 'stack', style: { gap: '16px' } }, hdr('Mark your written answers'),
-      h('div', { class: 'callout info' }, h('b', null, pend.length + ' answer' + (pend.length === 1 ? '' : 's') + ' to mark. '), 'Compare each answer with the model answer and award the marks you honestly earned, in half-mark steps. The attempt becomes final when every written answer is marked.'),
+      h('div', { class: 'callout info' }, h('b', null, pend.length + ' answer' + (pend.length === 1 ? '' : 's') + ' to mark. '), 'Compare with the sample answer. Tick each point you earned where shown, or enter a mark in half-mark steps. The attempt becomes final when every written answer is marked.'),
+      attempt.questions.length > 1 ? h('div', null,
+        h('button', { type: 'button', class: 'btn soft sm', onclick: focusRemaining }, 'Next unmarked answer')) : null,
       attempt.questions.map((q, i) => reviewCard(q, i, true)));
   }
-  const hdr = (t) => h('div', { class: 'row between wrap' }, h('div', null, h('h2', null, t), h('p', { class: 'muted' }, attempt.name)), h('a', { class: 'btn ghost', href: '#/exams' }, 'Exam Centre'));
+  const hdr = (t) => h('div', { class: 'row between wrap' }, h('div', null, h('h1', null, t), h('p', { class: 'muted' }, attempt.name)), h('a', { class: 'btn ghost', href: '#/exams?subject=' + attempt.subject_id }, 'Exam Centre'));
   function reviewCard(q, i, markable) {
     const sc = q.score || {}; const st = sc.status;
     const ans = q.yours === null || q.yours === undefined || q.yours === '' ? h('span', { class: 'muted' }, 'No answer') : q.type === 'mcq' ? q.options[Number(q.yours)] : q.type === 'truefalse' ? (q.yours === 'true' ? 'True' : 'False') : q.yours;
@@ -239,25 +349,116 @@ function attemptPage(id) {
       h('p', { class: 'qstem' }, q.stem), h('div', null, h('b', { class: 'small' }, 'Your answer'), h('p', { style: { whiteSpace: 'pre-wrap' } }, ans)),
       h('div', { class: 'callout' + (st === 'auto' && sc.correct ? ' good' : st === 'auto' ? ' bad' : '') }, h('b', null, q.type === 'short' || q.type === 'long' ? 'Model answer / marking points' : 'Correct answer'), h('p', { style: { whiteSpace: 'pre-wrap' } }, right || 'No model answer was written for this question.')),
       q.explanation ? h('p', { class: 'small muted', style: { whiteSpace: 'pre-wrap' } }, h('b', null, 'Explanation: '), q.explanation) : null, sc.feedback ? h('p', { class: 'small' }, h('b', null, 'Your note: '), sc.feedback) : null);
+    if (q.criteria && st !== 'pending') {
+      card.append(h('ul', null, q.criteria.map((point, j) => h('li', null,
+        h('b', null, sc.points?.[j] ? 'Earned · ' : 'Missed · '), point))));
+    }
     if (markable && st === 'pending') {
+      card.dataset.pending = 'true';
+      card.setAttribute('role', 'group');
+      card.setAttribute('aria-label', 'Question ' + (i + 1) + ' to mark');
+      if (!drafts.has(q.id)) drafts.set(q.id, { points: q.criteria?.map(() => false), note: '', mark: 0 });
+      const draft = drafts.get(q.id);
+      if (q.criteria) card.append(h('fieldset', { class: 'mock-points' },
+        h('legend', null, 'One mark per point earned'),
+        q.criteria.map((point, j) => h('label', null,
+          h('input', { type: 'checkbox', checked: draft.points[j], onchange: e => { draft.points[j] = e.target.checked; } }), point))));
       const v = h('input', { type: 'number', min: 0, max: q.marks, step: 0.5, value: 0, 'aria-label': 'Marks awarded', style: { width: '100px' } }), fb = h('input', { type: 'text', maxlength: 800, placeholder: 'Optional note to yourself' });
-      const err = h('p', { class: 'err' });
-      const btn = h('button', { class: 'btn', onclick: async () => { err.textContent = ''; btn.disabled = true; try { const r = await api.post('/api/attempts/' + id + '/mark', { question_id: q.id, awarded: Number(v.value), feedback: fb.value }); attempt = r.attempt; fetchedAt = Date.now(); paint(); if (attempt.state === 'final') toast('All marked. Your result is final.'); } catch (e) { err.textContent = e.message; btn.disabled = false; } } }, 'Save mark');
-      card.append(h('div', { class: 'row wrap' }, h('b', { class: 'small' }, 'Marks out of ' + q.marks + ':'), v, fb, btn), err);
+      fb.value = draft.note;
+      fb.oninput = () => { draft.note = fb.value; };
+      fb.setAttribute('aria-label', 'Note for question ' + (i + 1));
+      v.value = draft.mark;
+      v.oninput = () => { draft.mark = v.value; };
+      const err = h('p', { class: 'err', role: 'alert' });
+      const btn = h('button', { class: 'btn', onclick: async () => {
+        err.textContent = '';
+        // Only one submitted mark can redraw the list at a time. Preserve any work on other responses.
+        const buttons = root.querySelectorAll('[data-pending] button');
+        buttons.forEach(b => { b.disabled = true; });
+        try {
+          const r = await api.post('/api/attempts/' + id + '/mark', {
+            question_id: q.id, points: draft.points, awarded: Number(v.value), feedback: fb.value
+          });
+          if (leftPage) return;
+          attempt = r.attempt;
+          drafts.delete(q.id);
+          paint();
+          focusRemaining();
+          if (attempt.state === 'final') toast('All marked. Your result is final.');
+        } catch (e) {
+          err.textContent = e.message;
+          buttons.forEach(b => { b.disabled = false; });
+        }
+      } }, 'Save mark');
+      card.append(h('div', { class: 'row wrap' }, q.criteria ? null : h('b', { class: 'small' }, 'Marks out of ' + q.marks + ':'), q.criteria ? null : v, fb, btn), err);
+    }
+    const pack = /^x-([a-z]+)-/.exec(q.id)?.[1];
+    if (pack && attempt.state === 'final') {
+      const retry = h('button', { type: 'button', class: 'btn soft sm', onclick: () => act(retry, async () => {
+        const next = await api.post('/api/attempts/' + attempt.id + '/retry', { question_id: q.id });
+        location.hash = '#/exams/attempt/' + next.attempt.id;
+      }) }, 'Retry this question');
+      card.append(h('div', { class: 'row wrap' }, retry,
+        h('a', { class: 'btn ghost sm', href: '#/exams/mock?subject=' + attempt.subject_id +
+          '&pack=' + pack + '&topic=' + encodeURIComponent(q.topic) + '&count=1&style=fresh' }, 'Check for a new source')));
     }
     return card;
   }
+  function answerReview() {
+    const qs = attempt.questions;
+    const filters = [
+      ['all', 'All questions', () => true],
+      ['missed', 'Missed marks on attempts', q => q.score?.status !== 'unanswered' && q.score?.awarded < q.marks],
+      ['blank', 'Left blank', q => q.score?.status === 'unanswered'],
+      ['notes', 'With notes', q => !!q.score?.feedback]
+    ];
+    const cards = h('div', { class: 'stack exam-review' });
+    const count = h('span', { role: 'status', class: 'small muted' });
+    const filter = h('select', { 'aria-label': 'Filter reviewed questions', onchange: render },
+      filters.map(([key, name, matches]) => {
+        const n = qs.filter(matches).length;
+        return h('option', { value: key, disabled: n === 0 }, name + ' (' + n + ')');
+      }));
+    function render() {
+      const matches = filters.find(([key]) => key === filter.value)[2];
+      const visible = qs.flatMap((q, i) => matches(q) ? [reviewCard(q, i, false)] : []);
+      cards.replaceChildren(...visible);
+      count.textContent = 'Showing ' + visible.length + ' of ' + qs.length;
+    }
+    render();
+    return h('div', { class: 'stack exam-review' },
+      qs.length > 1 ? h('div', { class: 'row wrap' }, h('h2', null, 'Answer review'), filter, count) : null,
+      cards);
+  }
   /* results */
   function results() {
-    const pctV = attempt.pct; const next = [];
+    const pctV = attempt.pct;
+    const pack = /^x-([a-z]+)-/.exec(attempt.questions[0]?.id)?.[1];
+    const focus = attempt.topics.filter(t => t.awarded < t.max).sort((a,b) => a.pct - b.pct)[0];
+    const retry = '#/exams/' + (pack ? 'mock' : 'practice') + '?subject=' + attempt.subject_id +
+      (pack ? '&pack=' + pack + (focus ? '&topic=' + encodeURIComponent(focus.topic) + '&count=1' : '') : '');
+    const blank = attempt.questions.filter(q => q.score?.status === 'unanswered').reduce((n, q) => n + q.marks, 0);
+    const lost = Math.max(0, attempt.max - attempt.total - blank);
     return h('div', { class: 'stack', style: { gap: '16px' } }, hdr('Results'),
-      h('div', { class: 'card row wrap', style: { gap: '30px' } }, h('div', null, h('div', { class: 'scorebig', style: { color: colorFor(pctV / 100) } }, Math.round(pctV) + '%'), h('div', { class: 'muted' }, attempt.total + ' of ' + attempt.max + ' marks' + (attempt.timed_out ? ' - timed out' : ''))),
-        h('div', { class: 'grow', style: { minWidth: '240px' } }, attempt.topics.map((t) => h('div', { class: 'topicbar' }, h('span', null, t.topic || 'Untagged'), bar(t.pct / 100), h('span', { class: 'small' }, t.awarded + '/' + t.max))))),
+      query().session === '1' ? h('a', { class: 'btn soft', href: '#/session' }, 'Return to today’s session') : null,
+      h('div', { class: 'card row wrap', style: { gap: '30px' } }, h('div', null, h('div', { class: 'scorebig', style: { color: scoreColor(pctV) } }, Math.round(pctV) + '%'), h('div', { class: 'muted' }, attempt.total + ' of ' + attempt.max + ' marks' + (attempt.timed_out ? ' - timed out' : ''))),
+        h('div', { class: 'grow', style: { minWidth: 'min(100%,240px)' } }, attempt.topics.map((t) => h('div', { class: 'topicbar' }, h('span', null, t.topic || 'Untagged'), bar(t.pct / 100), h('span', { class: 'small' }, t.awarded + '/' + t.max))))),
+      h('div', { class: 'callout info' }, h('b', null, 'Where to focus next'),
+        h('p', null, blank + ' marks left blank · ' + lost + ' marks missed on attempted questions.'),
+        h('p', null, blank > lost ? 'Try a timed round and flag slow questions for a second pass.' :
+          lost ? 'Explain the first missed step, then try the question without looking.' : 'Try choosing a strategy without topic hints.'),
+        h('a',{class:'btn soft sm',href:'#/exams/intelligence?subject='+attempt.subject_id+'&attempt='+attempt.id},'Compare marks and plan practice'),
+        pack ? h('a', { class: 'btn soft sm', href: '#/exams/mock?subject=' + attempt.subject_id + '&pack=' + pack + '&style=mixed' }, 'Mix topics without hints') : null),
       h('p', { class: 'muted small' }, attempt.provenance || 'Marks come from your own practice: objective questions are marked automatically and written answers by you. This is not an official result.'),
-      h('div', { class: 'row wrap' }, h('a', { class: 'btn soft', href: '#/studio/mistakes?subject=' + attempt.subject_id }, 'See mistakes logged'), h('a', { class: 'btn soft', href: '#/exams/retest?subject=' + attempt.subject_id }, 'Re-test open mistakes'), h('a', { class: 'btn', href: '#/exams/practice?subject=' + attempt.subject_id }, 'Practice again'), h('button', { class: 'btn danger', onclick: async () => { if (await confirmDialog('Delete this attempt?', 'Its marks are removed from your history. XP you earned stays.')) await act(null, async () => { await api.del('/api/attempts/' + id); location.hash = '#/exams/history?subject=' + attempt.subject_id; }, 'Deleted.'); } }, icon('trash', 16), 'Delete')),
-      attempt.questions.map((q, i) => reviewCard(q, i, false)));
+      h('div', { class: 'row wrap' }, h('a', { class: 'btn soft', href: '#/studio/mistakes?subject=' + attempt.subject_id }, 'See mistakes logged'), h('a', { class: 'btn soft', href: '#/exams/retest?subject=' + attempt.subject_id }, 'Re-test open mistakes'), h('a', { class: 'btn', href: retry }, pack && focus ? 'Practise ' + focus.topic : 'Practice again'), h('button', { class: 'btn danger', onclick: async () => { if (await confirmDialog('Delete this attempt?', 'Its marks are removed from your history. XP you earned stays.')) await act(null, async () => { await api.del('/api/attempts/' + id); location.hash = '#/exams/history?subject=' + attempt.subject_id; }, 'Deleted.'); } }, icon('trash', 16), 'Delete')),
+      answerReview());
   }
-  onLeave(() => { clearInterval(timer); clearTimeout(saveT); });
+  onLeave(() => {
+    leftPage = true;
+    draft.dispose();
+    clearInterval(timer);
+    if (timer) document.title = 'Lumen - your personal study space';
+  });
   root.append(loading('Opening attempt...')); load();
   return root;
 }

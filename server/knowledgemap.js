@@ -34,6 +34,9 @@ function buildMap(topics, links) {
     return { id: t.id, name: t.name, chapter_id: t.chapter_id ?? null, done: !!t.done, depth: depth.get(t.id), status, waiting_on: t.done ? [] : waiting,
       requires: reqs.get(t.id), needed_by: deps.get(t.id), linked: reqs.get(t.id).length + deps.get(t.id).length > 0, sort: t.sort ?? 0 };
   }).sort((x, y) => x.depth - y.depth || x.sort - y.sort || x.name.localeCompare(y.name));
+  // Only the last incomplete requirement can immediately unlock a topic.
+  const remaining = new Map(nodes.map(n => [n.id, n.waiting_on.length]));
+  for (const n of nodes) n.unlocks = n.done ? [] : n.needed_by.filter(id => remaining.get(id) === 1);
   // order within each layer (for drawing and for the text path)
   const layers = []; for (const n of nodes) (layers[n.depth] = layers[n.depth] || []).push(n.id);
   const linked = nodes.filter((n) => n.linked);

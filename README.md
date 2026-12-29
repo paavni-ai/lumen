@@ -1,6 +1,22 @@
 # Lumen - personal learning platform (nine departments, no AI required)
 
+## Deploy the friend test on Vercel
+
+Use the [main branch](https://github.com/paavni-ai/lumen/tree/main) and [Vercel setup instructions](docs/DEPLOY.md#vercel-with-private-storage). The public homepage includes Log in, Sign up and a guest demo. Connect a private Blob store for accounts. The homepage and API run together in the Container preset.
+
+[Lumen 7.0 guide](docs/lumen-7.md) covers assignments, research, writing, study scheduling, exams, study games, progress, search and offline practice.
+
+[Lumen 5.0 guide](docs/lumen-5.md) covers Smart plan, Exam Intelligence, cross-subject card review, weekly reports and the upgrade procedure.
+
+[Lumen 4.0 guide](docs/lumen-4.md) covers Recall Lab, the new dashboard, study coach, full practice exams, activity calendar, flashcards and release setup.
+
+The earlier [Lumen 3.0 practice guide](docs/lumen-3.md) covers mixed sets, fresh sources, exact retries and readiness evidence.
+
 Node + Express backend, SQLite (node:sqlite), vanilla ES-module front end (no build step). Nine departments: Home, My Academics, Study Studio, Exam Centre, Academic Planner, Performance Lab, Resource Library, Focus Room, Personalisation. AI is optional and off by default (`AI_ENABLED`).
+
+[Guided study and exam preparation](docs/guided-study.md) covers the guest demo, daily plans, mistake analysis, paired practice and offline decks.
+
+Paired practice includes 150 questions across 75 topics. It uses the six CSV files in [docs/exam-practice](docs/exam-practice/README.md). Include these files with the server in manual releases. The Dockerfile copies them separately. Run `node test/paired_hour.js` for the optional hour-long wall-clock check on temporary data. The ordinary server suite checks the unlock boundary without waiting an hour. For a two-account recovery drill with three forced restarts of a disposable server, run `node test/reliability_hour.js --simulated`. Omit `--simulated` for real elapsed time. Keep the computer awake during that run. Missed checks invalidate the result.
 
 ## Run
 ```
@@ -31,7 +47,7 @@ Passwords: scrypt. Sessions: random token, only its SHA-256 stored, HttpOnly Sam
 - Retrieval is keyword (BM25), not embeddings.
 
 ## Deploying, logs and install
-See `docs/deployment.md` (run, keep running, HTTPS proxy, backups, updating, pre-launch checklist). `npm start` writes one JSON log line per API request and error (method, route, status, time, user id; never bodies, queries, emails or file names; `LUMEN_LOG=off` silences it). Lumen can be installed to a phone or desktop home screen from the browser menu (web app manifest); it still needs the server, there is no offline mode.
+See `docs/deployment.md` (run, keep running, HTTPS proxy, backups, updating, pre-launch checklist). `npm start` writes one JSON log line per API request and error (method, route, status, time, user id; never bodies, queries, emails or file names; `LUMEN_LOG=off` silences it). Lumen can be installed to a phone or desktop home screen from the browser menu (web app manifest); account features require the server. Downloaded text decks work offline without syncing.
 
 ## Backup and restore (NFR-09)
 ```
@@ -116,7 +132,7 @@ Sign-up requires confirming the learner is 13 or older and has read the privacy 
 
 See `docs/DEPLOY.md`, and `docs/RENDER.md` for a detailed Render walkthrough. Host comparison and costs: `docs/HOSTING-OPTIONS.md`. In short: one Node process, one persistent data folder, HTTPS from the host, and these settings: `NODE_ENV=production`, `LUMEN_DATA_DIR=<persistent disk>`, `TRUST_PROXY=1` (on most hosts). Run `npm run preflight` on the host; it lists what still blocks a launch. Health check: `GET /healthz`. A `Dockerfile` is included (not build-tested yet).
 
-**Not Vercel, Netlify or AWS Lambda:** they have no permanent disk, so accounts vanish within minutes (Lumen warns on screen when it runs there). `render.yaml` sets up a host with a disk in one step.
+On Vercel, use the private Blob configuration above. The local SQLite mode requires a persistent disk. The included `render.yaml` covers that option on Render.
 
 **Devices:** it is a website, so it runs in the browser on Windows, Android, iPhone and Mac. Chrome and Edge are tested automatically, including an emulated Android touch phone (`npm run test:e2e`, `test/e2e_mobile.js`); Firefox and Safari are not run automatically.
 
@@ -137,3 +153,7 @@ The browser loads pages from disk, but the server keeps running the code it star
 - `npm start` checks the port **before** it opens the database. If an older Lumen is still running it prints the exact `kill <pid>` command and stops, having changed nothing.
 
 Tests: `test/build.test.js` and `test/e2e_worldfx.js` (174 browser checks for the worlds and the restart guard).
+
+## Lumen 2.0 development
+
+See the [feature and verification notes](docs/lumen-2-handover.md) for local changes. The [cloud recovery guide](docs/cloud-recovery.md) covers optional encrypted archives, retention and offline restoration. The [PostgreSQL rehearsal](docs/postgres-plan.md) generates a rollback-only schema script. Neither operation is run automatically by the app.

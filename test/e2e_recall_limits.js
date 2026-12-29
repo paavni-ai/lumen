@@ -1,0 +1,52 @@
+// Boundary conditions for practice. Clock jumps simulate returning to a sleeping tab.
+const {run}=require('./e2e_lib');
+run('recall-limits',async t=>{
+  const p=await t.page({width:320,height:720});
+  p.setDefaultTimeout(8000);
+  const button=name=>p.getByRole('button',{name,exact:true});
+  const click=name=>button(name).click();
+  const source=p.getByLabel('Study material');
+  await p.goto(t.env.base+'/#/recall');
+  const start=Date.now();
+  await p.clock.setFixedTime(new Date(start));
+  await source.fill(Array.from({length:41},(_,i)=>'Term '+i+' → '+('x'.repeat(250))).join('\n'));
+  await click('Build questions');
+  const prompts=p.locator('.rl-item input');
+  t.eq(await p.locator('.rl-item input:checked').count(),40,'First 40 selected');
+  t.check(await p.getByLabel('Multiple choice').isDisabled(),'Repeated answers prevent multiple choice');
+  await prompts.last().check();
+  for(const name of ['Start recall','Download flashcards','Make worksheet']){
+    t.check(await button(name).isDisabled(),name+' disallows oversize sets');
+  }
+  await prompts.first().uncheck();
+  t.check(await button('Start recall').isEnabled(),'Can replace one prompt');
+  await p.getByLabel('Shuffle questions').check();
+  await p.getByLabel('Round length').selectOption('1');
+  await click('Start recall');
+  const inputs=p.locator('.rl-answers textarea');
+  t.eq(await inputs.count(),40,'Selected subset launched');
+  t.check(!(await t.text(p,'.rl-answers')).includes('Term 0 '),'Unselected prompt excluded');
+  await inputs.first().fill('x'.repeat(250));
+  await p.clock.setFixedTime(new Date(start+61000));
+  await p.locator('.rl-review').waitFor();
+  t.eq(await p.locator('.rl-review h3').innerText(),'1 / 40 correct','Timer expires after clock jump');
+  t.check(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),'Long answers wrap at 320px');
+  await click('Retry misses');
+  t.eq(await inputs.count(),39,'Only 39 missed prompts');
+  await click('End round');
+  await click('Cancel');
+  t.eq(await inputs.count(),39,'Cancel end preserves answers');
+  await click('End round');
+  await p.locator('.modal').getByRole('button',{name:'End round'}).click();
+  await source.fill('Q: A\nR: B');
+  t.eq(await prompts.count(),0,'Editing invalidates old preview');
+  await click('Build questions');
+  await click('Start recall');
+  await p.getByText('← Back to Lumen',{exact:true}).click();
+  await p.locator('.landing-hero').waitFor();
+  await p.clock.setFixedTime(new Date(start+500000));
+  await p.locator('.landing-hero a[href="#/recall"]').click();
+  t.eq(await source.inputValue(),'','New visit starts clean');
+  t.eq(await p.locator('.rl-review').count(),0,'No old results on new visit');
+  t.eq(t.errors(p),[],'No browser errors');
+});

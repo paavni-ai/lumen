@@ -49,7 +49,7 @@ function restore(uid, item) {
 }
 function mount(api, H) {
   const { bad } = H;
-  purge();
+  if (!require('./config').cloud) purge();
   const out = (r) => ({ id: r.id, type: r.type, label: TYPES[r.type] ? TYPES[r.type].label : r.type, title: r.title, subject: r.subject, deleted_at: r.deleted_at,
     days_left: Math.max(0, KEEP_DAYS - Math.floor((Date.now() - Date.parse(r.deleted_at.replace(' ', 'T') + 'Z')) / 864e5)) });
   api.get('/trash', (req, res) => { purge(); res.json({ items: all('SELECT id, type, title, subject, deleted_at FROM trash WHERE user_id=? ORDER BY id DESC LIMIT 500', req.user.id).map(out), keep_days: KEEP_DAYS }); });

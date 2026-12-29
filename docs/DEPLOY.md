@@ -1,16 +1,30 @@
 # Putting Lumen online
 
-Lumen is one Node.js process and one data folder (a SQLite database plus uploaded files). There is no build step and no
-other service to run. Any host that can run Node 22.5+ and give you a disk that survives redeploys will do.
+The Express app serves the public site and the API from one origin. A local or single-server installation uses a persistent data directory. The Vercel container uses a private Blob store.
 
-## Hosts that will NOT work: Vercel, Netlify, AWS Lambda
+## Vercel with private storage
 
-These run many short-lived copies of an app and give it no permanent disk. Lumen keeps accounts in a file on disk, so
-there each copy has its own temporary database: you sign up on one copy, the next request lands on another copy that
-has never heard of you, and within minutes the data is gone. Measured on a real Vercel deployment: right after signing
-up, 13 of 30 requests answered "please sign in", and seconds later all of them did.
+1. In Vercel, use the existing Lumen project or import `paavni-ai/lumen`. Select **main** for the deployment. Check **Settings → Environments → Production → Branch Tracking**. The repository has also used `worktree-lumen-frontend-w1-w7`, which contains an older version.
+2. Use the repository root and **Container** preset. Keep the build and output overrides empty. The repo includes `vercel.json` and `Dockerfile.vercel`. The app listens on port 80 by default in the Vercel image and respects a configured `PORT`. The standard Dockerfile is for persistent disk hosting.
+3. In **Storage**, connect a **private** Vercel Blob store. Keep the existing production store connected to retain existing hosted accounts. For a separate friend-test project or Preview environment, use its own empty private store. Check that `BLOB_READ_WRITE_TOKEN` is available to the deployment environment. Keep that value in Vercel. The image sets `LUMEN_STORAGE=vercel-blob`, `TRUST_PROXY=1` and `NODE_ENV=production`. No AI key is required.
+4. Back up any existing hosted data using [the cloud recovery guide](cloud-recovery.md) before updating it. Deploy the current main commit or redeploy it after changing environment variables. See [Vercel Container](https://vercel.com/docs/functions/runtimes/container), [Git deployments](https://vercel.com/docs/git) and [private Blob storage](https://vercel.com/docs/vercel-blob/private-storage).
+5. Open `/healthz` on the deployed domain. Expect `{"ok":true,"storage":"persistent"}`. A missing store blocks account creation. An unavailable store needs troubleshooting before testing. A health check alone cannot verify a successful write.
+6. Open the root URL in a private browser window. Use **Sign up**, choose **Short on time? Start with one subject**, enter a subject and select **Explore Study hub**. Refresh, sign out, then use **Log in** and check the subject is still there. Direct links include `/login`, `/signup` and `/app`.
+7. Share the root URL with the tester. For a protected deployment use a Vercel share link that grants the tester access. Ask them to use sample data and their own account. Complete the operator name and contact email in the draft privacy notice before public launch.
 
-Lumen detects these hosts and shows a warning on the sign-in screen and on every page. `npm run preflight` fails there.
+This setup is for a small personal installation. Each API request opens a fresh, isolated SQLite
+copy from a private compressed snapshot. File uploads use separate private objects. Changes are saved
+before success is returned, using the snapshot ETag to reject conflicting writes. If two saves overlap,
+refresh and retry the rejected change. Storage operations and data transfer grow with usage and
+database size. For a larger deployment use a database server or a single host with a persistent disk.
+The local backup and restore commands operate on local files only. They do not back up the Blob store.
+Local accounts and existing localhost study data stay on that computer.
+
+## Temporary storage
+
+Without shared storage, short-lived instances have separate SQLite files. In one test on the old
+Vercel deployment, 13 of 30 requests lost the session immediately after registration. Never suppress
+the warning with `LUMEN_STORAGE=persistent` on a temporary filesystem.
 
 ## The quick way: Render
 
@@ -55,7 +69,15 @@ a small VPS): use the settings below.
 ## After each update
 
 Deploy, then open the site. If a "Lumen needs a restart" banner shows, the old process is still running: restart the service.
-The database updates itself on start. Take a backup first.
+The local database updates on startup. In private Blob mode a request upgrades its working copy and the next successful publication persists it. Take a restorable backup of the database and referenced uploads before release.
+
+### Paired practice release
+
+Include all six CSV files from `docs/exam-practice/` at the same path relative to the application root. The server reads both forms at startup and pairs them by topic. Keep topic keys stable for existing results. The Dockerfile includes a separate copy step for these files.
+
+This release upgrades schema 16 to 17. The previous cloud adapter refuses newer schemas. A code-only rollback to that version could therefore make accounts unavailable once the upgraded snapshot is saved. Prepare a schema-compatible fallback before switching traffic. Rehearse recovery in an isolated store and preserve any new work if restoration becomes necessary.
+
+On staging, sign in to an existing synthetic account, reopen an earlier card, save a paired-practice rating, restart the service and confirm that the follow-up still has the same deadline. Run `node test/paired_hour.js` locally to check the real one-hour delay with temporary data.
 
 ## Not done yet
 

@@ -4,6 +4,15 @@ export const cleanups = [];
 export function onLeave(fn) { cleanups.push(fn); }
 export function runCleanups() { while (cleanups.length) { try { cleanups.pop()(); } catch {} } }
 export const go = (hash) => { if (location.hash === hash) window.dispatchEvent(new HashChangeEvent('hashchange')); else location.hash = hash; };
+// This tab can contain local recovery copies and private exam checklist labels.
+export function clearStudyTab(){
+  const prefixes=['lumen:workbench:','lumen:recent:','lumen:desk:','lumen:step:','lumen:writing:','lumen.exam.'];
+  try{
+    for(const key of Object.keys(sessionStorage)){
+      if(key==='lumen.sessionDone'||prefixes.some(prefix=>key.startsWith(prefix)))sessionStorage.removeItem(key);
+    }
+  }catch{ /* Browser storage can be disabled. */ }
+}
 export function applyTheme() {
   const r = document.documentElement;
   const chosen = (S.profile && S.profile.theme) || 'lavender';

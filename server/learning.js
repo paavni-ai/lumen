@@ -20,7 +20,11 @@ module.exports = function mount(api, H) {
     const s = ownSubject(req, res); if (!s) return;
     const t = T.today(tz(req));
     const cards = all('SELECT * FROM flashcards WHERE user_id=? AND subject_id=? ORDER BY id DESC', req.user.id, s.id).map(cardOut);
-    res.json({ decks: all("SELECT deck AS name, COUNT(*) AS n FROM flashcards WHERE user_id=? AND subject_id=? AND deck IS NOT NULL GROUP BY deck COLLATE NOCASE ORDER BY deck", req.user.id, s.id), cards, counts: { total: cards.length, due: cards.filter((c) => c.last_reviewed && c.due_at <= t).length, fresh: cards.filter((c) => !c.last_reviewed).length, struggling: cards.filter((c) => c.lapses >= 2).length }, today: t });
+    const blindSpots = all(`SELECT ref_id FROM evidence WHERE id IN (
+      SELECT MAX(id) FROM evidence WHERE user_id=? AND subject_id=? AND source='flashcard' GROUP BY ref_id
+    ) AND confidence=5 AND awarded<max`, req.user.id, s.id).map(x => x.ref_id);
+    const flagged = new Set(blindSpots);
+    res.json({ blindSpots: cards.filter(c => flagged.has(c.id)).map(c => c.id), decks: all("SELECT deck AS name, COUNT(*) AS n FROM flashcards WHERE user_id=? AND subject_id=? AND deck IS NOT NULL GROUP BY deck COLLATE NOCASE ORDER BY deck", req.user.id, s.id), cards, counts: { total: cards.length, due: cards.filter((c) => c.last_reviewed && c.due_at <= t).length, fresh: cards.filter((c) => !c.last_reviewed).length, struggling: cards.filter((c) => c.lapses >= 2).length }, today: t });
   });
   function cardFields(b) {
     const front = str(b.front, 1000); let back = str(b.back, 2000);
@@ -69,9 +73,12 @@ module.exports = function mount(api, H) {
     const rating = Number(req.body.rating);
     if (![0, 1, 2, 3].includes(rating)) return bad(res, 'Rating must be 0 (again), 1 (hard), 2 (good) or 3 (easy).');
     const t = T.today(tz(req));
-    const n = srs.schedule(c, rating, t);
+    const exam = req.body.examReview === true && get('SELECT exam_date FROM subjects WHERE id=? AND user_id=?', c.subject_id, req.user.id)?.exam_date;
+    const n = srs.schedule(c, rating, t, exam);
+    const confidence = req.body.confidence;
+    if (confidence != null && ![1, 3, 5].includes(confidence)) return bad(res, 'Invalid confidence level.');
     run("UPDATE flashcards SET ease=?, interval_days=?, reps=?, lapses=?, due_at=?, last_reviewed=datetime('now') WHERE id=?", n.ease, n.interval_days, n.reps, n.lapses, n.due_at, c.id);
-    T.record(req.user.id, c.subject_id, [{ topic: c.topic || 'General', skill: 'recall', awarded: [0, 0.5, 1, 1][rating], max: 1, source: 'flashcard', ref_id: c.id }]);
+    T.record(req.user.id, c.subject_id, [{ topic: c.topic || 'General', skill: 'recall', awarded: [0, 0.5, 1, 1][rating], max: 1, source: 'flashcard', ref_id: c.id, confidence }]);
     // Only a genuinely due (or first-time) review earns progression, once per card per local day.
     const wasDue = !c.last_reviewed || (c.due_at && c.due_at <= t);   // new, or due (including a card answered Again)
     const game = wasDue ? G.award(req.user.id, 'card_review', { src: 'flashcard', id: c.id, subject_id: c.subject_id, tz: tz(req), key: 'card:' + c.id + ':' + t }) : null;
@@ -105,7 +112,9 @@ module.exports = function mount(api, H) {
       t.prerequisites = pre.map((p) => ({ topic: p, mastery: m[T.norm(p)] ? m[T.norm(p)].mastery : null, status: m[T.norm(p)] ? m[T.norm(p)].status : 'unassessed' }));
       t.foundation_gap = t.status === 'weak' ? t.prerequisites.filter((p) => p.status === 'weak').map((p) => p.topic) : [];
     }
-    res.json({ twin: tw, retention: T.retention(req.user.id, s.id, tz(req)), readiness: T.readiness(req.user.id, s.id, tz(req), tw) });
+    const exam = require('./studyplan').examFor(req.user.id, s, T.today(tz(req)));
+    const revision = require('./revision').priorities(req.user.id, s.id, tz(req), exam?.date, tw);
+    res.json({ exam, revision, twin: tw, retention: T.retention(req.user.id, s.id, tz(req)), readiness: T.readiness(req.user.id, s.id, tz(req), tw) });
   });
   api.get('/twin', (req, res) => {
     const subs = all('SELECT * FROM subjects WHERE user_id=? ORDER BY name', req.user.id);
@@ -116,21 +125,48 @@ module.exports = function mount(api, H) {
   api.get('/subjects/:id/history', (req, res) => {
     const s = ownSubject(req, res); if (!s) return;
     const t = T.today(tz(req));
-    const from = /^\d{4}-\d{2}-\d{2}$/.test(req.query.from || '') ? req.query.from : T.addDays(t, -28);
-    const to = /^\d{4}-\d{2}-\d{2}$/.test(req.query.to || '') ? req.query.to : t;
+    const span = Number(req.query.weeks ?? 4);
+    const validDay = day => typeof day === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(day) &&
+      Number.isFinite(Date.parse(day)) && T.addDays(day, 0) === day && day >= '1900-01-01' && day <= t;
+    if (![4, 12, 26, 52].includes(span) || [req.query.from, req.query.to].some(day => day !== undefined && !validDay(day))) {
+      return res.status(400).json({ error: 'Choose a valid history window ending today or earlier.' });
+    }
+    const to = req.query.to ?? t;
+    const from = req.query.from ?? T.addDays(to, -7 * span);
+    const days = T.daysBetween(from, to);
+    if (days <= 0) return res.status(400).json({ error: 'The start must precede the end date.' });
     const a = T.twin(req.user.id, s.id, { asOf: from, tz: tz(req) }), b = T.twin(req.user.id, s.id, { asOf: to, tz: tz(req) });
     const am = Object.fromEntries(a.topics.map((x) => [T.norm(x.topic), x])), bm = Object.fromEntries(b.topics.map((x) => [T.norm(x.topic), x]));
     const rows = [...new Set([...Object.keys(am), ...Object.keys(bm)])].map((k) => { const x = am[k], y = bm[k]; const before = x ? x.mastery : null, after = y ? y.mastery : null; return { topic: (y || x).topic, before, after, delta: before !== null && after !== null ? after - before : null }; });
-    // weekly series of overall mastery
-    const weeks = []; const first = get('SELECT MIN(at) a FROM evidence WHERE user_id=? AND subject_id=?', req.user.id, s.id).a;
-    if (first) { let d = T.localDay(first, tz(req)); const days = []; while (d <= t && days.length < 200) { days.push(d); d = T.addDays(d, 7); } if (days[days.length - 1] !== t) days.push(t);
-      for (const day of days.slice(-16)) { const w = T.twin(req.user.id, s.id, { asOf: day, tz: tz(req) }); weeks.push({ day, overall: w.overall, assessed: w.assessed, evidence: w.evidence_count }); } }
-    const mm = all('SELECT * FROM mistakes WHERE user_id=? AND subject_id=?', req.user.id, s.id);
+    // Anchor the chart to both snapshots. Limit expensive recalculations
+    // to 14 intervals even for a full year or a custom multi-year range.
+    const weeks = [];
+    const first = get('SELECT MIN(at) a FROM evidence WHERE user_id=? AND subject_id=?', req.user.id, s.id).a;
     const ts = (x) => T.localDay(x, tz(req));
-    res.json({ from, to, rows, weeks, overall_before: a.overall, overall_after: b.overall,
+    const earliest = first && ts(first) <= to ? ts(first) : null;
+    const intervals = Math.min(14, Math.ceil(days / 7));
+    for (let i = 0; earliest && i <= intervals; i++) {
+      const day = T.addDays(from, Math.round(i * days / intervals));
+      if (day < earliest) continue;
+      const w = i === 0 ? a : i === intervals ? b : T.twin(req.user.id, s.id, { asOf: day, tz: tz(req) });
+      weeks.push({ day, overall: w.overall, assessed: w.assessed, evidence: w.evidence_count });
+    }
+    // Equal, adjacent windows (start exclusive, end inclusive).
+    const previousFrom = T.addDays(from, -days);
+    const sessions = all('SELECT minutes, at FROM study_sessions WHERE user_id=? AND subject_id=?', req.user.id, s.id);
+    const answers = all('SELECT at FROM evidence WHERE user_id=? AND subject_id=?', req.user.id, s.id);
+    const totals = (start, end) => {
+      const within = r => { const d = ts(r.at); return d > start && d <= end; };
+      const scored = answers.filter(within);
+      return { start: T.addDays(start, 1), end, answers: scored.length,
+        practiceDays: new Set(scored.map(r => ts(r.at))).size,
+        minutes: Math.round(sessions.filter(within).reduce((n, r) => n + r.minutes, 0)) };
+    };
+    const current = totals(from, to), previous = totals(previousFrom, from);
+    const mm = all('SELECT * FROM mistakes WHERE user_id=? AND subject_id=?', req.user.id, s.id);
+    res.json({ from, to, rows, weeks, current, previous, overall_before: a.overall, overall_after: b.overall,
       mistakes: { new_in_period: mm.filter((m) => ts(m.first_seen) > from && ts(m.first_seen) <= to).length, resolved_in_period: mm.filter((m) => m.resolved_at && ts(m.resolved_at) > from && ts(m.resolved_at) <= to).length, open_now: mm.filter((m) => !m.resolved).length },
-      minutes: Math.round(all('SELECT minutes, at FROM study_sessions WHERE user_id=? AND subject_id=?', req.user.id, s.id).filter((x) => ts(x.at) > from && ts(x.at) <= to).reduce((n, x) => n + x.minutes, 0)),
-      earliest: first ? ts(first) : null });
+      minutes: current.minutes, earliest });
   });
 
   // ---------------- marks, target and what-if ----------------

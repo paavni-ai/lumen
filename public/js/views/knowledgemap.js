@@ -36,7 +36,53 @@ function graph(m, reload) {
     svg.append(svgEl('path', { d: 'M' + x1 + ' ' + y1 + ' C' + (x1 + dx) + ' ' + y1 + ' ' + (x2 - dx) + ' ' + y2 + ' ' + x2 + ' ' + y2, fill: 'none', 'stroke-width': 2, class: 'kmedge' + (met ? ' met' : ''), 'marker-end': 'url(#kmarrow)', 'stroke-dasharray': met ? '' : '6 5' }));
   }
   const canvas = h('div', { class: 'kmcanvas', style: { width: W + 'px', height: Hh + 'px' } }, svg, m.nodes.map((n) => nodeButton(n, pos.get(n.id), reload)));
-  return h('div', { class: 'kmscroll', tabindex: '0', role: 'region', 'aria-label': 'Knowledge map diagram. Scroll to see all topics; every topic is also listed below.' }, canvas);
+  const scroll = h('div', { class: 'kmscroll', tabindex: '0', role: 'region', 'aria-label': 'Knowledge map diagram. Scroll to see all topics; every topic is also listed below.' }, canvas);
+  const summary = h('div', { class: 'learning-trace', role: 'status' });
+  const select = h('select', { onchange: trace, 'aria-label': 'Trace a topic' },
+    h('option', { value: '' }, 'All topics'),
+    m.nodes.map(n => h('option', { value: n.id }, n.name)));
+  const buttons = Array.from(canvas.querySelectorAll('.kmnode'));
+  const paths = Array.from(svg.querySelectorAll('.kmedge'));
+  function trace() {
+    const focus = byId.get(Number(select.value));
+    const related = new Set();
+    const lines = new Set();
+    const walk = key => {
+      const seen = new Set([focus.id]);
+      const queue = [focus];
+      for (const current of queue) {
+        for (const id of current[key]) {
+          lines.add(key === 'requires' ? id + '-' + current.id : current.id + '-' + id);
+          if (seen.has(id)) continue;
+          seen.add(id);
+          related.add(id);
+          queue.push(byId.get(id));
+        }
+      }
+      return m.nodes.filter(n => n !== focus && seen.has(n.id));
+    };
+    summary.replaceChildren();
+    if (focus) {
+      related.add(focus.id);
+      const before = walk('requires'), after = walk('needed_by');
+      summary.append(h('button', { class: 'btn soft', type: 'button',
+        onclick: () => topicHub({ id: focus.id, name: focus.name }, reload) }, 'Open ' + focus.name));
+      for (const [label, nodes] of [['Prerequisites', before], ['Depends on this topic', after]]) {
+        if (nodes.length) summary.append(h('div', null, h('b', null, label + ' · '),
+          nodes.map(n => n.name + ' (' + STATUS[n.status][0] + ')').join(', ')));
+      }
+      if (!before.length && !after.length) summary.append('No linked topics.');
+      const { x, y } = pos.get(focus.id);
+      scroll.scrollTo(x + (NW - scroll.clientWidth) / 2, y + (NH - scroll.clientHeight) / 2);
+    }
+    buttons.forEach((b, i) => {
+      b.classList.toggle('learning-focus', m.nodes[i] === focus);
+      b.classList.toggle('learning-muted', !!focus && !related.has(m.nodes[i].id));
+    });
+    paths.forEach((p, i) => p.classList.toggle('learning-muted',
+      !!focus && !lines.has(m.edges[i].from + '-' + m.edges[i].to)));
+  }
+  return h('div', { class: 'stack' }, h('label', { class: 'learning-selector' }, 'Trace a topic', select), summary, scroll);
 }
 
 // The same information as plain text: always shown, works with a screen reader, and on a narrow phone.
@@ -46,7 +92,7 @@ function pathList(m) {
   const li = (n, extra) => h('li', null, h('a', { href: '#/academics/' + m.subject.id + '/map', onclick: (e) => { e.preventDefault(); const b = document.querySelector('.kmnode[data-id="' + n.id + '"]'); if (b) b.click(); } }, n.name), extra ? h('span', { class: 'muted small' }, ' - ' + extra) : null);
   const next = m.next.map((id) => m.nodes.find((n) => n.id === id));
   return h('div', { class: 'stack', style: { gap: '18px' } },
-    group('Start here', 'Topics inside your dependency links whose prerequisites are all done.', next, (n) => li(n, n.needed_by.length ? 'unlocks ' + n.needed_by.map((i) => nm.get(i)).join(', ') : '')),
+    group('Start here', 'Topics inside your dependency links whose prerequisites are all done.', next, (n) => li(n, n.unlocks.length ? 'unlocks ' + n.unlocks.map((i) => nm.get(i)).join(', ') : '')),
     group('Waiting on prerequisites', 'Not blocked forever: finish the prerequisite and this opens up.', m.nodes.filter((n) => n.status === 'blocked'), (n) => li(n, 'needs ' + n.waiting_on.join(', '))),
     group('Done', 'Topics you marked complete.', m.nodes.filter((n) => n.status === 'done'), (n) => li(n, '')),
     group('Not linked yet', 'These topics have no prerequisite links, so they do not appear in the diagram\'s connections.', m.nodes.filter((n) => !n.linked && n.status !== 'done'), (n) => li(n, '')));

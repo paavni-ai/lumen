@@ -1,8 +1,10 @@
+import { practiceLauncher } from './practice-launcher.js';
 // Public landing page shown to signed-out visitors before sign-in / sign-up.
 // Entirely static and local: no external services, no tracker, no AI call. Uses the app's own artwork:
 // the animated study room (scene.js), Lumi (companion.js) and the nine original worlds (worlds.js).
 // Choosing a world previews it on this page only (html[data-world]); it is cleared on leaving and never saved.
-import { h, icon, tempStorageBar } from '../ui.js';
+import { demo } from './demo.js';
+import { h, icon, storageNotice } from '../ui.js';
 import { onLeave } from '../state.js';
 import { WORLDS } from '../worlds.js';
 import { roomArt, partOfDay } from '../scene.js';
@@ -11,10 +13,11 @@ import { lumiDressed } from '../companion.js';
 const reduceMotion = () => !!(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches);
 
 const NAV = [
-  ['lan-features', "What's inside"],
+  ['lan-features', 'Features'],
   ['lan-worlds', 'Worlds'],
-  ['lan-day', 'A day with Lumen'],
-  ['lan-trust', 'Why Lumen'],
+  ['lan-day', 'How it works'],
+  ['lan-faq', 'FAQ'],
+  ['lan-trust', 'About us'],
 ];
 
 const CURRICULA = ['HSC', 'VCE', 'GCSE', 'A-Level', 'IB', 'CBSE', 'AP', 'University'];
@@ -46,16 +49,9 @@ const DAY = [
 
 const TRUST = [
   ['No ads, ever', 'Lumen exists to help you study, not to sell your attention.'],
-  ['No AI required', 'Every feature works without AI. It is an optional, dormant layer.'],
+  ['No AI required', 'Write your own cards, test your recall and track what you know without AI.'],
   ['Your data is yours', 'Export it or delete your account any time from Personalisation.'],
   ['Built for any curriculum', 'HSC, VCE, GCSE, A-level, IB, CBSE, AP, university and more.'],
-];
-
-const STICKERS = [
-  ['timer', 'Focus timer', 's-lav'],
-  ['cards', 'Flashcards', 's-pink'],
-  ['target', 'Exam plan', 's-mint'],
-  ['pen', 'Notes', 's-blue'],
 ];
 
 export function welcomeView() {
@@ -112,53 +108,62 @@ export function welcomeView() {
     if (ambient) { ambient.remove(); ambient = null; }
   });
 
-  // ---- soft background ----
-  const aurora = h('div', { class: 'landing-aurora', 'aria-hidden': 'true' },
-    h('span', { class: 'la-blob b1' }), h('span', { class: 'la-blob b2' }), h('span', { class: 'la-blob b3' }), h('span', { class: 'la-blob b4' }),
-    h('span', { class: 'la-dots' }));
-
   // ---- top bar ----
   const nav = h('nav', { class: 'landing-nav', 'aria-label': 'Main' },
     h('a', { class: 'brand landing-brand', href: '#/', onclick: (e) => { e.preventDefault(); window.scrollTo({ top: 0, behavior: reduceMotion() ? 'instant' : 'smooth' }); } },
       h('span', { class: 'logo' }, icon('spark', 20)), 'Lumen'),
     h('div', { class: 'landing-navlinks' }, NAV.map(([id, label]) => h('a', { href: '#' + id, class: 'landing-navlink', onclick: (e) => { e.preventDefault(); scrollToId(id); } }, label))),
     h('div', { class: 'landing-navactions' },
-      h('a', { class: 'btn sm ghost', href: '#/login' }, 'Sign in'),
-      h('a', { class: 'btn sm', href: '#/register' }, 'Start for free')));
+      h('a', { class: 'btn sm ghost', href: '#/login' }, 'Log in'),
+      h('a', { class: 'btn sm', href: '#/register' }, 'Sign up')));
 
   // ---- hero ----
   const roomCard = h('div', { class: 'landing-room-card' },
-    roomHost,
-    h('div', { class: 'landing-stickers', 'aria-hidden': 'true' }, STICKERS.map(([ic, label, tone]) => h('span', { class: 'landing-sticker ' + tone }, icon(ic, 15), label))));
-
-  const doodles = h('div', { class: 'landing-doodles', 'aria-hidden': 'true' },
-    h('span', { class: 'ldoodle d1' }, icon('spark', 30)),
-    h('span', { class: 'ldoodle d2' }),
-    h('span', { class: 'ldoodle d3' }, icon('spark', 18)),
-    h('span', { class: 'ldoodle d4' }),
-    h('span', { class: 'ldoodle d5' }, icon('spark', 24)));
+    h('img', { class: 'landing-window', src: '/study-window.jpg', fetchpriority: 'high', alt: 'A cat naps on a stack of books beside a sunny window overlooking the hills.' }),
+    h('button', { type: 'button', class: 'landing-room-cap', onclick: () => scrollToId('lan-worlds') },
+      h('span', { class: 'landing-samples', 'aria-hidden': 'true' }, h('i'), h('i'), h('i')),
+      'Try a study world', h('span', { 'aria-hidden': 'true' }, '↘')));
 
   const hero = h('header', { class: 'landing-hero' },
     h('div', { class: 'landing-hero-copy' },
-      h('p', { class: 'landing-eyebrow' }, icon('spark', 15), 'Free to start · No AI required'),
-      h('h1', null, 'Your whole study life, in one ', h('span', { class: 'landing-hl' }, 'cosy'), ' place.'),
-      h('p', { class: 'landing-lead' }, 'Notes, flashcards, practice exams, a planner and a focus room: nine connected departments that feel good to open. Built for HSC, VCE, GCSE, A-level, IB, CBSE, AP, university and more.'),
+      h('a', { class: 'landing-eyebrow landing-release', href:'#/whats-new' }, icon('spark', 15), 'What’s new in Lumen 7.0',h('span',{'aria-hidden':'true'},'→')),
+      h('h1', null, 'Your study life, ', h('span', { class: 'landing-hl' }, 'in one place.')),
+      h('p', { class: 'landing-lead' }, 'Plan your week, turn notes into flashcards and practise for exams in your own study space.'),
       h('div', { class: 'landing-ctas' },
-        h('a', { class: 'btn landing-btn-lg landing-btn-main', href: '#/register' }, 'Start for free', h('span', { class: 'landing-btn-arrow', 'aria-hidden': 'true' }, '→')),
-        h('a', { class: 'btn ghost landing-btn-lg', href: '#/login' }, 'Sign in')),
-      h('p', { class: 'landing-micro muted small' }, 'Free to set up · Works on phone and laptop · Your data stays yours'),
-      h('ul', { class: 'landing-curriculum', 'aria-label': 'Built for these curricula' }, CURRICULA.map((c) => h('li', null, c)))),
-    h('div', { class: 'landing-hero-art' },
-      doodles,
-      roomCard,
-      h('p', { class: 'landing-room-cap muted small' }, 'Lumi is reading in the study room. Pick a world below to redecorate.')));
+        h('a', { class: 'btn landing-btn-lg landing-btn-main', href: '#/register' }, 'Sign up free', h('span', { class: 'landing-btn-arrow', 'aria-hidden': 'true' }, '→')),
+        h('a', { class: 'btn ghost landing-btn-lg landing-login', href:'#/login' }, 'Log in')),
+      h('div',{class:'landing-guest'},
+        h('button', { type: 'button', class: 'practice-jump', onclick: () => scrollToId('lan-demo') }, 'Try a free demo'),
+        h('a',{href:'#/recall',class:'practice-jump'},'Try Recall Lab'),
+        h('button', { type: 'button', class: 'practice-jump','aria-label':'See the new practice tools', onclick: () => scrollToId('practice-tools') }, 'Practice tools ↓'))),
+    h('div', { class: 'landing-hero-art' }, roomCard),
+    h('ul', { class: 'landing-curriculum', 'aria-label': 'Built for these curricula' }, CURRICULA.map((c) => h('li', null, c))));
 
   // ---- sections ----
   const secHead = (id, kicker, title, sub) => h('div', { class: 'landing-sechead' },
     h('p', { class: 'landing-kicker' }, icon('spark', 13), kicker), h('h2', { id }, title), sub ? h('p', { class: 'landing-sub' }, sub) : null);
 
+  const trial = h('section', { id: 'lan-demo', class: 'landing-section', 'aria-labelledby': 'demo-title' },
+    secHead('demo-title', 'No account needed', 'Try three questions.', 'Pick a subject, check your reasoning and retry anything you missed.'), demo());
+  const science = h('section', { id: 'lan-science', class: 'landing-section', 'aria-labelledby': 'science-title' },
+    secHead('science-title', 'Learning science', 'Why practise this way?'),
+    h('div', { class: 'landing-grid' }, [
+      ['Recall before revealing', 'Try answering from memory. A review of 222 studies found that classroom quizzes generally improved learning.', 'https://pubmed.ncbi.nlm.nih.gov/33683913/', 'Yang et al.'],
+      ['Space your reviews', 'Come back after a gap. A useful gap depends on how long you want to remember something.', 'https://pubmed.ncbi.nlm.nih.gov/19076480/', 'Cepeda et al.'],
+      ['Look past the score', 'Read the explanation, then try another problem. The information in feedback matters.', 'https://www.frontiersin.org/journals/psychology/articles/10.3389/fpsyg.2019.03087/full', 'Wisniewski et al.']
+    ].map(([title, text, href, author]) => h('article', { class: 'card stack' }, h('h3', null, title), h('p', null, text), h('a', { href, target: '_blank', rel: 'noopener noreferrer' }, 'Read ' + author + ' ↗')))));
+  const faq = h('section', { id: 'lan-faq', class: 'landing-section landing-faq', 'aria-labelledby': 'faq-title' },
+    secHead('faq-title', 'FAQ', 'Before you start'),
+    [
+      ['Can I try it for free?', 'Yes. Try the sample questions here, or create a free account to keep your own work.'],
+      ['What should I add first?', 'Start with one subject and a question you missed recently. Add an exam date if you have one.'],
+      ['Do I need an internet connection?', 'Download a text deck from Flashcards to practise offline. Your account needs a connection to the Lumen server. On a local installation, keep the server window open.'],
+      ['Does Lumen predict my marks?', 'Progress estimates use your recorded practice. They cannot guarantee an exam result.']
+    ].map(([q, a]) => h('details', null, h('summary', null, q), h('p', null, a))),
+    h('button', { type: 'button', class: 'btn soft', onclick: () => scrollToId('lan-science') }, 'Explore the learning science'));
+
   const features = h('section', { class: 'landing-section', id: 'lan-features', 'aria-labelledby': 'lan-features-title' },
-    secHead('lan-features-title', 'Everything you need', 'Nine departments, finally together.', 'A subject, topic, task or resource is shared everywhere it belongs, so your notes, cards, exams and plan all point at the same place.'),
+    secHead('lan-features-title', 'Everything you need', 'From your first note to your last exam.', 'Plan a brief, collect sources, draft your argument and take a practice pack offline.'),
     h('div', { class: 'landing-grid' }, FEATURES.map(([dept, ic, title, text, color, soft]) =>
       h('article', { class: 'landing-feature', style: { '--dept': color, '--dept-soft': soft } },
         h('div', { class: 'landing-feature-ico' }, icon(ic, 22)),
@@ -167,7 +172,8 @@ export function welcomeView() {
         h('p', null, text)))));
 
   const worlds = h('section', { class: 'landing-section', id: 'lan-worlds', 'aria-labelledby': 'lan-worlds-title' },
-    secHead('lan-worlds-title', 'Make it yours', 'Pick a world and watch Lumen change.', 'Nine original special worlds, plus classic Lumen. Each one changes the colours, wallpaper, Lumi’s outfit and even the study room above. Try one here, or choose the one you like once you are inside.'),
+    secHead('lan-worlds-title', 'Make it yours', 'Pick a world and watch Lumen change.', 'Choose a theme to redecorate the room and give Lumi a new outfit. You can try all ten before you sign up.'),
+    roomHost,
     h('div', { class: 'landing-worlds-wrap' },
       h('div', { class: 'landing-worlds', role: 'group', 'aria-label': 'Preview a world' }, options.map((w) => {
         const on = w.key === selected;
@@ -200,7 +206,7 @@ export function welcomeView() {
       h('div', { class: 'landing-trust-deco', 'aria-hidden': 'true' },
         h('span', { class: 'lt-orb o1' }), h('span', { class: 'lt-orb o2' }),
         h('span', { class: 'lt-spark s1' }, icon('spark', 26)), h('span', { class: 'lt-spark s2' }, icon('spark', 15))),
-      secHead('lan-trust-title', 'Honest by design', 'Private, calm and on your side.', 'No dark patterns, no upsell, no AI gimmick required to use the app.'),
+      secHead('lan-trust-title', 'About us', 'Why we built Lumen', 'We built Lumen for students who sit down to revise and spend the first ten minutes finding their notes. Our goal is to put everything you need for your next study session in one place.'),
       h('div', { class: 'landing-trust-grid' }, TRUST.map(([title, text]) =>
         h('div', { class: 'landing-trust-item' },
           h('span', { class: 'landing-trust-ico' }, icon('check', 18)),
@@ -211,7 +217,7 @@ export function welcomeView() {
     h('span', { class: 'landing-final-deco f2', 'aria-hidden': 'true' }, icon('spark', 18)),
     ctaLumi,
     h('h2', { id: 'lan-final-title' }, 'Ready for a calmer way to study?'),
-    h('p', null, 'Start free with one subject. Add notes, cards and a plan when you are ready; Lumen grows with what you put in.'),
+    h('p', null, 'Start free with one subject. Add notes, cards and a plan at your own pace.'),
     h('div', { class: 'landing-ctas' },
       h('a', { class: 'btn landing-btn-lg landing-btn-main', href: '#/register' }, 'Start for free', h('span', { class: 'landing-btn-arrow', 'aria-hidden': 'true' }, '→')),
       h('a', { class: 'btn ghost landing-btn-lg', href: '#/login' }, 'I already have an account')));
@@ -220,18 +226,11 @@ export function welcomeView() {
     h('span', { class: 'landing-foot-brand' }, h('span', { class: 'logo' }, icon('spark', 16)), 'Lumen · Your whole study life, in one cosy place.'),
     h('span', null, h('a', { href: '/privacy.html', target: '_blank', rel: 'noopener' }, 'Privacy notice')));
 
-  const wrap = h('div', { class: 'landing-wrap' }, nav, hero, features, worlds, tenets, day, trust, finalCta, foot);
-  const root = h('div', { class: 'landing' }, aurora, wrap);
+  const wrap = h('div', { class: 'landing-wrap' }, nav, hero, practiceLauncher(), trial, features, worlds, day, science, tenets, trust, faq, finalCta, foot);
+  const root = h('div', { class: 'landing' }, wrap);
   syncWorld();
 
-  // if the host cannot keep data, say so before anyone creates an account that would vanish
-  fetch('/healthz').then((r) => r.json()).then((d) => {
-    if (d && d.storage === 'temporary' && root.isConnected && !root.querySelector('.stale-bar')) {
-      const bar = tempStorageBar(d.host || 'this host');
-      bar.style.margin = '14px 0 0';
-      wrap.insertBefore(bar, nav.nextSibling);
-    }
-  }).catch(() => {});
+  storageNotice(root,bar=>wrap.insertBefore(bar,nav.nextSibling));
 
   return root;
 }

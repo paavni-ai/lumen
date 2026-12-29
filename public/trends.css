@@ -1,0 +1,58 @@
+.tr-root { overflow-wrap: anywhere; font-variant-numeric: tabular-nums }
+.tr-root :is(.live,.card,.tr-filters>*,.tr-topic>*,.tr-subject>*,.tr-stats>*,.tr-pair>*) { min-width: 0 }
+.tr-root :is(h2,h3,p) { margin: 0 }
+.tr-root .btn { white-space: normal; text-align: center; max-width: 100% }
+.tr-root .btn[hidden] { display: none }
+.tr-root .tr-report { container-type: inline-size }
+.tr-root select { min-width: 0; width: 100%; text-overflow: ellipsis }
+.tr-filters { display: grid; grid-template-columns: minmax(0,2fr) minmax(0,1fr) minmax(0,1.5fr) auto; gap: 14px; align-items: end }
+.tr-overview { background: radial-gradient(ellipse at right top,color-mix(in srgb,#53bdac 17%,transparent),transparent 68%),linear-gradient(145deg,var(--accent-soft),var(--surface)) }
+.tr-overview summary { cursor: pointer; font-weight: 650 }
+.tr-overview details p { margin-top: .7rem; max-width: 80ch }
+.tr-stats { display: grid; grid-template-columns: repeat(4,minmax(0,1fr)); gap: 10px }
+.tr-stats>div { display: flex; flex-direction: column; gap: .25rem; padding: .9rem; border-radius: 14px; background: var(--surface); border: 1px solid var(--line) }
+.tr-stats strong { font-size: 1.55rem; line-height: 1.25 }
+.tr-weeks { display: grid; grid-template-columns: repeat(var(--weeks),minmax(0,1fr)); gap: .3rem }
+.tr-root :is(.tr-week,.tr-grid button) { color: var(--ink); background: var(--surface2); min-width: 0; padding: .4rem .1rem; cursor: pointer; border: 1px solid var(--line); border-radius: .65rem; font: inherit }
+.tr-root .tr-week { display: flex; flex-direction: column; align-items: center; font-size: .8rem; gap: .5rem }
+.tr-week>span:first-child { margin-top: auto }
+.tr-week .tr-bar { background: var(--line); border-radius: .3rem; width: min(3rem,65%); height: 5rem; display: flex; align-items: end }
+.tr-week .tr-bar i { width: 100%; border-radius: inherit; background: var(--accent) }
+.tr-root :is(.tr-week,.tr-grid button):hover { border-color: var(--accent-deep) }
+.tr-root :is(.tr-week,.tr-grid button)[aria-pressed="true"] { box-shadow: inset 0 0 0 2px var(--ink) }
+.tr-root .tr-week[aria-pressed="true"] { background: var(--accent-soft) }
+.tr-root :is(.tr-week,.tr-grid button,.tr-subject):focus-visible { outline: 3px solid var(--accent-deep); outline-offset: 2px }
+.tr-detail { background: var(--surface2); border-radius: .8rem; padding: .85rem; display: grid; gap: .25rem }
+.tr-subject { display: grid; align-items: center; gap: .9rem; grid-template-columns: 1.3fr 1fr 1fr .6fr; color: var(--ink); text-decoration: none; background: var(--surface2); padding: .95rem; border-radius: 14px; border: 1px solid var(--line) }
+.tr-subject:hover { border-color: var(--accent-deep) }
+.tr-subject strong { text-decoration: underline; text-underline-offset: .2rem }
+.tr-subject .bar { margin-top: .35rem }
+.tr-pair { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(100%,22rem),1fr)); gap: 14px }
+.tr-grid { display: grid; grid-template-columns: repeat(5,minmax(0,1fr)); gap: .3rem; text-align: center; align-items: center; font-size: .84rem }
+.tr-grid button { min-height: 42px; height: 100% }
+.tr-grid button[data-level="1"] { background: var(--accent-soft) }
+.tr-grid button[data-level="2"] { background: color-mix(in srgb,var(--accent) 20%,var(--surface)) }
+.tr-grid button[data-level="3"] { background: color-mix(in srgb,var(--accent) 33%,var(--surface)); font-weight: 700 }
+.tr-band { display: grid; gap: .4rem; padding: .75rem; border-radius: .9rem; background: var(--surface2) }
+.tr-topic { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: .8rem; border-top: 1px solid var(--line); padding-top: 1rem }
+.tr-topic>.stack { gap: .35rem; flex: 1 1 19rem }
+@container (max-width: 51rem) {
+  .tr-weeks { grid-template-columns: repeat(4,minmax(0,1fr)) }
+  .tr-week .tr-bar { height: 3rem }
+  .tr-filters,.tr-stats { grid-template-columns: repeat(2,minmax(0,1fr)) }
+  .tr-subject { grid-template-columns: repeat(2,minmax(0,1fr)) }
+  .tr-subject>b { grid-row: 1; grid-column: 2; text-align: right }
+}
+@container (max-width: 28rem) {
+  .tr-filters { grid-template-columns: minmax(0,1fr) }
+  .tr-stats { gap: 6px }
+  .tr-stats>div { padding: .55rem }
+  .tr-stats strong { font-size: 1.2rem }
+  .tr-grid,.tr-weeks { gap: 3px }
+  .tr-grid { font-size: .75rem }
+}
+@container (max-width: 19rem) {
+  .tr-stats,.tr-subject { grid-template-columns: minmax(0,1fr) }
+  .tr-subject>b { grid-row: auto; grid-column: auto; text-align: left }
+  .tr-weeks { grid-template-columns: repeat(2,minmax(0,1fr)) }
+}

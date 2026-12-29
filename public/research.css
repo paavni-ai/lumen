@@ -1,0 +1,35 @@
+.research-centre{container-type:inline-size;gap:18px;overflow-wrap:anywhere}
+.research-centre :is(.card,.f,input,select,.ph-actions,.btn,.stack,.row),.rs-form :is(.f,input,select,textarea){min-width:0;max-width:100%}
+.research-centre .pagehead2 select{width:min(240px,100%)}
+.research-centre .btn{white-space:normal}
+.rs-layout,.rs-filters,.rs-duo{display:grid;gap:16px;align-items:start}
+.rs-layout{grid-template-columns:minmax(210px,1fr) minmax(0,2.3fr)}
+.rs-filters{grid-template-columns:minmax(0,1.5fr) repeat(2,minmax(0,1fr))}
+.rs-duo{grid-template-columns:repeat(2,minmax(0,1fr))}
+.rs-form{overflow-wrap:anywhere}
+.rs-list{display:grid;gap:10px;max-height:68vh;overflow:auto;padding:4px;grid-template-columns:minmax(0,1fr)}
+.rs-list:empty{display:none}
+.rs-list:empty+.rs-detail{grid-column:1/-1}
+.rs-choice{display:grid;width:100%;min-width:0;gap:5px;grid-template-columns:minmax(0,1fr);text-align:left;color:var(--ink);font:inherit;cursor:pointer;border:1px solid var(--line);border-radius:15px;background:var(--surface);padding:14px;white-space:normal;overflow-wrap:anywhere}
+.rs-choice[aria-pressed=true]{background:var(--accent-soft);box-shadow:inset 4px 0 var(--accent)}
+.rs-choice[aria-pressed=true] .muted{color:inherit}
+.rs-choice:hover{border-color:var(--accent)}
+.rs-cite,.rs-paper{border-radius:15px;padding:16px;background:var(--surface2);color:var(--ink)}
+.rs-tag{font-weight:650;font-size:.85rem}
+.rs-notes,.rs-paper p,.rs-quote blockquote{white-space:pre-wrap;line-height:1.7}
+.rs-quote{border-top:1px solid var(--line);padding-top:14px}
+.rs-quote blockquote{margin:0;padding-left:14px;border-inline-start:4px solid var(--accent)}
+.rs-export summary{cursor:pointer;font-weight:650;margin-bottom:10px}
+.rs-print{display:none}
+@container(max-width:740px){
+ .rs-layout,.rs-filters{grid-template-columns:minmax(0,1fr)}
+ .rs-list{max-height:240px}
+}
+@media(max-width:580px){.rs-duo{grid-template-columns:minmax(0,1fr)}}
+@media print{
+ .research-centre>:not(.rs-print){display:none!important}
+ .rs-print{display:block}
+ .rs-print .rs-paper{background:white;color:black;padding:0}
+}
+.rs-choice strong,.rs-choice span{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}
+.rs-form .btn{white-space:normal;max-width:100%}

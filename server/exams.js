@@ -3,6 +3,8 @@
 const crypto = require('crypto');
 const { get, all, run, tx } = require('./db');
 const T = require('./twin');
+const examDraft = require('./exam-draft');
+const mocks = require('./mock');
 const G = require('./game');
 const { recordMistake } = require('./studio');
 const { linkSubject, own } = require('./util');
@@ -74,7 +76,7 @@ module.exports = function mount(api, H) {
   api.delete('/questions/:id', (req, res) => { const q = own(H, 'bank_questions', req, res, 'Question'); if (!q) return; run('DELETE FROM bank_questions WHERE id=?', q.id); res.json({ ok: true }); });
 
   // ---- attempts ----
-  const hideKey = (q) => ({ id: q.id, type: q.type, stem: q.stem, marks: q.marks, topic: q.topic, difficulty: q.difficulty, options: q.type === 'mcq' ? q.options : [] });
+  const hideKey = (q) => ({ id: q.id, type: q.type, stem: q.stem, marks: q.marks, topic: q.hideTopic ? null : q.topic, difficulty: q.difficulty, options: q.type === 'mcq' ? q.options : [] });
   function mark(q, a) {
     const ans = a === undefined || a === null ? '' : String(a).trim();
     if (!ans) return { awarded: 0, max: q.marks, status: 'unanswered', correct: false };
@@ -141,19 +143,33 @@ module.exports = function mount(api, H) {
   function attemptView(at, full) {
     const snap = parse(at.snapshot, []), scores = parse(at.scores, {}), answers = parse(at.answers, {});
     const base = { id: at.id, subject_id: at.subject_id, name: at.name, mode: at.mode, state: at.state, duration_min: at.duration_min, started_at: at.started_at, deadline_at: at.deadline_at, submitted_at: at.submitted_at, timed_out: !!at.timed_out, final_at: at.final_at, total: at.total, max: at.max ?? snap.reduce((n, q) => n + q.marks, 0), count: snap.length };
-    if (at.state === 'in_progress') return { ...base, remaining_sec: at.deadline_at ? Math.max(0, Math.round((ms(at.deadline_at) - Date.now()) / 1000)) : null, serverNow: Date.now(), questions: snap.map(hideKey), answers };
+    if (at.state === 'in_progress') {
+      const { flags, index, revision } = examDraft.readDraft(at);
+      return { ...base, flags, index, revision, remaining_sec: at.deadline_at ? Math.max(0, Math.round((ms(at.deadline_at) - Date.now()) / 1000)) : null, serverNow: Date.now(), questions: snap.map(hideKey), answers };
+    }
     const t = totals(snap, scores);
-    const byTopic = {}; for (const q of snap) { const k = q.topic || 'Untagged', sc = scores[q.id]; if (!sc || sc.awarded === null) continue; byTopic[k] ||= { topic: k, awarded: 0, max: 0, questions: 0 }; byTopic[k].awarded += sc.awarded; byTopic[k].max += q.marks; byTopic[k].questions++; }
+    const byTopic = Object.create(null); for (const q of snap) { const k = q.topic || 'Untagged', sc = scores[q.id]; if (!sc || sc.awarded === null) continue; byTopic[k] ||= { topic: k, awarded: 0, max: 0, questions: 0 }; byTopic[k].awarded += sc.awarded; byTopic[k].max += q.marks; byTopic[k].questions++; }
     return { ...base, total: at.state === 'final' ? at.total : t.total, pending: pendingIds(scores).length, pct: at.state === 'final' && at.max ? Math.round((at.total / at.max) * 1000) / 10 : null,
-      questions: snap.map((q) => ({ id: q.id, type: q.type, stem: q.stem, marks: q.marks, topic: q.topic, options: q.type === 'mcq' ? q.options : [], answer: q.answer, explanation: q.explanation, yours: answers[q.id] ?? null, score: scores[q.id] || null })),
+      questions: snap.map((q) => ({ id: q.id, type: q.type, stem: q.stem, marks: q.marks, topic: q.topic, options: q.type === 'mcq' ? q.options : [], criteria: q.criteria, answer: q.answer, explanation: q.explanation, yours: answers[q.id] ?? null, score: scores[q.id] || null })),
       topics: Object.values(byTopic).map((x) => ({ ...x, pct: x.max ? Math.round((x.awarded / x.max) * 100) : null })), provenance: 'AI-free: objective questions marked by exact rules, written answers marked by you. Not an official result.' };
   }
   const myAttempt = (req, res) => { const a = own(H, 'attempts', req, res, 'Attempt'); return a ? enforce(req, a) : null; };
 
+  api.get('/subjects/:id/mock-exams', (req, res) => {
+    const s = H.ownSubject(req, res);
+    if (s) res.json({ packs: mocks.catalogue(req.user.id, s.id) });
+  });
   api.post('/subjects/:id/attempts', (req, res) => {
     const s = H.ownSubject(req, res); if (!s) return;
     const b = req.body || {}, uid = req.user.id;
     const mode = ['timed', 'untimed'].includes(b.mode) ? b.mode : 'untimed';
+    if (b.mock !== undefined) {
+      const selected = mocks.select(uid, s.id, b.mock);
+      if (!selected) return bad(res, 'Choose a mock pack, a valid focus and 1 to 30 questions.');
+      if (selected.unavailable) return bad(res, 'Too few unused sources. Refresh the builder or choose fewer questions.', 409);
+      if (selected.preset) return startAttempt(res, uid, s.id, {duration_min:selected.preset.duration_min}, 'timed', selected.items, selected.name);
+      return startAttempt(res, uid, s.id, b, mode, selected.items, selected.name);
+    }
     let pool = all('SELECT * FROM bank_questions WHERE user_id=? AND subject_id=?', uid, s.id).map(qOut);
     if (Array.isArray(b.question_ids) && b.question_ids.length) {
       const set = new Map(pool.map((q) => [q.id, q])); const picked = [];
@@ -175,13 +191,27 @@ module.exports = function mount(api, H) {
     }
     if (!pool.length) return bad(res, 'No questions match. Add questions to a bank first, or widen your choices.');
     if (pool.length > 100) pool = pool.slice(0, 100);
-    let dur = null;
-    if (mode === 'timed') { dur = Math.round(Number(b.duration_min)); if (!(dur >= 1 && dur <= 360)) return bad(res, 'A timed attempt needs a duration between 1 and 360 minutes.'); }
     const snapshot = pool.map((q) => ({ id: q.id, version: q.version, topic: q.topic, type: q.type, stem: q.stem, options: q.options, answer: q.answer, marks: q.marks, explanation: q.explanation, difficulty: q.difficulty }));
     const name = str(b.name, 100) || 'Practice attempt';
+    return startAttempt(res, uid, s.id, b, mode, snapshot, name);
+  });
+  function startAttempt(res, uid, sid, b, mode, snapshot, name) {
+    let dur = null;
+    if (mode === 'timed') { dur = Math.round(Number(b.duration_min)); if (!(dur >= 1 && dur <= 360)) return bad(res, 'A timed attempt needs a duration between 1 and 360 minutes.'); }
     const now = Date.now();
-    const id = run('INSERT INTO attempts (user_id, subject_id, name, mode, snapshot, duration_min, started_at, deadline_at, max) VALUES (?,?,?,?,?,?,?,?,?)', uid, s.id, name, mode, JSON.stringify(snapshot), dur, stamp(now), dur ? stamp(now + dur * 60000) : null, snapshot.reduce((n, q) => n + q.marks, 0)).lastInsertRowid;
+    const id = run('INSERT INTO attempts (user_id, subject_id, name, mode, snapshot, duration_min, started_at, deadline_at, max) VALUES (?,?,?,?,?,?,?,?,?)', uid, sid, name, mode, JSON.stringify(snapshot), dur, stamp(now), dur ? stamp(now + dur * 60000) : null, snapshot.reduce((n, q) => n + q.marks, 0)).lastInsertRowid;
     res.status(201).json({ attempt: attemptView(get('SELECT * FROM attempts WHERE id=?', id)) });
+  }
+  // Retry the exact stored version, even after the pack changes. The client
+  // supplies only the question ID, never the question, marking key or marks.
+  api.post('/attempts/:id/retry', (req, res) => {
+    const source = own(H, 'attempts', req, res, 'Attempt');
+    if (!source) return;
+    if (source.state !== 'final') return bad(res, 'Finish marking before retrying a question.', 409);
+    const q = parse(source.snapshot, []).find(item => item.id === req.body?.question_id);
+    const pack = mocks.packs.find(p => typeof q?.id === 'string' && q.id.startsWith('x-' + p.key + '-'));
+    if (!pack) return bad(res, 'Choose a built-in question from this result.', 400);
+    return startAttempt(res, req.user.id, source.subject_id, {}, 'untimed', [{ ...q, hideTopic: false }], pack.name + ' · repeat question');
   });
   // A self-check built from the learner's own open mistakes (works with no AI): they compare with the recorded correction and mark themselves.
   api.post('/subjects/:id/attempts/from-mistakes', (req, res) => {
@@ -201,16 +231,19 @@ module.exports = function mount(api, H) {
   api.put('/attempts/:id/answers', (req, res) => {
     let a = myAttempt(req, res); if (!a) return;
     if (a.state !== 'in_progress') return res.status(409).json({ error: a.timed_out ? 'Time ran out. Your saved answers were submitted.' : 'This attempt is already submitted.', attempt: attemptView(a) });
-    const incoming = req.body?.answers; if (!incoming || typeof incoming !== 'object') return bad(res, 'Send your answers.');
-    const ids = new Set(parse(a.snapshot, []).map((q) => String(q.id))), cur = parse(a.answers, {});
-    for (const [k, v] of Object.entries(incoming)) { if (!ids.has(k)) return bad(res, 'Unknown question.'); cur[k] = String(v ?? '').slice(0, 8000); }
-    run('UPDATE attempts SET answers=? WHERE id=?', JSON.stringify(cur), a.id);
-    res.json({ ok: true, remaining_sec: a.deadline_at ? Math.max(0, Math.round((ms(a.deadline_at) - Date.now()) / 1000)) : null });
+    if (!req.body?.answers) return bad(res, 'Send your answers.');
+    const edit = examDraft.change(a, req.body, res);
+    if (!edit) return;
+    run("UPDATE attempts SET answers=?, scores=? WHERE id=? AND state='in_progress'",
+      JSON.stringify(edit.answers), JSON.stringify({ draft: edit.draft }), a.id);
+    res.json({ ok: true, revision: edit.draft.revision, remaining_sec: a.deadline_at ? Math.max(0, Math.round((ms(a.deadline_at) - Date.now()) / 1000)) : null });
   });
   api.post('/attempts/:id/submit', (req, res) => {
     const a = myAttempt(req, res); if (!a) return;
     if (a.state !== 'in_progress') return res.json({ attempt: attemptView(a), game: null, duplicate: true });
-    const r = submit(req, a, req.body?.answers && typeof req.body.answers === 'object' ? Object.fromEntries(Object.entries(req.body.answers).map(([k, v]) => [k, String(v ?? '').slice(0, 8000)])) : null, false);
+    const edit = examDraft.change(a, req.body || {}, res);
+    if (!edit) return;
+    const r = submit(req, a, edit.answers, false);
     res.json({ attempt: attemptView(r.at), game: r.fin?.game || null, repeat: r.fin?.repeat || false });
   });
   // Written answers stay "pending" until the learner marks them; awarded marks can never exceed the maximum.
@@ -220,8 +253,12 @@ module.exports = function mount(api, H) {
     const snap = parse(a.snapshot, []), scores = parse(a.scores, {}), qid = String(req.body?.question_id), q = snap.find((x) => String(x.id) === qid);
     if (!q || !scores[qid] || scores[qid].status === 'auto') return bad(res, 'That question is not waiting for a mark.', 404);
     if (scores[qid].status === 'unanswered') return bad(res, 'That question was left blank.');
-    const v = Number(req.body?.awarded); if (!Number.isFinite(v) || v < 0 || v > q.marks || !half(v)) return bad(res, 'Award between 0 and ' + q.marks + ' marks, in steps of 0.5.');
-    scores[qid] = { awarded: v, max: q.marks, status: 'manual', correct: v >= q.marks, feedback: str(req.body?.feedback, 800) || null };
+    const points = q.criteria ? req.body?.points : undefined;
+    if (q.criteria && (!Array.isArray(points) || points.length !== q.criteria.length || points.some(x => typeof x !== 'boolean'))) {
+      return bad(res, 'Mark each point as earned or missed.');
+    }
+    const v = points ? points.filter(Boolean).length : Number(req.body?.awarded); if (!Number.isFinite(v) || v < 0 || v > q.marks || !half(v)) return bad(res, 'Award between 0 and ' + q.marks + ' marks, in steps of 0.5.');
+    scores[qid] = { points, awarded: v, max: q.marks, status: 'manual', correct: v >= q.marks, feedback: str(req.body?.feedback, 800) || null };
     run('UPDATE attempts SET scores=? WHERE id=?', JSON.stringify(scores), a.id);
     let fin = null; const fresh = get('SELECT * FROM attempts WHERE id=?', a.id);
     if (!pendingIds(scores).length) fin = finalise(req, fresh);
