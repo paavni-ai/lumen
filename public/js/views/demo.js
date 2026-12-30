@@ -51,11 +51,15 @@ export function demo(guest = true) {
         const next = button(index + 1 === round.length ? 'See results' : 'Next question →', () => { index++; draw(); }, 'btn');
         feedback.replaceChildren(h('b', null, i === correct ? 'Correct!' : 'Answer — ' + options[correct]), h('p', null, why), next);
         next.focus({ preventScroll: true });
+        next.scrollIntoView({ block: 'nearest', behavior: 'instant' });
       }, 'btn ghost'));
       panel.replaceChildren(h('b', { class: 'small muted' }, subject + ' · ' + (index + 1) + ' / ' + round.length),
         h('h3', null, prompt), h('div', { class: 'trial-options' }, picks), feedback);
     }
-    if (focus) panel.focus({ preventScroll: true });
+    if (focus) {
+      panel.focus({ preventScroll: true });
+      panel.scrollIntoView({ block: 'nearest', behavior: 'instant' });
+    }
   }
   root.append(h('div', { class: 'trial-side' }, h('b', null, 'Sample workspace'),
     h('div', { class: 'row wrap', role: 'group', 'aria-label': 'Choose a sample subject' }, tabs),

@@ -63,7 +63,10 @@ export function welcomeView() {
 
   function scrollToId(id) {
     const el = document.getElementById(id);
-    if (el) el.scrollIntoView({ behavior: reduceMotion() ? 'instant' : 'smooth', block: 'start' });
+    if (!el) return;
+    el.tabIndex = -1;
+    el.focus({ preventScroll: true });
+    el.scrollIntoView({ behavior: reduceMotion() ? 'instant' : 'smooth', block: 'start' });
   }
 
   // ---- worlds preview ----
@@ -126,7 +129,7 @@ export function welcomeView() {
 
   const hero = h('header', { class: 'landing-hero' },
     h('div', { class: 'landing-hero-copy' },
-      h('a', { class: 'landing-eyebrow landing-release', href:'#/whats-new' }, icon('spark', 15), 'What’s new in Lumen 7.0',h('span',{'aria-hidden':'true'},'→')),
+      h('a', { class: 'landing-eyebrow landing-release', href:'#/whats-new' }, icon('spark', 15), 'What’s new in Lumen 7.0.1',h('span',{'aria-hidden':'true'},'→')),
       h('h1', null, 'Your study life, ', h('span', { class: 'landing-hl' }, 'in one place.')),
       h('p', { class: 'landing-lead' }, 'Plan your week, turn notes into flashcards and practise for exams in your own study space.'),
       h('div', { class: 'landing-ctas' },
@@ -226,7 +229,7 @@ export function welcomeView() {
     h('span', { class: 'landing-foot-brand' }, h('span', { class: 'logo' }, icon('spark', 16)), 'Lumen · Your whole study life, in one cosy place.'),
     h('span', null, h('a', { href: '/privacy.html', target: '_blank', rel: 'noopener' }, 'Privacy notice')));
 
-  const wrap = h('div', { class: 'landing-wrap' }, nav, hero, practiceLauncher(), trial, features, worlds, day, science, tenets, trust, faq, finalCta, foot);
+  const wrap = h('div', { class: 'landing-wrap' }, nav, hero, practiceLauncher(null, () => scrollToId('lan-demo')), trial, features, worlds, day, science, tenets, trust, faq, finalCta, foot);
   const root = h('div', { class: 'landing' }, wrap);
   syncWorld();
 

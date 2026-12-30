@@ -14,13 +14,27 @@ const tools = [
   ['pen','Recall Lab','Build a timed quiz from your own notes.', 'studio/recall']
 ];
 
-export function practiceLauncher(subjects = null) {
+export function practiceLauncher(subjects, openDemo) {
   const guest = subjects === null;
   const active = (subjects || []).filter(s => !s.archived);
+  if (guest) {
+    const previews = [...highlights, ...tools].filter(item => item[3] !== 'studio/recall');
+    return h('section', { class: 'practice-launcher card stack', id: 'practice-tools', 'aria-labelledby': 'guest-practice-title' },
+      h('b', { class: 'small' }, 'Lumen 7.0.1'),
+      h('h2', { id: 'guest-practice-title' }, 'Practise without an account'),
+      h('div', { class: 'row wrap' },
+        h('button', { type: 'button', class: 'btn', onclick: openDemo }, 'Try 3 sample questions'),
+        h('a', { class: 'btn soft', href: '#/recall' }, 'Build a quiz from my notes')),
+      h('p', { class: 'small muted' }, 'The sample workspace clears when you leave. You can download your own cards in Recall Lab.'),
+      h('details', { class: 'practice-previews' },
+        h('summary', null, 'Explore ' + previews.length + ' more tools available after you add a subject'),
+        h('ul', null, previews.map(([, title, description]) => h('li', null, h('strong', null, title), ' — ', description))),
+        h('a', { class: 'btn sm', href: '#/register' }, 'Create a study space')));
+  }
   const select = h('select', { 'aria-label': 'Practice subject' }, active.map(s =>
     h('option', { value: s.id }, s.name)));
-  const links = (guest ? [...highlights, ...tools] : tools).map(([symbol, title, description, route, style]) => {
-    const item = h(active.length || (guest && route === 'studio/recall') ? 'a' : 'div', { class: 'practice-choice' },
+  const links = tools.map(([symbol, title, description, route, style]) => {
+    const item = h(active.length ? 'a' : 'div', { class: 'practice-choice' },
       h('span', { class: 'practice-icon' }, icon(symbol, 20)),
       h('div', null, h('b', null, title, active.length ? ' →' : ''), h('p', null, description)));
     if (active.length) {
@@ -30,16 +44,13 @@ export function practiceLauncher(subjects = null) {
       select.addEventListener('change', update);
       update();
     }
-    if (guest && route === 'studio/recall') item.href = '#/recall';
     return item;
   });
-  return h('section', { class: 'practice-launcher card', id: 'practice-tools', 'aria-label': 'Lumen 7.0 practice tools' },
+  return h('section', { class: 'practice-launcher card', id: 'practice-tools', 'aria-label': 'Lumen 7.0.1 practice tools' },
     h('div', { class: 'row between wrap' },
-      h('div', null, h('b', { class: 'small' }, 'Lumen 7.0'), h('h2', null, 'Choose your next practice')),
-      active.length ? select : h('a', { class: 'btn sm', href: guest ? '#/register' : '#/academics' },
-        guest ? 'Create a study space' : 'Add a subject to practise')),
+      h('div', null, h('b', { class: 'small' }, 'Lumen 7.0.1'), h('h2', null, 'Choose your next practice')),
+      active.length ? select : h('a', { class: 'btn sm', href: '#/academics' },
+        'Add a subject to practise')),
     h('div', { class: 'practice-choices' }, links),
-    !active.length ? h('p', { class: 'small muted' }, guest
-      ? 'Try Recall Lab without signing in. Add a subject on Home for the other tools. The sample workspace below only runs a short quiz.'
-      : 'Add a subject in My Academics, then return to Home to choose your practice. The sample quiz below doesn’t save marks.') : null);
+    !active.length ? h('p', { class: 'small muted' }, 'Add a subject in My Academics, then return to Home to choose your practice. The sample quiz below doesn’t save marks.') : null);
 }

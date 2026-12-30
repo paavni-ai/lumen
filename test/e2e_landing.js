@@ -28,7 +28,10 @@ run('landing', async (t) => {
     t.eq(external, [], 'LANDING every asset is served locally (no paid or external services)');
     t.eq(t.errors(page), [], 'LANDING no console errors on load');
 
-    await page.getByRole('button', { name: 'Try a free demo' }).click();
+    await page.getByRole('button', { name: 'Try a free demo' }).focus();
+    await page.keyboard.press('Enter');
+    await page.keyboard.press('Tab');
+    t.check(await page.locator('.trial-side button').first().evaluate(el => el === document.activeElement), 'Demo shortcut moves keyboard navigation to subject choices');
     for (let i = 0; i < 3; i++) {
       await page.locator('.trial-options button').first().click();
       await page.locator('.trial-panel [role=status] button').click();
@@ -157,6 +160,27 @@ run('landing', async (t) => {
     const authAudit = await phone.evaluate(() => ({ over: Math.max(document.documentElement.scrollWidth, innerWidth) - document.documentElement.clientWidth, fsz: [...document.querySelectorAll('.auth input:not([type=checkbox])')].map((i) => parseFloat(getComputedStyle(i).fontSize)) }));
     t.check(authAudit.over <= 0 && authAudit.fsz.every((s) => s >= 16), 'LANDING 360px phone: Start for free opens a sign-up screen that fits with readable boxes');
     t.eq(t.errors(phone), [], 'LANDING 360px phone: no console errors');
+  }
+
+  // Playwright clicks scroll automatically, so inspect the focused action before clicking it.
+  for (const [width, height] of [[320,568], [390,844], [768,1024], [1366,768]]) {
+    const page = await t.page({ width, height });
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await page.goto(t.env.base);
+    for (const subject of ['Maths', 'Biology', 'English']) {
+      await page.getByRole('button', { name: 'Try a free demo' }).click();
+      await page.locator('.trial-side').getByText(subject, { exact: true }).click();
+      for (let i = 1; i <= 3; i++) {
+        await page.locator('.trial-options button').first().click();
+        const next = page.locator('.trial-panel [role=status] button');
+        t.check(await next.evaluate(el => {
+          const box = el.getBoundingClientRect();
+          return document.activeElement === el && box.top >= -1 && box.bottom <= innerHeight + 1;
+        }), width + 'px ' + subject + ' ' + i + ' has a visible focused action');
+        await page.keyboard.press('Enter');
+      }
+    }
+    await page.close();
   }
 
   // ---------------------------------------------------------------- a temporary host warns on the landing page too

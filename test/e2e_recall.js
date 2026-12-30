@@ -11,6 +11,17 @@ run('recall',async t=>{
   p.on('request',r=>{if(r.method()==='POST')writes.push(r.url());});
   await p.goto(t.env.base);
   await p.locator('#practice-tools a[href="#/recall"]').click();
+  await click('Use example');
+  const ignore=p.getByLabel('Ignore capital letters in typed answers');
+  t.check(!(await ignore.isChecked()),'Case-sensitive by default');
+  await ignore.check();
+  await click('Start recall');
+  await p.locator('.rl-answers textarea').first().fill('Newton');
+  await click('Check my answers');
+  t.eq(await p.locator('.rl-review h3').innerText(),'1 / 4 correct','Optional case-insensitive scoring');
+  await click('Edit questions');
+  await ignore.uncheck();
+  await source.fill('');
   await p.locator('.rl-editor input[type=file]').setInputFiles({name:'notes.tsv',mimeType:'text/plain',buffer:Buffer.from('Q1\tA1\nQ2\tA2')});
   await p.locator('.rl-item').first().waitFor();
   t.eq(await p.locator('.rl-item').count(),2,'Files parsed locally');

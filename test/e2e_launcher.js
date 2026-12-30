@@ -6,6 +6,10 @@ run('launcher', async t => {
   await p.getByRole('button',{name:/See the new practice tools/}).click();
   const box = p.locator('#practice-tools');
   t.check((await box.innerText()).includes('sample workspace'),'Guest sees account instructions');
+  await box.locator('summary').click();
+  t.eq(await box.locator('li:visible').count(),8,'Account tools are labelled previews');
+  await box.getByText('Try 3 sample questions').click();
+  t.check(await p.locator('#lan-demo').evaluate(el=>el===document.activeElement),'Guest sample opens quiz');
   await t.signup(p,'launch@example.com');
   await box.getByText('Add a subject to practise').waitFor();
   const add = async name => (await t.api(p,'POST','/api/subjects',{name})).body.subject.id;

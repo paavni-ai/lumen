@@ -38,6 +38,7 @@ export function recallLab(subject, initialNote, savedDeck=null) {
   root.append(head,stage);
   const timer=h('select',{'aria-label':'Round length'},[0,1,5,10,15,25].map(n=>h('option',{value:n},n?n+(n===1?' minute':' minutes'):'Untimed')));
   const choice=h('input',{type:'checkbox'});
+  const ignoreCase=h('input',{type:'checkbox'});
   const random=h('input',{type:'checkbox'});
   const source=h('textarea',{'aria-label':'Study material',rows:7,maxlength:50000,placeholder:'What is the unit of force? → newton\nSpeed equals distance divided by {{time}}.'});
   const topic=h('input',{type:'text','aria-label':'Card topic',maxlength:120,placeholder:'Optional topic'});
@@ -77,6 +78,10 @@ export function recallLab(subject, initialNote, savedDeck=null) {
       focusHeading();
     });
     const options=h('span',{class:'small muted'});
+    const grading=h('div',{class:'stack'},
+      h('label',{class:'check'},ignoreCase,'Ignore capital letters in typed answers'),
+      hint('Capital letters count by default. Keep this off for symbols like Co and CO. You can accept equivalent answers during review.'));
+    choice.onchange=()=>{grading.hidden=choice.checked;};
     const save=btn(canSave?'Save flashcards':'Download flashcards',()=>saveCards(selected()));
     function refresh() {
       const selection=selected();
@@ -85,6 +90,7 @@ export function recallLab(subject, initialNote, savedDeck=null) {
       launch.disabled=save.disabled=print.disabled=!n||n>limit;
       choice.disabled=!selection.some(c=>!matches(c.back,selection[0].back));
       if(choice.disabled)choice.checked=false;
+      grading.hidden=choice.checked;
       options.textContent=choice.disabled?'Select two different answers to enable multiple choice.':'Multiple choice uses answers from your selection.';
     }
     const list=h('div',{class:'rl-list'},cards.map(c=>h('label',{class:'rl-item'},
@@ -94,7 +100,7 @@ export function recallLab(subject, initialNote, savedDeck=null) {
       btn('Clear selection',()=>{cards.forEach(c=>c.selected=false);renderPreview();},'ghost sm')),list,
       row(field('Round length',timer),h('label',{class:'check'},random,'Shuffle questions')),
       row(h('label',{class:'check'},choice,'Multiple choice'),options),
-      row(launch,save,print));
+      grading,row(launch,save,print));
     refresh();
   }
   function invalidate() {
@@ -244,6 +250,7 @@ export function recallLab(subject, initialNote, savedDeck=null) {
     const score=h('h3',{role:'status'});
     const filter=h('input',{type:'checkbox',onchange:refresh});
     const missed=()=>items.filter(x=>!x.correct);
+    const foldCase=!choice.checked&&ignoreCase.checked;
     const retry=btn('Retry misses',()=>start(missed()),'');
     const save=btn(canSave?'Save missed cards':'Download missed cards',()=>saveCards(missed(),restore));
     function refresh(){
@@ -258,7 +265,7 @@ export function recallLab(subject, initialNote, savedDeck=null) {
       });
     }
     const list=items.map((x,i)=>{
-      x.correct=matches(x.response,x.back);
+      x.correct=foldCase?matches(x.response.toLowerCase(),x.back.toLowerCase()):matches(x.response,x.back);
       const log=subject?btn('Log mistake',()=>mistakeForm(subject,()=>{
         logged.add(x.front);
         showLogged();
@@ -279,7 +286,7 @@ export function recallLab(subject, initialNote, savedDeck=null) {
     });
     const summary=h('div',{class:'rl-review card stack'},score,
       expired?h('b',null,'Time is up.'):null,
-      hint('Matching is case-sensitive. Tick equivalent answers before retrying. This practice does not change your marks.'),
+      hint((foldCase?'Capital letters were ignored.':'Matching is case-sensitive.')+' Tick equivalent answers before retrying. This practice does not change your marks.'),
       row(retry,save,btn('Repeat round',()=>start(items)),btn(saved?'Choose cards':'Edit questions',prepare,'ghost')),
       row(h('label',{class:'check'},filter,'Show misses only'),
         btn('Download results',()=>{

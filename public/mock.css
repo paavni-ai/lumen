@@ -56,3 +56,8 @@
 .practice-icon {display:grid;place-items:center;flex:none;width:2.2rem;height:2.2rem;background:var(--surface);border-radius:50%;color:var(--accent-deep)}
 .practice-choice p {font-size:.87rem;line-height:1.45;margin-top:.3rem}
 a.practice-choice:hover,a.practice-choice:focus-visible {outline:2px solid var(--accent);outline-offset:2px}
+
+.trial-panel [role="status"] button { scroll-margin-block: 16px; }
+.practice-previews summary { cursor: pointer; padding-block: .65rem; font-weight: 600; }
+.practice-previews ul { padding-inline-start: 1.3rem; }
+.practice-previews li { margin-block: .5rem; }
