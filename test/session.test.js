@@ -126,3 +126,31 @@ test('a confident miss is actionable until the next review, and stays private', 
   await a.post(review, { rating: 2, confidence: 3 });
   assert.deepEqual((await a.get(url)).body.blindSpots, []);
 });
+
+test('empty saved plans surface only the owner’s active follow-ups, without changing the plan', async () => {
+  const a = client(env.base), b = client(env.base);
+  const plan = '/api/session/today';
+  for (const [i,c] of [a,b].entries()) {
+    const r = await c.post('/api/auth/register', { name: 'Test', email: 'extra'+i+'@example.com', password: 'password123' });
+    assert.equal(r.status, 201);
+    assert.equal((await c.post(plan)).body.total, 0);
+  }
+  const sid = (await a.post('/api/subjects', {name:'Maths'})).body.subject.id;
+  const path = '/api/subjects/' + sid + '/paired-practice';
+  const item = { pack:'methods', topic:'Exact values', hours:1, stage:'initial', rating:'missed' };
+  assert.equal((await a.post(path, item)).status, 200);
+  const saved = (await a.get(plan)).body;
+  assert.equal(saved.extraPractice, undefined);
+  const db = require('../server/db');
+  db.run('UPDATE practice_pairs SET due_ms=? WHERE subject_id=?', Date.now()-1, sid);
+  const {extraPractice, ...unchanged} = (await a.get(plan)).body;
+  assert.deepEqual(unchanged, saved);
+  assert.equal(extraPractice.first.topic, item.topic);
+  assert.equal(extraPractice.count, 1);
+  assert.equal((await b.get(plan)).body.extraPractice, undefined);
+  db.run('UPDATE subjects SET archived=1 WHERE id=?', sid);
+  assert.equal((await a.get(plan)).body.extraPractice, undefined);
+  db.run('UPDATE subjects SET archived=0 WHERE id=?', sid);
+  assert.equal((await a.post(path, {...item,stage:'followup'})).status, 200);
+  assert.equal((await a.get(plan)).body.extraPractice, undefined);
+});

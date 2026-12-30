@@ -31,7 +31,7 @@ export function queuePreview(){
   });
 }
 
-function labelInput(value=''){return h('input',{maxlength:100,value,placeholder:'Optional study goal'});}
+function labelInput(value=''){return h('input',{type:'text',maxlength:100,value,placeholder:'Optional study goal'});}
 function minutesInput(value=15){return h('input',{type:'number',min:1,max:240,required:true,value});}
 export function queueView(){
   const subjects=S.subjects.filter(x=>!x.archived);
@@ -90,7 +90,7 @@ export function queueView(){
   const queue=()=>items.map(x=>[x.id,x.revision]);
   let routines=null,routineBusy=false;
   function saveRoutine(){
-    const input=h('input',{required:true,maxlength:60,placeholder:'Before a test'});
+    const input=h('input',{type:'text',required:true,maxlength:60,placeholder:'Before a test'});
     const error=h('p',{role:'alert'});
     const submit=h('button',{class:'btn'},'Save routine');
     const close=modal('Save this queue',h('form',{class:'stack',onsubmit:async e=>{

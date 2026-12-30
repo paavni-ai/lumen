@@ -37,7 +37,7 @@ export function findTools(query) {
   const tools = features.map(([,title,,snippet,path])=>({title,snippet,link:toolLink(path)}));
   tools.push({title:'Guided revision',snippet:'Practise recall and retry missed prompts.',link:'#/pathways?session=1'},
     {title:'Revision booklet',snippet:'Print questions and an optional answer key.',link:'#/pathways?booklet=1'});
-  tools.push({title:'What’s new',snippet:'Discover the Lumen 7.0.1 study tools.',link:'#/whats-new'});
+  tools.push({title:'What’s new',snippet:'Discover the Lumen 7.1 study tools.',link:'#/whats-new'});
   return tools.filter(x=>words.every(w=>normalize(x.title+' '+x.snippet).includes(w)))
     .map(x=>({...x,type:'tool'}));
 }

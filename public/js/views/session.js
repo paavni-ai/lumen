@@ -5,6 +5,7 @@ import { coachPanel, coachLine, startReview } from './study-coach.js';
 import { confetti } from '../fx.js';
 
 const enc = encodeURIComponent;
+const pairLink = s => '#/studio/practice?subject=' + s.subject_id + '&pack=' + enc(s.pack) + '&topic=' + enc(s.topic) + '&session=1';
 const TYPE = { adaptive: ['Spaced review', 'target'], mock: ['Mock retry', 'target'], pair: ['Follow-up', 'target'], cards: ['Flashcards', 'cards'], mistake: ['Mistake', 'alert'], task: ['Task', 'check'], topic: ['Weak topic', 'target'] };
 
 function timePicker(after, rebuilding = false) {
@@ -39,7 +40,17 @@ export function sessionView() {
       h('div', { class: 'card session-start stack', style: { gap: '12px', alignItems: 'flex-start' } }, h('h2', { style: { margin: 0 } }, 'Ready when you are'), timePicker(reload),
         h('p', { class: 'muted', style: { margin: 0 } }, 'Or build the full plan from your due flashcards, open mistakes, today\'s tasks, weak topics and recent partial mock marks.'),
         h('button', { class: 'btn', type: 'button', onclick: build }, icon('play', 15), 'Build my session')));
-    if (!p.total) return h('div', { class: 'view stack', style: { gap: '18px' } }, head, guidance, timePicker(reload, true), emptyState('check', 'Nothing is due right now', 'No due cards, open mistakes, tasks for today or weak topics. Enjoy the breather - or add some cards or tasks and rebuild.', h('a', { class: 'btn', href: '#/play' }, 'Play a game')));
+    const extra = p.extraPractice;
+    const followup = extra && h('section', { class: 'card stack session-extra' },
+      h('h2', null, extra.count === 1 ? 'One follow-up outside this plan' : extra.count + ' follow-ups outside this plan'),
+      h('p', null, 'Your saved plan stays the same. Try a question now or rebuild to include due work.'),
+      h('div', { class: 'row wrap' },
+        h('a', { class: 'btn soft', href: pairLink(extra.first) }, 'Try follow-up'),
+        h('span', { style: { overflowWrap: 'anywhere', minWidth: 0 } }, extra.first.subject + ' · ' + extra.first.topic)));
+    if (!p.total) return h('div', { class: 'view stack', style: { gap: '18px' } },
+      head, followup, guidance, timePicker(reload, true),
+      !extra ? emptyState('check', 'No steps in this plan', 'Rebuild to check for new work or add a task for today.',
+        h('a', { class: 'btn', href: '#/play' }, 'Play a game')) : null);
 
     const pct = Math.round((p.done / p.total) * 100);
     const summary = h('div', { class: 'card session-sum' },
@@ -66,7 +77,7 @@ export function sessionView() {
       if (!s.done && s.type === 'mock') body.push(h('div', null, h('a', { class: 'btn sm soft',
         href: '#/exams/mock?subject=' + s.subject_id + '&pack=' + enc(s.pack) + '&topic=' + enc(s.topic) + '&count=1&session=1' }, 'Retry one question')));
       if (!s.done && s.type === 'pair') body.push(h('div', null, h('a', { class: 'btn sm soft',
-        href: '#/studio/practice?subject=' + s.subject_id + '&pack=' + enc(s.pack) + '&topic=' + enc(s.topic) + '&session=1' }, 'Try follow-up')));
+        href: pairLink(s) }, 'Try follow-up')));
       if (!s.done && s.type === 'task') body.push(h('div', null, h('button', { class: 'btn sm soft', type: 'button', onclick: async (e) => { await act(e.currentTarget, async () => { await api.post('/api/tasks/' + s.id + '/status', { status: 'done' }); reload(); }, 'Task done.'); } }, icon('check', 14), 'Mark done')));
       if (!s.done && s.type === 'cards') body.push(h('div', null, h('a', { class: 'btn sm soft', href: '#/studio/cards?subject=' + s.subject_id + (s.ids ? '&session=1' : '') }, 'Review now')));
       if (!s.done && s.type === 'topic') body.push(h('div', null, s.quiz_pool >= 4 ? h('a', { class: 'btn sm soft', href: '#/play/quiz?topic=' + enc(s.topic) + '&subject=' + s.subject_id }, icon('play', 14), 'Quick quiz on this topic')
@@ -78,7 +89,7 @@ export function sessionView() {
           h('b', { class: 'ss-title' }, title), h('span', { class: 'small muted' }, meta), ...body));
     };
     const list = h('ol', { class: 'session-list', 'aria-label': 'Session steps' }, p.steps.map(stepEl));
-    const view = h('div', { class: 'view stack', style: { gap: '18px' } }, head, summary, guidance,
+    const view = h('div', { class: 'view stack', style: { gap: '18px' } }, head, followup, summary, guidance,
       h('details', { class: 'card' }, h('summary', null, 'Change my time budget'), timePicker(reload, true)), p.complete ? h('div', { class: 'banner session-done' }, icon('spark', 20), h('div', null, h('b', null, 'Session complete. '), 'You finished this round. Rest is part of studying too.')) : null, list);
     if (p.complete && sessionStorage.getItem('lumen.sessionDone') !== p.day) { sessionStorage.setItem('lumen.sessionDone', p.day); setTimeout(() => { confetti(summary, { count: 40 }); window.dispatchEvent(new CustomEvent('lumen:cheer')); }, 150); }
     return view;
@@ -94,6 +105,7 @@ export async function sessionCard() {
     h('div', { class: 'stack', style: { gap: '4px', flex: 1, minWidth: 0 } },
       h('b', null, !p.built ? "Start today's session" : p.complete ? "Today's session: done!" : "Continue today's session"),
       h('span', { class: 'small muted' }, !p.built ? coachLine(p.coach) || 'Choose a time below, or open the full plan.' : p.total ? p.done + ' of ' + p.total + ' steps - ' + (p.complete ? 'nice work' : 'about ' + p.minutes_left + ' min left') : 'Nothing was due when you built it.'),
+      p.extraPractice ? h('span', { class: 'small' }, 'Ready outside your plan · ' + p.extraPractice.count) : null,
       p.built && p.total ? h('div', { class: 'bar', 'aria-hidden': 'true' }, h('i', { style: { width: pct + '%' } })) : null));
   return h('div', { class: 'stack' }, link,
     !p.built ? h('div', { class: 'card' }, timePicker(() => { location.hash = '#/session'; })) :

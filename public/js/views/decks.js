@@ -13,8 +13,8 @@ export function decksView(){
     const picker=h('select',{onchange:e=>location.hash='#/decks?subject='+e.target.value},subjects.map(s=>h('option',{value:s.id,selected:s===subject},s.name)));
     const search=h('input',{type:'search',placeholder:'Question, answer, topic or deck',oninput:draw});
     const list=h('div',{class:'batch-list'}), count=h('p',{role:'status'});
-    const deck=h('input',{maxlength:60,placeholder:'Leave unchanged'});
-    const topic=h('input',{maxlength:120,placeholder:'Leave unchanged'});
+    const deck=h('input',{type:'text',maxlength:60,placeholder:'Leave unchanged'});
+    const topic=h('input',{type:'text',maxlength:120,placeholder:'Leave unchanged'});
     const difficulty=h('select',null,h('option',{value:''},'Leave unchanged'),['easy','medium','hard'].map(x=>h('option',{value:x},x)));
     const clearDeck=h('input',{type:'checkbox',onchange:()=>deck.disabled=clearDeck.checked});
     const clearTopic=h('input',{type:'checkbox',onchange:()=>topic.disabled=clearTopic.checked});

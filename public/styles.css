@@ -23,6 +23,7 @@ h1{font-size:2rem}h2{font-size:1.35rem}h3{font-size:1.1rem}
 p{margin:0}
 a{color:var(--accent-deep)}
 button,input,select,textarea{font:inherit;color:inherit}
+input:not([type]){background-color:var(--surface)}
 .boot{display:grid;place-items:center;height:100vh}
 .spinner{width:28px;height:28px;border-radius:50%;border:3px solid var(--accent-soft);border-top-color:var(--accent);animation:spin .8s linear infinite}
 @keyframes spin{to{transform:rotate(360deg)}}
@@ -1021,3 +1022,7 @@ code,kbd,pre,.mono{font-family:ui-monospace,Menlo,Consolas,"Cascadia Mono","Robo
 @media(max-height:520px) and (max-width:900px) {
   .examtop {position:static}
 }
+
+.session-extra { overflow-wrap: anywhere; }
+.session-extra .btn, .paired-question .btn { min-height: 44px; }
+.paired-question label:has(input[type="checkbox"]) { min-height: 44px; cursor: pointer; }

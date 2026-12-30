@@ -67,7 +67,7 @@ export function homeView() {
       h('div', { class: 'h5-release' },
         h('time', { class: 'home-date', datetime: todayStr() }, icon('cal', 16),
           h('span', { class:'h5-long-date' }, day), h('span', { class:'h5-short-date' }, shortDay)),
-        h('a', { href: '#/whats-new' }, 'Lumen 7.0.1 · What’s new ', icon('spark', 14))),
+        h('a', { href: '#/whats-new' }, 'Lumen 7.1 · What’s new ', icon('spark', 14))),
       h('h1', null, greet() + ', ', h('em', null, (d.user.name || '').split(' ')[0] + '.')),
       h('p', { class: 'muted' }, first ? 'Try a sample lesson below or add your first subject to start your own plan.' : s.dueCards
         ? s.dueCards + (s.dueCards === 1 ? ' card is' : ' cards are') + ' ready to review' + (s.openMistakes ? ' and ' + s.openMistakes + ' mistake' + (s.openMistakes === 1 ? '' : 's') + ' to revisit.' : '.')

@@ -4,7 +4,7 @@
 
 Use the [main branch](https://github.com/paavni-ai/lumen/tree/main) and [Vercel setup instructions](docs/DEPLOY.md#vercel-with-private-storage). The public homepage includes Log in, Sign up and a guest demo. Connect a private Blob store for accounts. The homepage and API run together in the Container preset.
 
-[Lumen 7.0 guide](docs/lumen-7.md) covers assignments, research, writing, study scheduling, exams, study games, progress, search and offline practice.
+[Lumen 7.1 guide](docs/lumen-7.md) covers assignments, research, writing, study scheduling, exams, study games, progress, search and offline practice.
 
 [Lumen 5.0 guide](docs/lumen-5.md) covers Smart plan, Exam Intelligence, cross-subject card review, weekly reports and the upgrade procedure.
 

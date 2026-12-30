@@ -135,7 +135,7 @@ export function pairedPractice(subject) {
           try {
             const result = await api.post(url, { pack: pack.id, topic: item.topic, stage, rating, hours, logMistake: log.checked });
             if (!panel.isConnected) return;
-            toast(stage === 'initial' ? 'Saved. Follow-up opens ' + time(result.due) : 'Follow-up saved.');
+            toast(log.checked && rating !== 'independent' && stage === 'followup' ? 'Follow-up saved. Revisit it in your mistake log.' : stage === 'initial' ? 'Saved. Follow-up opens ' + time(result.due) : 'Follow-up saved.');
             if (stage === 'followup' && query().session === '1') {
               location.hash = '#/session';
               return;
@@ -150,7 +150,7 @@ export function pairedPractice(subject) {
         for (const [key, text] of Object.entries(labels)) controls.append(btn(text, () => save(key), key === 'independent' ? '' : 'soft'));
         feedback.append(title, h('p', { class: 'callout good' }, card.answer), note(guide[pack.id]),
           h('b', null, 'How did you do before revealing the answer?'),
-          note(stage === 'initial' ? 'Save your rating to unlock a new question in ' + delayLabel[hours] + '.' : 'Saving finishes this pair. You can review both answers afterwards.'),
+          note(stage === 'initial' ? 'Save your rating to unlock a new question in ' + delayLabel[hours] + '.' : 'Saving finishes this pair. To practise a missed question again, tick the box below before rating.'),
           saveToLog, controls, status);
         title.focus();
       }, '');

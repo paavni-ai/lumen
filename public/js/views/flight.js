@@ -368,8 +368,16 @@ export function flightView() {
     L.landing = true; clearInterval(tick);
     const s = L.session;
     try {
-      const r = await api.post('/api/focus/' + s.id + '/finish');
+      const r = await api.post('/api/focus/' + s.id + '/finish', { automatic: kind === 'time' });
       if (stopped) return;
+      if (r.deferred) {
+        L.session = r.session;
+        L.at = Date.now();
+        L.landing = false;
+        tick = setInterval(paint, 1000);
+        paint();
+        return;
+      }
       const credited = r.session && typeof r.session.credited_sec === 'number' ? r.session.credited_sec : Math.min(s.elapsed_sec, s.planned_sec);
       const city = L.dest ? L.dest.city : null;
       const entry = { sid: s.id, city, code: L.dest ? L.dest.code : codeFrom(city), day: todayStr(), minutes: Math.round(credited / 60), early: kind === 'early' };

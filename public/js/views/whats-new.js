@@ -26,9 +26,10 @@ export function whatsNew(signedIn) {
     h('a',{href:'#/',class:'btn ghost'},signedIn?'← Home':'← Back to Lumen'),
     signedIn&&subjects.length?field('Open tools for',picker):null);
   return h('div',{class:'view stack v5-new'},nav,
-    h('header',{class:'v5-intro'},h('b',null,'Lumen 7.0.1'),
+    h('header',{class:'v5-intro'},h('b',null,'Lumen 7.1'),
       h('h1',null,'What’s new'),
       h('p',null,signedIn?'Plan an assignment, collect evidence and write your draft. Open Study hub to find your recent work.':'Try Recall Lab without an account. Sign in to plan your week and use your own results.'),
+      h('p',null,'Today’s session now shows follow-ups outside your saved plan. Pausing Focus Room or a flight keeps other updated tabs from finishing your timer.'),
       !signedIn?h('div',{class:'row wrap'},
         h('a',{href:'#/recall',class:'btn'},'Try a quiz'),
         h('a',{href:'#/login',class:'btn ghost'},'Sign in'),

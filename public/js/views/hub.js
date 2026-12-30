@@ -47,7 +47,7 @@ export function homeLaunch(){
   }
   show(0);
   return h('section',{class:'v7-launch card stack','aria-label':'New study tools'},
-    h('div',{class:'row wrap between'},h('div',null,h('b',{class:'v7-kicker'},'LUMEN  7.0'),heading),
+    h('div',{class:'row wrap between'},h('div',null,h('b',{class:'v7-kicker'},'LUMEN  7.1'),heading),
       h('a',{class:'btn sm soft',href:'#/hub'},'All study tools →')),
     h('div',{class:'v7-choices',role:'group','aria-label':'Choose study tools'},choices),tiles,activity(null,true));
 }
@@ -68,7 +68,7 @@ export function hubView(){
   }
   draw();
   return h('div',{class:'view stack v7-hub'},
-    h('section',{class:'v7-launch card stack'},h('b',{class:'v7-kicker'},'LUMEN  7.0'),h('h1',null,'Study hub'),
+    h('section',{class:'v7-launch card stack'},h('b',{class:'v7-kicker'},'LUMEN  7.1'),h('h1',null,'Study hub'),
       h('div',{class:'v7-duo'},field('Open tools for',select),field('Find a tool',search)),
       !subjects.length?h('a',{class:'btn soft',href:'#/academics'},'Add your first subject'):null),
     result,activity(sid));

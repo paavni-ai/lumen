@@ -26,7 +26,7 @@ export function quickPlan(subjects,start,append){
 export function followUp(x){
   function open(journal){
     const input=journal?h('textarea',{rows:4,required:true,maxlength:4000,placeholder:'What clicked? What needs more work?'}):
-      h('input',{required:true,maxlength:160,value:('Review '+(x.label||x.resource||x.subject)).slice(0,160)});
+      h('input',{type:'text',required:true,maxlength:160,value:('Review '+(x.label||x.resource||x.subject)).slice(0,160)});
     const kind=h('select',null,['reflection','difficulty','achievement'].map(k=>h('option',{value:k},k[0].toUpperCase()+k.slice(1))));
     const date=h('input',{type:'date',min:todayStr(),value:addDays(todayStr(),1),required:true});
     const minutes=h('input',{type:'number',min:5,max:240,required:true,value:Math.max(5,x.minutes)});

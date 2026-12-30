@@ -18,7 +18,7 @@ module.exports = function mount(api, H) {
   function view(s, now = Date.now()) {
     if (!s) return null;
     const end = s.ended_ms ?? s.paused_at_ms ?? now;
-    const active = Math.max(0, Math.round((end - s.started_ms - s.paused_ms) / 1000));
+    const active = Math.max(0, Math.floor((end - s.started_ms - s.paused_ms) / 1000));
     return { id: s.id, subject_id: s.subject_id, topic: s.topic, label: s.label, status: s.status, planned_sec: s.planned_sec, credited_sec: s.status === 'done' || s.status === 'cancelled' ? s.credited_sec : Math.min(active, s.planned_sec),
       elapsed_sec: active, remaining_sec: Math.max(0, s.planned_sec - active), over: active >= s.planned_sec, started_ms: s.started_ms, day: s.day, routine_id: s.routine_id };
   }
@@ -29,7 +29,7 @@ module.exports = function mount(api, H) {
     const uid = req.user.id, t = T.today(tz(req));
     const today = get("SELECT COALESCE(SUM(credited_sec),0) AS s, COUNT(*) AS n FROM focus_sessions WHERE user_id=? AND day=? AND status='done'", uid, t);
     const prefs = JSON.parse(get('SELECT gam FROM profiles WHERE user_id=?', uid)?.gam || '{}');
-    res.json({ session: view(active(uid)), today: { minutes: Math.round(today.s / 60), sessions: today.n }, templates: TEMPLATES, routines: all('SELECT * FROM routines WHERE user_id=? ORDER BY name', uid), serverNow: Date.now(), weeklyGoalMin: prefs.weekly_goal_min || null });
+    res.json({ history: req.query.history === '1' ? history(uid, t, 14) : undefined, session: view(active(uid)), today: { minutes: Math.round(today.s / 60), sessions: today.n }, templates: TEMPLATES, routines: all('SELECT * FROM routines WHERE user_id=? ORDER BY name', uid), serverNow: Date.now(), weeklyGoalMin: prefs.weekly_goal_min || null });
   });
   api.post('/focus/start', (req, res) => {
     const b = req.body || {}, uid = req.user.id;
@@ -62,6 +62,10 @@ module.exports = function mount(api, H) {
     if (s.status === 'done') return res.json({ session: view(s), game: null, duplicate: true });
     if (s.status === 'cancelled') return bad(res, 'That session was cancelled.', 409);
     const now = Date.now(), v = view(s, now), credited = Math.min(v.elapsed_sec, s.planned_sec);
+    // A second tab may still be counting down after a pause or a delayed resume.
+    if (req.body?.automatic === true && (s.status !== 'running' || !v.over)) {
+      return res.json({ deferred: true, session: v });
+    }
     run("UPDATE focus_sessions SET status='done', credited_sec=?, ended_ms=?, paused_ms=paused_ms+CASE WHEN paused_at_ms IS NOT NULL THEN ?-paused_at_ms ELSE 0 END WHERE id=?", credited, now, now, s.id);
     let game = null;
     const valid = credited >= VALID_MIN_SEC && credited >= s.planned_sec * VALID_FRACTION;
@@ -75,13 +79,29 @@ module.exports = function mount(api, H) {
     run("UPDATE focus_sessions SET status='cancelled', credited_sec=0, ended_ms=? WHERE id=?", Date.now(), s.id); res.json({ ok: true });
   });
   api.get('/focus/history', (req, res) => {
-    const uid = req.user.id, days = Math.min(90, Math.max(1, Number(req.query.days) || 14)), t = T.today(tz(req)), from = T.addDays(t, -(days - 1));
-    const rows = all("SELECT f.*, s.name AS subject FROM focus_sessions f LEFT JOIN subjects s ON s.id=f.subject_id WHERE f.user_id=? AND f.day>=? AND f.status='done' ORDER BY f.id DESC", uid, from);
-    const perDay = []; for (let i = 0; i < days; i++) { const d = T.addDays(from, i); perDay.push({ day: d, minutes: Math.round(rows.filter((r) => r.day === d).reduce((n, r) => n + r.credited_sec, 0) / 60) }); }
-    const bySubject = {}; for (const r of rows) { const k = r.subject || 'No subject'; bySubject[k] = (bySubject[k] || 0) + r.credited_sec / 60; }
-    const ws = G.weekStart(t), week = Math.round(rows.filter((r) => r.day >= ws).reduce((n, r) => n + r.credited_sec, 0) / 60);
-    res.json({ days: perDay, sessions: rows.slice(0, 40).map((r) => ({ ...view(r), subject: r.subject })), bySubject: Object.entries(bySubject).map(([name, minutes]) => ({ name, minutes: Math.round(minutes) })).sort((a, c) => c.minutes - a.minutes), totalMinutes: perDay.reduce((n, d) => n + d.minutes, 0), weekMinutes: week });
+    const uid = req.user.id, days = Math.min(90, Math.max(1, Number(req.query.days) || 14));
+    res.json(history(uid, T.today(tz(req)), days));
   });
+  function history(uid, t, days) {
+    const from = T.addDays(t, -(days - 1));
+    const rows = all("SELECT f.*, s.name AS subject FROM focus_sessions f LEFT JOIN subjects s ON s.id=f.subject_id WHERE f.user_id=? AND f.day>=? AND f.status='done' ORDER BY f.id DESC", uid, from);
+    const daily = new Map(), subjects = new Map();
+    const ws = G.weekStart(t);
+    let weekSeconds = 0;
+    for (const r of rows) {
+      const name = r.subject || 'No subject';
+      daily.set(r.day, (daily.get(r.day) || 0) + r.credited_sec);
+      subjects.set(name, (subjects.get(name) || 0) + r.credited_sec);
+      if (r.day >= ws) weekSeconds += r.credited_sec;
+    }
+    const perDay = Array.from({ length: days }, (_, i) => {
+      const day = T.addDays(from, i);
+      return { day, minutes: Math.round((daily.get(day) || 0) / 60) };
+    });
+    return { days: perDay, sessions: rows.slice(0, 40).map(r => ({ ...view(r), subject: r.subject })),
+      bySubject: Array.from(subjects, ([name, seconds]) => ({ name, minutes: Math.round(seconds / 60) })).sort((a, b) => b.minutes - a.minutes),
+      totalMinutes: perDay.reduce((n, d) => n + d.minutes, 0), weekMinutes: Math.round(weekSeconds / 60) };
+  }
   function routineFields(b, cur = {}) {
     const name = 'name' in b ? str(b.name, 60) : cur.name; if (!name) return { error: 'Name the routine.' };
     const f = Math.round(Number('focus_min' in b ? b.focus_min : cur.focus_min)), br = Math.round(Number('break_min' in b ? b.break_min : cur.break_min ?? 5)), r = Math.round(Number('rounds' in b ? b.rounds : cur.rounds ?? 1));

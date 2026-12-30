@@ -13,7 +13,7 @@ run('design4', async t => {
   await page.goto(t.env.base);
   await page.waitForSelector('.landing-window');
   await page.locator('.landing-window').evaluate(img => img.decode());
-  t.check((await page.innerText('.landing-eyebrow')).includes('7.0') && !(await page.innerText('.landing')).includes('Lumen 3.0'), 'Public page carries the current release');
+  t.check((await page.innerText('.landing-eyebrow')).includes('7.1') && !(await page.innerText('.landing')).includes('Lumen 3.0'), 'Public page carries the current release');
   await fit('welcome');
   await page.locator('.landing-nav a[href="#/login"]').click();
   await page.waitForSelector('.auth');
@@ -24,7 +24,7 @@ run('design4', async t => {
   await page.reload();
   await page.waitForSelector('.room-tools');
   await page.waitForSelector('#practice-tools');
-  t.check((await page.innerText('#practice-tools')).includes('7.0') && !(await page.innerText('.lumen-home')).includes('Lumen 3.0'), 'Home carries the current release');
+  t.check((await page.innerText('#practice-tools')).includes('7.1') && !(await page.innerText('.lumen-home')).includes('Lumen 3.0'), 'Home carries the current release');
   await fit('home');
   const rain = page.getByRole('button', { name: 'Rain', exact: true });
   await rain.press('Space');

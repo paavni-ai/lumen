@@ -165,3 +165,25 @@ test('reclassifying a mistake preserves its correction, ownership and progress',
   }
   assert.equal((await a.get('/api/mistakes?type=recall')).body.mistakes[0].id, m.id);
 });
+
+test('automatic finish respects another tab pausing and resuming, with a single credit', async () => {
+  const s = (await b.post('/api/focus/start', { minutes: 15 })).body.session;
+  const path = '/api/focus/' + s.id;
+  const auto = async () => (await b.post(path + '/finish', { automatic: true })).body;
+  await b.post(path + '/pause');
+  assert.equal((await auto()).session.status, 'paused');
+  db.run('UPDATE focus_sessions SET started_ms=started_ms-1200000, paused_at_ms=paused_at_ms-1200000 WHERE id=?', s.id);
+  await b.post(path + '/resume');
+  assert.equal((await auto()).deferred, true);
+  assert.equal((await b.get('/api/focus/history')).body.sessions.length, 0);
+  db.run('UPDATE focus_sessions SET started_ms=started_ms-900001 WHERE id=?', s.id);
+  assert.equal((await auto()).counted, true);
+  assert.equal((await auto()).duplicate, true);
+  const state = (await b.get('/api/focus/state?history=1')).body;
+  assert.equal(state.history.sessions.length, 1);
+  assert.deepEqual(state.history, (await b.get('/api/focus/history')).body);
+  assert.equal((await b.get('/api/focus/state')).body.history, undefined);
+  const manual = (await b.post('/api/focus/start', { minutes: 5 })).body.session;
+  await b.post('/api/focus/' + manual.id + '/pause');
+  assert.equal((await b.post('/api/focus/' + manual.id + '/finish')).body.session.status, 'done');
+});

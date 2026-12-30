@@ -16,7 +16,7 @@ export function focusView() {
   const remaining = () => { if (!state || !state.session) return 0; const s = state.session; return s.status === 'running' ? s.remaining_sec - (Date.now() - fetchedAt) / 1000 : s.remaining_sec; };
 
   async function load() {
-    try { state = await api.get('/api/focus/state'); hist = await api.get('/api/focus/history'); fetchedAt = Date.now(); paint(); }
+    try { state = await api.get('/api/focus/state?history=1'); hist = state.history ?? await api.get('/api/focus/history'); fetchedAt = Date.now(); paint(); }
     catch (e) { root.replaceChildren(h('div', { class: 'empty' }, h('h3', null, 'Focus Room did not load'), h('p', null, e.message), h('button', { class: 'btn soft', onclick: load }, 'Try again'))); }
   }
   function startForm(preset) {
@@ -57,8 +57,9 @@ export function focusView() {
   async function finish(auto) {
     const s = state.session; clearInterval(timer);
     try {
-      const r = await api.post('/api/focus/' + s.id + '/finish');
+      const r = await api.post('/api/focus/' + s.id + '/finish', { automatic: auto });
       busy = false;
+      if (r.deferred || r.duplicate) return load();
       toast(auto ? 'Time is up. Session saved.' : (r.counted ? 'Session saved and counted.' : 'Session saved.'));
       if (r.note && !r.counted) toast(r.note);
       if (plan.routine && plan.routine.break_min > 0 && plan.round < plan.routine.rounds) plan.breakEnd = Date.now() + plan.routine.break_min * 60000;

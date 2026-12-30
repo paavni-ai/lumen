@@ -1,4 +1,13 @@
-# Lumen 7.0
+# Lumen 7.1
+
+## What changed in 7.1
+
+- **Today’s session** shows ready follow-ups outside the saved plan. Choose Try follow-up to open the next available question directly. The plan keeps its existing steps and time budget until you rebuild. Reopen the session to check for newly available work.
+- **Paired practice** offers larger touch targets. If you want to practise a missed question again, select the mistake log before rating it With help or Not yet. The log keeps the question and example. Scratch answers are discarded.
+- **Focus Room and Focus Flight** check the server timer before automatically finishing. If you paused in another updated tab, the expired countdown can no longer end that session. Manual finish still works. Reload tabs opened before the update.
+- **Study Queue and Decks** use theme-aware text fields so entries stay readable in dark mode.
+
+## Study hub
 
 Open Study hub in the sidebar or choose All study tools on Home. Select a subject to narrow recent work and upcoming assignments. Use Create, Plan, Practise and Reflect to change the three shortcuts on Home. The Continue link opens the latest saved assignment, source, draft or Workbench sheet.
 

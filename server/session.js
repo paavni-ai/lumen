@@ -66,9 +66,7 @@ function build(uid, tz, budget) {
     subject_id: m.subject_id, subject: m.subject, topic: m.topic, title: m.question.slice(0, 400),
     answer: m.correct_answer || m.explanation, minutes: MIN.mistake,
     reason: m.streak ? 'Spaced recall due' : m.times_wrong > 1 ? 'Missed ' + m.times_wrong + ' times' : 'Open correction' });
-  for (const pair of all(`SELECT p.subject_id, p.pack, p.topic, s.name AS subject FROM practice_pairs p
-    JOIN subjects s ON s.id=p.subject_id WHERE p.user_id=? AND s.archived=0 AND p.followup IS NULL
-    AND p.due_ms<=? ORDER BY p.due_ms`, uid, Date.now())) {
+  for (const pair of duePairs(uid)) {
     steps.push({ type: 'pair', ...pair, minutes: 3, reason: 'New question on a previously studied idea' });
   }
   // 3. tasks due today or overdue (not done), overdue first
@@ -217,12 +215,25 @@ function view(uid, tz, row) {
   return { day: row.day, built: true, created_at: row.created_at, steps, next, done: steps.filter((s) => s.done).length, total: steps.length,
     minutes_left: steps.filter((s) => !s.done).reduce((n, s) => n + s.minutes, 0), complete: steps.length > 0 && next === -1 };
 }
+function duePairs(uid) {
+  return all(`SELECT p.subject_id, p.pack, p.topic, s.name AS subject FROM practice_pairs p
+    JOIN subjects s ON s.id=p.subject_id WHERE p.user_id=? AND s.archived=0 AND p.followup IS NULL
+    AND p.due_ms<=? ORDER BY p.due_ms`, uid, Date.now());
+}
+
 function mount(api, H) {
   const tz = (req) => req.tz || 0;
   api.get('/session/coach', (req, res) => res.json(coach(req.user.id, tz(req))));
   api.get('/session/today', (req, res) => {
     const t = T.today(tz(req));
     const result = view(req.user.id, tz(req), get('SELECT * FROM session_plans WHERE user_id=? AND day=?', req.user.id, t));
+    // Keep the saved order and budget. A follow-up can unlock after the plan was built.
+    if (result.built) {
+      const key = p => JSON.stringify([p.subject_id, p.pack, p.topic]);
+      const planned = new Set(result.steps.filter(s => s.type === 'pair').map(key));
+      const extra = duePairs(req.user.id).filter(p => !planned.has(key(p)));
+      if (extra.length) result.extraPractice = { count: extra.length, first: extra[0] };
+    }
     if (req.query.coach === '1') result.coach = coach(req.user.id, tz(req));
     res.json(result);
   });
