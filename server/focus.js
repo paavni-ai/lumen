@@ -33,6 +33,9 @@ module.exports = function mount(api, H) {
   });
   api.post('/focus/start', (req, res) => {
     const b = req.body || {}, uid = req.user.id;
+    if (b.expected_user !== undefined && b.expected_user !== uid) {
+      return bad(res, 'The signed-in account changed. Reload before starting a timer.', 409);
+    }
     const cid = typeof b.client_id === 'string' && /^[\w-]{6,64}$/.test(b.client_id) ? b.client_id : crypto.randomUUID();
     const dup = get('SELECT * FROM focus_sessions WHERE user_id=? AND client_id=?', uid, cid); if (dup) return res.json({ session: view(dup), duplicate: true });
     const cur = active(uid); if (cur) return res.status(409).json({ error: 'You already have a focus session running. Finish or cancel it first.', session: view(cur) });

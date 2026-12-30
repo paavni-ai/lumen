@@ -2,6 +2,7 @@
 // Time is the server's: every flight is a real focus session (POST /api/focus/start), the plane follows the server's elapsed time,
 // pausing holds the plane, and a reload resumes the flight where it really is. Nothing here awards XP; the server does that.
 import { h, icon, api, S, pageHead, act, toast, subjectOptions, field, todayStr, badge } from '../kit.js';
+import { startFocus } from '../focus-start.mjs';
 import { onLeave } from '../state.js';
 import { confetti, reduced } from '../fx.js';
 
@@ -231,12 +232,12 @@ export function flightView() {
       const go = async () => {
         if (stopped) return;
         try {
-          const r = await api.post('/api/focus/start', { minutes: c.min, subject_id: subjectId ? Number(subjectId) : null, label, client_id: 'fl' + Date.now().toString(36) + Math.random().toString(36).slice(2, 10) });
+          const r = await startFocus(api, S.user.id, { minutes: c.min, subject_id: subjectId ? Number(subjectId) : null, label, client_id: 'fl' + Date.now().toString(36) + Math.random().toString(36).slice(2, 10) }, () => !stopped);
           if (!stopped) inFlight(r.session, Date.now(), { fresh: true, dest: c });
         } catch (e) {
           if (stopped) return;
           boarding = false; tearBtn.disabled = false; stub.classList.remove('tearing', 'torn'); pass.classList.remove('boarded');
-          if (e.status === 409) { try { const st = await api.get('/api/focus/state'); if (st.session && !stopped) return inFlight(st.session, Date.now(), { fresh: false }); } catch {} }
+          if (e.status === 409 && e.data?.session) { try { const st = await api.get('/api/focus/state'); if (st.session && !stopped) return inFlight(st.session, Date.now(), { fresh: false }); } catch {} }
           toast(e.message, true); say(e.message);
         }
       };

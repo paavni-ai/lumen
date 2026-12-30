@@ -1,6 +1,7 @@
 import { h, icon, api, S, live, pageHead, section, tile, badge, fmtMin, todayStr, emptyState, toast, act, formModal, subjectOptions, field, addDays } from '../kit.js';
 import { musicButton } from '../music.js';
 import { growingPlant, setStage, gardenRow } from '../garden.js';
+import { startFocus } from '../focus-start.mjs';
 import { onLeave } from '../state.js';
 import { ring } from '../charts.js';
 import { G, celebrate } from '../game.js';
@@ -11,25 +12,47 @@ let plan = { round: 1, routine: null, breakEnd: null };   // routine rounds and 
 
 export function focusView() {
   const root = h('div', { class: 'view stack', style: { gap: '20px' } });
+  let stopped = false;
   let timer = null, state = null, fetchedAt = 0, hist = null, busy = false;
   const stageBg = () => { const eq = (G.summary && G.summary.rewards || []).find((r) => r.type === 'focusbg' && r.equipped); return eq ? BG[eq.key] : null; };
   const remaining = () => { if (!state || !state.session) return 0; const s = state.session; return s.status === 'running' ? s.remaining_sec - (Date.now() - fetchedAt) / 1000 : s.remaining_sec; };
 
   async function load() {
-    try { state = await api.get('/api/focus/state?history=1'); hist = state.history ?? await api.get('/api/focus/history'); fetchedAt = Date.now(); paint(); }
+    if (stopped) return;
+    try {
+      state = await api.get('/api/focus/state?history=1');
+      hist = state.history ?? await api.get('/api/focus/history');
+      if (stopped) return;
+      fetchedAt = Date.now();
+      paint();
+    }
     catch (e) { root.replaceChildren(h('div', { class: 'empty' }, h('h3', null, 'Focus Room did not load'), h('p', null, e.message), h('button', { class: 'btn soft', onclick: load }, 'Try again'))); }
   }
   function startForm(preset) {
     const subj = h('select', null, h('option', { value: '' }, 'No subject'), ...subjectOptions(S.subjects).map(([v, l]) => h('option', { value: v }, l)));
     const label = h('input', { type: 'text', maxlength: 80, placeholder: 'What will you work on?' });
     const mins = h('input', { type: 'number', min: 5, max: 180, value: preset ? preset.focus_min : 25 });
-    const err = h('p', { class: 'err' });
+    const err = h('p', { class: 'err', role: 'status' });
     const go = h('button', { class: 'btn', onclick: async () => {
-      err.textContent = ''; go.disabled = true;
+      err.className = 'small muted';
+      err.textContent = 'Starting your timer…';
+      go.disabled = true;
       try {
-        const r = await api.post('/api/focus/start', { minutes: Number(mins.value), subject_id: subj.value ? Number(subj.value) : null, label: label.value, client_id: 'c' + Date.now() + Math.random().toString(36).slice(2, 8), routine_id: preset && preset.id ? preset.id : undefined });
+        await startFocus(api, S.user.id, {
+          minutes: Number(mins.value), subject_id: subj.value ? Number(subj.value) : null,
+          label: label.value, client_id: 'c' + Date.now() + Math.random().toString(36).slice(2, 8),
+          routine_id: preset?.id
+        }, () => !stopped && go.isConnected);
+        if (stopped) return;
         plan.routine = preset || null; if (!plan.routine) plan.round = 1; plan.breakEnd = null; await load();
-      } catch (e) { err.textContent = e.message; go.disabled = false; }
+      } catch (e) {
+        if (stopped) return;
+        err.className = 'err';
+        err.textContent = e.data?.code === 'snapshot_conflict'
+          ? 'Your timer could not start because other changes were being saved. Your settings are still here. Try Start focus again.'
+          : e.message;
+        go.disabled = false;
+      }
     } }, icon('play', 16), 'Start focus');
     const presets = h('div', { class: 'presets' }, [15, 25, 45, 60].map((m) => h('button', { class: 'chip', onclick: () => { mins.value = m; } }, m + ' min')));
     return h('div', { class: 'stage', style: { '--stage': stageBg() } },
@@ -71,9 +94,26 @@ export function focusView() {
     timer = setInterval(() => { const r = (plan.breakEnd - Date.now()) / 1000; big.textContent = clock(r); if (r <= 0) { clearInterval(timer); paint(); } }, 1000);
     onLeave(() => clearInterval(timer));
     return h('div', { class: 'stage', style: { '--stage': stageBg() } }, h('h2', null, 'Break'), big, h('p', { class: 'muted' }, 'Stand up, drink some water, look away from the screen.'),
-      h('div', { class: 'row' }, h('button', { class: 'btn', onclick: () => { clearInterval(timer); plan.round++; plan.breakEnd = null; startNext(); } }, 'Start round ' + (plan.round + 1)), h('button', { class: 'btn ghost', onclick: () => { clearInterval(timer); plan = { round: 1, routine: null, breakEnd: null }; paint(); } }, 'I am done')));
+      h('div', { class: 'row' }, h('button', { class: 'btn', onclick: e => { clearInterval(timer); e.currentTarget.disabled = true; startNext(); } }, 'Start round ' + (plan.round + 1)), h('button', { class: 'btn ghost', onclick: () => { clearInterval(timer); plan = { round: 1, routine: null, breakEnd: null }; paint(); } }, 'I am done')));
   }
-  async function startNext() { const r = plan.routine; try { await api.post('/api/focus/start', { minutes: r.focus_min, routine_id: r.id || undefined, label: 'Round ' + plan.round, client_id: 'c' + Date.now() + Math.random().toString(36).slice(2, 8) }); await load(); } catch (e) { toast(e.message, true); paint(); } }
+  async function startNext() {
+    const r = plan.routine, next = plan.round + 1;
+    try {
+      await startFocus(api, S.user.id, {
+        minutes: r.focus_min, routine_id: r.id || undefined, label: 'Round ' + next,
+        client_id: 'c' + Date.now() + Math.random().toString(36).slice(2, 8)
+      }, () => !stopped && plan.routine === r);
+      if (plan.routine === r) {
+        plan.round = next;
+        plan.breakEnd = null;
+      }
+      await load();
+    } catch (e) {
+      if (stopped) return;
+      toast(e.message, true);
+      await load();
+    }
+  }
   function routines() {
     const tpl = state.templates.map((t) => ({ ...t, id: null }));
     const mine = state.routines;
@@ -105,6 +145,6 @@ export function focusView() {
     else main = startForm(null);
     root.replaceChildren(...[head, main, tiles, state.session ? null : garden(), state.session ? null : routines(), history()].filter(Boolean));   // replaceChildren would print 'null'
   }
-  load(); onLeave(() => clearInterval(timer));
+  load(); onLeave(() => { stopped = true; clearInterval(timer); });
   return root;
 }

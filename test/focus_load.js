@@ -4,6 +4,8 @@ process.env.LUMEN_LOG = 'off';
 const { boot, client } = require('./helpers');
 const assert = require('node:assert/strict');
 const sdk = require('@vercel/blob');
+const pause = require('node:timers/promises').setTimeout;
+let latency = 0;
 let barrier;
 let snapshot, version = 0, reads = 0, bytes = 0;
 require.cache[require.resolve('@vercel/blob')].exports = {
@@ -18,6 +20,7 @@ require.cache[require.resolve('@vercel/blob')].exports = {
   async put(key, data, opts) {
     assert.equal(key, 'lumen/v1/database.sqlite.gz');
     if (barrier) await barrier();
+    if (latency) await pause(latency);
     if (snapshot && opts.ifMatch !== String(version)) throw new sdk.BlobPreconditionFailedError();
     snapshot = Buffer.from(data);
     version++;
@@ -90,6 +93,60 @@ async function run() {
       assert.equal(state.today.sessions, 1);
     }
     console.log('Forced collision: 1 saved, 7 conflicts, all 8 verified after serial retries');
+    if (process.argv.includes('--soak') || process.argv.includes('--burst')) {
+      await exercise(users, process.argv.includes('--soak') ? 50 : 2);
+    }
   } finally { env.close(); }
 }
 run().catch(e => { console.error(e); process.exitCode = 1; });
+
+async function exercise(users, rounds) {
+  const { startFocus } = await import('../public/js/focus-start.mjs');
+  const ids = [];
+  for (const c of users) {
+    ids.push((await c.get('/api/me')).body.user.id);
+    const s = (await c.get('/api/focus/state')).body.session;
+    assert.equal((await c.post('/api/focus/'+s.id+'/cancel')).status, 200);
+  }
+  const began = Date.now();
+  let attempts = 0, exhausted = 0;
+  for (let round = 0; round < rounds; round++) {
+    if (rounds > 2) {
+      const target = began + round * 60000;
+      await pause(Math.max(0, target - Date.now()));
+      assert.ok(Date.now() < target + 10000, 'Missed scheduled burst');
+    }
+    latency = process.argv.includes('--slow') ? 60 : 15;
+    const requests = users.map((c,i) => {
+      const body = { minutes: 10, client_id: 'trial-'+round+'-'+i, label: 'Round '+round+' user '+i };
+      const api = { async post(path, payload) {
+        attempts++;
+        const result = await c.post(path, payload);
+        if (result.status >= 400) throw Object.assign(new Error(result.body.error), {status:result.status, data:result.body});
+        return result.body;
+      }};
+      return { api, body };
+    });
+    const results = await Promise.allSettled(requests.map(({api,body},i) => startFocus(api, ids[i], body, () => true)));
+    latency = 0;
+    for (const [i,c] of users.entries()) {
+      const result = results[i];
+      const {api, body} = requests[i];
+      let saved = result.value;
+      if (result.status === 'rejected') {
+        assert.equal(result.reason.data?.code,'snapshot_conflict');
+        exhausted++;
+        saved = await startFocus(api, ids[i], body, () => true);
+      }
+      const s = (await c.get('/api/focus/state')).body.session;
+      assert.equal(s.label, body.label);
+      assert.equal(s.id, saved.session.id);
+      const duplicate = (await c.post('/api/focus/start', body)).body;
+      assert.equal(duplicate.duplicate, true);
+      assert.equal(duplicate.session.id, s.id);
+      assert.equal((await c.post('/api/focus/'+s.id+'/cancel')).status, 200);
+      assert.equal((await c.get('/api/focus/state')).body.session, null);
+    }
+    if (round % 10 === 0 || round === rounds-1) console.log(new Date().toISOString(), {round:round+1, starts:(round+1)*users.length, attempts, exhausted});
+  }
+}

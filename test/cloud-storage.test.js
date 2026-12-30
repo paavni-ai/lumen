@@ -40,6 +40,25 @@ test('isolated cloud requests retain accounts, sessions and files, and reject st
   assert.equal((await a.get('/healthz')).body.storage, 'persistent');
   assert.equal((await a.post('/api/auth/register', { name: 'Sample', ...creds })).status, 201);
   assert.equal((await a.get('/api/me')).body.user.email, creds.email);
+  const uid = (await a.get('/api/me')).body.user.id;
+  const start = { minutes: 10, client_id: 'same-timer', expected_user: uid };
+  const switched = await a.post('/api/focus/start', { ...start, expected_user: uid + 1 });
+  assert.equal(switched.status, 409);
+  assert.equal(switched.body.code, undefined);
+  conflict = true;
+  const rejectedStart = await a.post('/api/focus/start', start);
+  assert.equal(rejectedStart.status, 409);
+  assert.equal(rejectedStart.body.code, 'snapshot_conflict');
+  conflict = false;
+  assert.equal((await a.get('/api/focus/state')).body.session, null);
+  loseAck = true;
+  const uncertainStart = await a.post('/api/focus/start', start);
+  loseAck = false;
+  assert.equal(uncertainStart.status, 503);
+  assert.equal(uncertainStart.body.code, undefined);
+  const current = (await a.get('/api/focus/state')).body.session;
+  assert.equal((await a.post('/api/focus/start', start)).body.session.id, current.id);
+  assert.equal((await a.post('/api/focus/'+current.id+'/cancel')).status, 200);
   const sub = await a.post('/api/subjects', { name: 'Geometry' });
   const id = sub.body.subject.id;
   // The preview, confirmation and undo all use independent snapshot requests.

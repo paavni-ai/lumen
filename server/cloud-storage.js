@@ -99,7 +99,7 @@ async function session(req, res, next) {
       const conflict = e instanceof blob.BlobPreconditionFailedError;
       log.warn('Private storage write failed', { type: e.name });
       res.status(conflict ? 409 : 503).type('json');
-      send(JSON.stringify({ error: conflict ? 'Your study space changed in another request. Refresh and retry.' : 'Could not save changes. Please retry.' }));
+      send(JSON.stringify({ code: conflict ? 'snapshot_conflict' : undefined, error: conflict ? 'Your study space changed in another request. Refresh and retry.' : 'Could not save changes. Please retry.' }));
     });
     return res;
   };
