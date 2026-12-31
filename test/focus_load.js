@@ -68,7 +68,7 @@ async function run() {
       const pct = n => Math.round(s.times[Math.ceil(n*s.times.length)-1]);
       console.log(mode ? 'Combined' : 'Separate', { visits:s.times.length, reads:s.reads, bytes:s.bytes, medianMs:pct(.5), p95Ms:pct(.95) });
     }
-    // Force the worst case: all eight accounts have already read the same version.
+    // Unqueued task writes still exercise the conditional snapshot fallback.
     let release;
     const gate = new Promise(resolve => { release = resolve; });
     let arrivals = 0;
@@ -78,23 +78,25 @@ async function run() {
       return gate;
     };
     const start = i => users[i].post('/api/focus/start', { minutes: 10, label: 'Concurrent ' + i, client_id: 'visit-' + i });
-    const results = await Promise.all(users.map((_,i) => start(i)));
+    const results = await Promise.all(users.map((c,i) => c.post('/api/tasks', {title:'Example '+i})));
     clearTimeout(timer);
     barrier = null;
     assert.equal(arrivals, users.length);
     assert.equal(results.filter(r => r.status === 201).length, 1);
     assert.equal(results.filter(r => r.status === 409).length, 7);
-    for (const [i,r] of results.entries()) {
-      if (r.status === 409) assert.equal((await start(i)).status, 201);
-    }
+    latency = 15;
+    const started = await Promise.all(users.map((_, i) => start(i)));
+    latency = 0;
+    assert.deepEqual(started.map(r => r.status), users.map(() => 201));
     for (const [i,c] of users.entries()) {
       const state = (await c.get('/api/focus/state')).body;
       assert.equal(state.session.label, 'Concurrent ' + i);
       assert.equal(state.today.sessions, 1);
     }
-    console.log('Forced collision: 1 saved, 7 conflicts, all 8 verified after serial retries');
-    if (process.argv.includes('--soak') || process.argv.includes('--burst')) {
-      await exercise(users, process.argv.includes('--soak') ? 50 : 2);
+    console.log('Unqueued tasks: 1 saved, 7 conflicts. Queued timers: 8 saved without retries.');
+    if (process.argv.includes('--finish')) return await finishTogether(users);
+    if (process.argv.includes('--soak') || process.argv.includes('--repeat') || process.argv.includes('--burst')) {
+      await exercise(users, process.argv.includes('--burst') ? 2 : 50);
     }
   } finally { env.close(); }
 }
@@ -108,11 +110,13 @@ async function exercise(users, rounds) {
     const s = (await c.get('/api/focus/state')).body.session;
     assert.equal((await c.post('/api/focus/'+s.id+'/cancel')).status, 200);
   }
+  const interval = process.argv.includes('--forty-seconds') ? 40000 : 60000;
   const began = Date.now();
   let attempts = 0, exhausted = 0;
+  const durations = [];
   for (let round = 0; round < rounds; round++) {
-    if (rounds > 2) {
-      const target = began + round * 60000;
+    if (process.argv.includes('--soak')) {
+      const target = began + round * interval;
       await pause(Math.max(0, target - Date.now()));
       assert.ok(Date.now() < target + 10000, 'Missed scheduled burst');
     }
@@ -127,14 +131,18 @@ async function exercise(users, rounds) {
       }};
       return { api, body };
     });
-    const results = await Promise.allSettled(requests.map(({api,body},i) => startFocus(api, ids[i], body, () => true)));
+    const results = await Promise.allSettled(requests.map(async ({api,body},i) => {
+      const t0 = performance.now();
+      try { return await startFocus(api, ids[i], body, () => true); }
+      finally { durations.push(performance.now() - t0); }
+    }));
     latency = 0;
     for (const [i,c] of users.entries()) {
       const result = results[i];
       const {api, body} = requests[i];
       let saved = result.value;
       if (result.status === 'rejected') {
-        assert.equal(result.reason.data?.code,'snapshot_conflict');
+        if (result.reason.data?.code !== 'snapshot_conflict') throw result.reason;
         exhausted++;
         saved = await startFocus(api, ids[i], body, () => true);
       }
@@ -149,4 +157,66 @@ async function exercise(users, rounds) {
     }
     if (round % 10 === 0 || round === rounds-1) console.log(new Date().toISOString(), {round:round+1, starts:(round+1)*users.length, attempts, exhausted});
   }
+  durations.sort((a,b) => a-b);
+  const percentile = q => Math.round(durations[Math.ceil(durations.length*q)-1]);
+  console.log({ medianMs:percentile(.5), p95Ms:percentile(.95), maxMs:percentile(1) });
+  assert.equal(attempts, rounds*users.length);
+}
+
+// 25 minutes of active work, with one pause and a stale tab for each user.
+async function finishTogether(users) {
+  const state = async c => (await c.get('/api/focus/state?history=1')).body;
+  const xp = async c => (await c.get('/api/game/summary')).body.xp;
+  const original = await Promise.all(users.map(state));
+  const before = await Promise.all(users.map(xp));
+  const paths = original.map(s => '/api/focus/'+s.session.id);
+  const started = Math.max(...original.map(s => s.session.started_ms));
+  const at = seconds => pause(Math.max(0, started + seconds * 1000 - Date.now()));
+  const action = (i, op) => users[i].post(paths[i]+'/'+op, op==='finish' ? {automatic:true} : {});
+  const together = async op => {
+    const results = await Promise.all(users.map((_,i) => action(i,op)));
+    assert.ok(results.every(r => r.status===200));
+    return results.map(r=>r.body);
+  };
+  // The short starters above are only used for the collision test.
+  await together('cancel');
+  latency = 60;
+  const sessions = await Promise.all(users.map((c,i)=>c.post('/api/focus/start',{
+    minutes:25,label:'Full session '+i,client_id:'full-study-'+i
+  })));
+  assert.ok(sessions.every(r=>r.status===201));
+  for (const [i,r] of sessions.entries()) paths[i] = '/api/focus/'+r.body.session.id;
+  const offset = (Math.max(...sessions.map(r=>r.body.session.started_ms))-started)/1000;
+  console.log('Started',users.length,'timers',new Date().toISOString());
+  await at(offset+60);
+  const held = await together('pause');
+  assert.ok(held.every(r=>r.session.status==='paused'));
+  await at(offset+150);
+  const resumed = await together('resume');
+  for (const [i,r] of resumed.entries()) {
+    assert.equal(r.session.status,'running');
+    assert.ok(Math.abs(r.session.remaining_sec-held[i].session.remaining_sec)<=1);
+  }
+  console.log('Resumed all timers',new Date().toISOString());
+  await at(offset+1505);
+  const stale = await together('finish');
+  assert.ok(stale.every(r=>r.deferred && r.session.remaining_sec>0));
+  console.log('All stale finishes deferred',new Date().toISOString());
+  await at(offset+1600);
+  const published = version;
+  const pairs = await Promise.all(users.map((_,i)=>Promise.all([action(i,'finish'),action(i,'finish')])));
+  assert.equal(version-published,users.length);
+  for (const [i, pair] of pairs.entries()) {
+    assert.equal(pair.filter(r=>r.body.duplicate).length,1);
+    const valid = pair.filter(r=>r.body.counted);
+    assert.equal(valid.length,1);
+    assert.equal(valid[0].body.session.credited_sec,1500);
+    assert.equal(valid[0].body.session.label,'Full session '+i);
+    const after = await state(users[i]);
+    assert.equal(after.session,null);
+    assert.equal(after.history.sessions.length,original[i].history.sessions.length+1);
+    assert.equal(after.history.totalMinutes,original[i].history.totalMinutes+25);
+    assert.equal(await xp(users[i]),before[i]+valid[0].body.game.xp);
+  }
+  console.log('PASS: 16 finish requests, 8 commits, 8 sessions, 25 minutes each, one XP award each');
 }

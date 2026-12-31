@@ -11,6 +11,9 @@ const { openDatabase, get } = require('./db');
 const { storedPath } = require('./util');
 const log = require('./log');
 
+const acquireFocus = require('./focus-writes').focusWrites();
+const timerWrite = /^\/focus\/(?:start|[0-9]+\/(?:pause|resume|finish|cancel))\/?$/i;
+
 const key = 'lumen/v1/database.sqlite.gz';
 const read = { access: 'private', useCache: false };
 const create = { access: 'private', addRandomSuffix: false, allowOverwrite: false };
@@ -67,14 +70,29 @@ async function cleanup(removed) {
 
 async function session(req, res, next) {
   res.set('Cache-Control', 'private, no-store');
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'lumen-'));
-  const ctx = { dir, file: path.join(dir, 'lumen.db') };
-  function dispose() {
-    ctx.db?.close();
-    ctx.db = null;
-    fs.rmSync(dir, { recursive: true, force: true });
+  let release;
+  if (req.method === 'POST' && timerWrite.test(req.path)) {
+    release = await acquireFocus(res);
+    if (res.destroyed) return release?.();
+    if (!release) {
+      return res.status(503).json({ error: 'Timer saves are busy. Please try again in a few seconds.' });
+    }
   }
-  try { await checkout(ctx); }
+  const ctx = {};
+  function dispose() {
+    try {
+      ctx.db?.close();
+      ctx.db = null;
+      if (ctx.dir) fs.rmSync(ctx.dir, { recursive: true, force: true });
+    } finally {
+      release?.();
+    }
+  }
+  try {
+    ctx.dir = fs.mkdtempSync(path.join(os.tmpdir(), 'lumen-'));
+    ctx.file = path.join(ctx.dir, 'lumen.db');
+    await checkout(ctx);
+  }
   catch (e) {
     dispose();
     log.warn('Private storage read failed', { type: e.name });
