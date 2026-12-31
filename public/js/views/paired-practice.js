@@ -1,4 +1,4 @@
-import { h, api, live, badge, meter, subjectName, query, setQuery, toast } from '../kit.js';
+import { h, api, live, badge, meter, subjectName, query, setQuery, toast, confirmDialog } from '../kit.js';
 import { onLeave } from '../state.js';
 
 const labels = { independent: 'On my own', assisted: 'With help', missed: 'Not yet' };
@@ -17,9 +17,12 @@ export function pairedPractice(subject) {
   const url = '/api/subjects/' + subject + '/paired-practice';
   const root = h('div', { class: 'paired stack' });
   let timer, hours = 72;
+  // Keep only overview controls while this view is mounted. Never cache scratch text.
+  let filters;
   onLeave(() => clearTimeout(timer));
 
-  const view = live(() => api.get(url), (data, refresh) => {
+  const view = live(() => api.get(url), render);
+  function render(data, refresh) {
     const loadedAt = performance.now();
     const name = subjectName(subject);
     const pack = data.packs.find(p => p.id === query().pack)
@@ -39,6 +42,31 @@ export function pairedPractice(subject) {
 
     function overview(focus = false) {
       const heading = h('h2', { tabindex: -1 }, 'Paired practice');
+      // A slow availability response must not replace a question opened in the meantime.
+      let checking = false;
+      async function checkAvailability() {
+        if (checking) return;
+        checking = true;
+        try {
+          const latest = await api.get(url);
+          if (!heading.isConnected) return;
+          const active = document.activeElement;
+          const restoreFocus = panel.contains(active);
+          const caret = active === search ? [search.selectionStart, search.selectionEnd] : null;
+          const replacement = render(latest, refresh);
+          panel.replaceWith(replacement);
+          if (restoreFocus) {
+            const control = active === search ? replacement.querySelector('.pair-filters input')
+              : active === state ? replacement.querySelector('.pair-filters select') : null;
+            if (control) {
+              control.focus({ preventScroll: true });
+              if (caret) control.setSelectionRange(...caret);
+            } else replacement.querySelector('h2')?.focus();
+          }
+        } catch (e) {
+          if (heading.isConnected) toast(e.message, true);
+        } finally { checking = false; }
+      }
       const sets = h('div', { class: 'pair-sets', role: 'group', 'aria-label': 'Practice sets' },
         data.packs.map(p => {
           const pending = p.items.filter(i => i.state === 'followup').length;
@@ -65,6 +93,7 @@ export function pairedPractice(subject) {
           .map(([value, title]) => h('option', { value }, title)));
       const count = h('p', { class: 'small muted', role: 'status' });
       const filter = () => {
+        filters = { pack: pack.id, text: search.value, state: state.value };
         const term = search.value.trim().toLowerCase();
         rows.forEach((row, i) => {
           row.hidden = !items[i].topic.toLowerCase().includes(term) || (!!state.value && items[i].state !== state.value);
@@ -73,6 +102,11 @@ export function pairedPractice(subject) {
         count.textContent = n ? n + ' of ' + rows.length + ' topics' : 'No matches. Try another topic or status.';
       };
       search.oninput = state.onchange = filter;
+      if (filters?.pack === pack.id) {
+        search.value = filters.text;
+        state.value = filters.state;
+        filter();
+      }
       panel.replaceChildren(
         h('div', { class: 'pair-intro stack' }, heading,
           h('p', null, 'Try a question today. Come back for a different one on the same idea.'),
@@ -86,19 +120,19 @@ export function pairedPractice(subject) {
           unseen.length ? h('label', { class: 'row wrap pair-delay' }, 'Follow-up delay for new attempts', delay) : null,
           waiting.length ? note('Each delay starts when you save the first rating. Times shown on this device.') : null,
           h('div', { class: 'row wrap' }, next ? btn(due.length ? 'Start follow-up' : unseen.length === items.length ? 'Start practice' : 'Continue practice', () => attempt(next), '') : null,
-            waiting.length ? btn('Check availability', refresh, 'ghost') : null),
+            waiting.length ? btn('Check availability', checkAvailability, 'ghost') : null),
           h('div', { class: 'pair-filters' }, search, state), count,
           h('div', null, rows),
           h('a', { href: '#/studio/mistakes?subject=' + subject }, 'Open mistake log')));
       if (focus) heading.focus();
       // Refresh only an idle overview. Never replace an answer in progress.
       clearTimeout(timer);
-      if (waiting.length) schedule();
+      if (waiting.length) schedule(checkAvailability);
     }
 
-    function schedule() {
+    function schedule(checkAvailability) {
       const nextDue = Math.min(...waiting.map(i => i.due));
-      timer = setTimeout(() => { if (panel.isConnected) refresh(); }, Math.max(1000, nextDue - data.now - (performance.now() - loadedAt) + 200));
+      timer = setTimeout(() => { if (panel.isConnected) checkAvailability(); }, Math.max(1000, nextDue - data.now - (performance.now() - loadedAt) + 200));
     }
 
     function review(item) {
@@ -119,23 +153,32 @@ export function pairedPractice(subject) {
       const heading = h('h2', { tabindex: -1 }, item.topic);
       const answer = h('textarea', { rows: 4, maxlength: 3000, placeholder: 'Write here or work on paper' });
       const feedback = h('div', { class: 'stack' });
-      const back = btn('Back to practice', () => overview(true), 'ghost');
+      const back = btn('Back to practice', async () => {
+        if (answer.value.trim() && !await confirmDialog('Discard your scratch answer?',
+          'This answer only exists on this screen. Cancel to keep working.', 'Discard')) return;
+        if (panel.isConnected) overview(true);
+      }, 'ghost');
       const reveal = btn('Show example answer', () => {
         reveal.remove();
         const title = h('h3', { tabindex: -1 }, 'Example answer');
         const status = h('p', { role: 'alert', class: 'small' });
         const controls = h('div', { class: 'row wrap' });
+        const recovery = h('div', { class: 'stack' });
         const log = h('input', { type: 'checkbox' });
+        log.onchange = () => recovery.replaceChildren();
         const saveToLog = h('label', { class: 'row small' }, log,
           'Add this question and example to my mistake log if I choose “With help” or “Not yet”.');
-        async function save(rating) {
+        async function save(rating, logMistake = log.checked) {
+          recovery.replaceChildren();
           const buttons = [back, log, ...controls.children];
           buttons.forEach(b => { b.disabled = true; });
           status.textContent = 'Saving…';
           try {
-            const result = await api.post(url, { pack: pack.id, topic: item.topic, stage, rating, hours, logMistake: log.checked });
+            const result = await api.post(url, { pack: pack.id, topic: item.topic, stage, rating, hours, logMistake });
             if (!panel.isConnected) return;
-            toast(log.checked && rating !== 'independent' && stage === 'followup' ? 'Follow-up saved. Revisit it in your mistake log.' : stage === 'initial' ? 'Saved. Follow-up opens ' + time(result.due) : 'Follow-up saved.');
+            if (result.duplicate) toast('This rating was already saved. Your original choices were kept.');
+            else if (stage === 'initial') toast('Saved. Follow-up opens ' + time(result.due));
+            else toast(logMistake && rating !== 'independent' ? 'Follow-up saved. Revisit it in your mistake log.' : 'Follow-up saved.');
             if (stage === 'followup' && query().session === '1') {
               location.hash = '#/session';
               return;
@@ -143,15 +186,21 @@ export function pairedPractice(subject) {
             await refresh();
             root.querySelector('h2')?.focus();
           } catch (e) {
+            if (!panel.isConnected) return;
             status.textContent = e.message;
             buttons.forEach(b => { b.disabled = false; });
+            if (e.status === 0 || e.status >= 500 || e.data?.code === 'snapshot_conflict') {
+              const retry = btn('Retry save', () => save(rating, logMistake));
+              recovery.append(note('Retry “' + labels[rating] + '” with the original settings. Saving clears your scratch answer.'), retry);
+              retry.focus();
+            }
           }
         }
         for (const [key, text] of Object.entries(labels)) controls.append(btn(text, () => save(key), key === 'independent' ? '' : 'soft'));
         feedback.append(title, h('p', { class: 'callout good' }, card.answer), note(guide[pack.id]),
           h('b', null, 'How did you do before revealing the answer?'),
           note(stage === 'initial' ? 'Save your rating to unlock a new question in ' + delayLabel[hours] + '.' : 'Saving finishes this pair. To practise a missed question again, tick the box below before rating.'),
-          saveToLog, controls, status);
+          saveToLog, controls, status, recovery);
         title.focus();
       }, '');
       panel.replaceChildren(h('section', { class: 'card paired-question stack' },
@@ -165,7 +214,7 @@ export function pairedPractice(subject) {
     if (target) attempt(target);
     else overview();
     return panel;
-  });
+  }
   root.append(view);
   return root;
 }

@@ -66,7 +66,7 @@ module.exports = function mount(api, { ownSubject, bad }) {
     const where = 'user_id=? AND subject_id=? AND pack=? AND topic=?';
     const row = get('SELECT * FROM practice_pairs WHERE ' + where, ...key);
     // Replaying the same save after a lost acknowledgement must not move the deadline.
-    if (row?.[stage] === rating) return res.json({ saved: true, due: row.due_ms });
+    if (row?.[stage] === rating) return res.json({ saved: true, duplicate: true, due: row.due_ms });
     const now = Date.now();
     if (phase(row, now) !== stage) return bad(res, 'This question is not available at that stage. Refresh practice to see its current status.', 409);
     const due = row?.due_ms ?? now + hours * 3600000;

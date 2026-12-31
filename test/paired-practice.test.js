@@ -43,7 +43,10 @@ test('a retry cannot overwrite progress or postpone a return, and another subjec
   const first = await a.post(path, { ...attempt, scratch: 'DO NOT STORE' });
   assert.equal(first.status, 200);
   assert.ok(first.body.due >= start + 3600000 && first.body.due <= Date.now() + 3600000);
-  assert.equal((await a.post(path, { ...attempt, hours: 72 })).body.due, first.body.due);
+  assert.equal(first.body.duplicate, undefined);
+  const replay = await a.post(path, { ...attempt, hours: 72 });
+  assert.equal(replay.body.due, first.body.due);
+  assert.equal(replay.body.duplicate, true);
   assert.equal((await a.post(path, { ...attempt, rating: 'assisted' })).status, 409);
   const another = (await a.post('/api/subjects', { name: 'Other' })).body.subject.id;
   const other = await a.get('/api/subjects/' + another + '/paired-practice');
