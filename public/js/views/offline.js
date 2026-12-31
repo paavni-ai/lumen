@@ -25,13 +25,14 @@ export function offlineView(){
       const selected=[...chosen];
       const data={name:subject.name,date:todayStr(),cards:[],notes:[]};
       try{
+        const ids=[];
         for(const {c,n} of selected){
           if(c)data.cards.push({front:clozeBlank(c.front),back:hasCloze(c.front)?clozeFilled(c.front):c.back});
-          else{
-            const {note}=await api.get('/api/notes/'+n.id);
-            if(note.subject_id!==subject.id)throw Error('A note changed subjects. Refresh and try again.');
-            data.notes.push({title:note.title,body:plain(note.body)});
-          }
+          else ids.push(n.id);
+        }
+        while(ids.length && results.isConnected){
+          const batch=await api.get('/api/subjects/'+subject.id+'/offline-notes?ids='+ids.splice(0,10).join(','));
+          for(const note of batch.notes)data.notes.push({title:note.title,body:plain(note.body)});
         }
         if(!results.isConnected)return;
         const url=URL.createObjectURL(new Blob([packHTML(data)],{type:'text/html;charset=utf-8'}));
@@ -53,7 +54,7 @@ export function offlineView(){
     }
     draw();
     return h('div',{class:'view stack v7-offline'},title,
-      h('p',null,'Download one self-contained HTML file. Review cards, retry misses and search your notes with no connection. Offline answers stay in the file session and never change your account.'),
+      h('p',null,'Download one self-contained HTML file. Review cards, retry misses and search your notes with no connection. Use Save progress file to resume later. The new file keeps the material, your place and missed cards. Typed answers stay on the page. Offline practice never changes your account.'),
       h('section',{class:'card stack'},field('Subject',picker),field('Deck',deck),field('Find a question or note title',search),
         h('div',{class:'row wrap'},h('button',{class:'btn sm soft',onclick:()=>{for(const x of filtered())if(chosen.size<200)chosen.add(x);draw();}},'Select matches up to 200'),
           h('button',{class:'btn sm ghost',onclick:()=>{chosen.clear();draw();}},'Clear selection')),

@@ -1,4 +1,13 @@
-# Lumen 7.1
+# Lumen 7.2
+
+## What changed in 7.2
+
+- **Offline study** can save your place in a portable file. After rating cards, choose **Save progress file**. Open the newest download to continue from the next unrated card or retry missed cards. Each file contains the selected material and ratings. Typed practice answers stay out of the file. Older downloads remain separate. Download a new pack in 7.2 to get this feature.
+- **Writing desk** lets you compare the current draft with a named version or a newer save from another tab. The highlight covers the entire span between the first and last wording changes. Formatting is hidden. Keep editing, download your text or save a separate copy.
+- **Assignment Studio** checks for conflicting edits when you save a brief. If another tab changed a field you left alone, review its updated value. For overlapping edits, read the saved text below the form and choose which values to keep. Save again to confirm.
+- **Today’s session** offers a 5, 15 or 30 minute preview when an unsubmitted assignment is overdue or due within a week. The earliest deadline comes first. The preview picks the next unfinished milestone or check and can include due flashcards. Rest days and open attempts take priority. Changing the preview leaves your saved session intact.
+- **Study hub** lets you narrow the tools by category, then search within that group. Choose All to clear the category.
+- **Study arcade** adds Pair repair and Echo. All of these features work without an AI provider. Account features still need a connection to the Lumen server.
 
 ## What changed in 7.1
 
@@ -31,7 +40,7 @@ Open Exam command centre from Exam Centre. Check dates and clashes, pick a sitti
 
 ## Practise and review
 
-Study arcade offers three games. Rebuild a scrambled answer in Tile forge, identify the mismatched answer in Signal sweep or reveal a few letters in Lantern. Choose the deck and which side to guess. Retry missed cards or open a card from the recap. Games use unambiguous text cards of up to 140 characters per side. Signal sweep needs four cards and Lantern answers have a 60-character limit. Scores stay in the round and leave your review dates, grades and XP unchanged.
+Study arcade offers five games. In Pair repair, select the two rows whose answers have swapped. In Echo, study three pairs and hide them before picking an answer. Both need at least three cards. Rebuild a scrambled answer in Tile forge, identify the mismatched answer in Signal sweep or reveal a few letters in Lantern. Choose the deck and which side to guess. Retry missed cards or open a card from the recap. Games use unambiguous text cards of up to 140 characters per side. Signal sweep needs four cards and Lantern answers have a 60-character limit. Scores stay in the round and leave your review dates, grades and XP unchanged.
 
 Study trends compares the last 4, 8 or 12 weeks with the preceding period. Choose a subject or practice type and select a week to inspect the breakdown. Each response contributes one percentage score, including repeated attempts. A mean requires five responses. Time groups use the browser's current UTC offset. The page and CSV show up to 50 topics. Retry opens up to five cards per topic. Rating cards here changes your review schedule.
 

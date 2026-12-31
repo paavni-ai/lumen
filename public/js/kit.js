@@ -81,7 +81,7 @@ export function formModal(title, fields, onSubmit, { submit = 'Save', wide, note
     const v = values();
     for (const f of fields) if (f.required && (v[f.key] === '' || v[f.key] === null || (Array.isArray(v[f.key]) && !v[f.key].length))) { err.textContent = 'Please fill in "' + f.label + '".'; inputs[f.key].el.focus(); return; }
     btn.disabled = true; btn.textContent = 'Saving...';
-    try { const r = await onSubmit(v); close(); return r; } catch (ex) { err.textContent = ex.message || 'Something went wrong.'; btn.disabled = false; btn.textContent = submit; }
+    try { const r = await onSubmit(v, inputs); close(); return r; } catch (ex) { err.textContent = ex.message || 'Something went wrong.'; btn.disabled = false; btn.textContent = submit; }
   });
   // modal() already focuses the first field. Delayed refocusing can redirect
   // a learner's next keystrokes after they move to another input.

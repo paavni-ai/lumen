@@ -1,4 +1,4 @@
-import { h, api, act, badge, niceDay, section } from '../kit.js';
+import { h, api, act, badge, niceDay, section, field } from '../kit.js';
 
 function level(r) {
   if (!r.action.question) return r.action.style === 'mixed' ? 'Hidden topic' : 'Topic shown';
@@ -21,6 +21,7 @@ export function coachLine(c) {
   if (c.rest) return 'Planned rest day' + (c.nextStudyDay ? ' · resume ' + niceDay(c.nextStudyDay) : '');
   if (c.suggested) return c.suggested.subject + ' · ' + c.suggested.topic + ' · ' + level(c.suggested);
   if (c.card) return c.card.subject + ' · ' + c.card.count + ' due for review';
+  if (c.assignment) return c.assignment.subject + ' · ' + c.assignment.title;
   const next = c.schedule[0];
   return next?.scheduled ? 'Next review · ' + next.topic + ' · ' + niceDay(next.scheduled) : '';
 }
@@ -38,6 +39,35 @@ function recovery(r) {
       h('li', null, r.scheduled ? niceDay(r.scheduled) + ' · ' : '', 'Try one question without notes.'),
       h('li', null, 'After a score of 80% or more, check again ' +
         (r.followup ? 'around ' + niceDay(r.followup) : 'in three days') + '. The date updates with your result.')));
+}
+
+// Changing the time here only previews options. It never rebuilds the session.
+function timeIdeas(c) {
+  if (c.rest || c.open || !c.assignment) return null;
+  const a = c.assignment;
+  const urgent = a.due_date <= c.today;
+  const due = a.due_date < c.today ? 'Overdue' : urgent ? 'Due today' : 'Due ' + niceDay(a.due_date);
+  const options = h('div', { class: 'stack', role: 'status' });
+  const picker = h('select', { onchange: draw }, [5,15,30].map(n =>
+    h('option', { value: n }, n + ' minutes')));
+  function draw() {
+    const minutes = Number(picker.value);
+    const review = c.card && (minutes >= 15 || !urgent);
+    const work = review ? minutes - 5 : minutes;
+    options.replaceChildren();
+    if (work) options.append(h('div', null,
+      h('b', null, due + ' · ' + a.subject + ' · ' + a.title),
+      h('p', null, work + ' min · ' + (a.step ? a.step : work <= 5 ? 'Read the brief and choose one unfinished step.' :
+        work <= 15 ? 'Work on one milestone and check it against the brief.' :
+        'Draft one section, then check it against the rubric.')),
+      h('a', { href: '#/assignments?subject=' + a.subject_id + '&id=' + a.id }, 'Open assignment')));
+    if (review) options.append(h('a', { href: '#/studio/cards?subject=' + c.card.subject_id },
+      '5 min · ' + c.card.subject + ' · ' + c.card.count + (c.card.count === 1 ? ' card due' : ' cards due')));
+  }
+  draw();
+  return h('div', { class: 'stack', style: { overflowWrap: 'anywhere' } },
+    field('Preview a study block', picker), options,
+    h('small', null, 'Based on your earliest deadline within a week and due cards. Your saved plan stays the same.'));
 }
 
 export function coachPanel(c, plan) {
@@ -63,6 +93,7 @@ export function coachPanel(c, plan) {
         suggested.action.question && suggested.action.difficulty !== suggested.target ?
           ' The closest available question is ' + suggested.action.difficulty + '.' : '') : null,
       actions ? h('div', null, actions) : null),
+    timeIdeas(c),
     recoveryRows.length ? h('details', { 'data-coach': 'recovery' },
       h('summary', null, 'Recovery plan · ' + recoveryRows.length + ' topic' + (recoveryRows.length === 1 ? '' : 's')),
       h('div', { class: 'stack', style: { marginTop: '12px' } }, recoveryRows.map(recovery))) : null,

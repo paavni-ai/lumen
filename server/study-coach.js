@@ -133,7 +133,19 @@ function coach(uid, tz = 0) {
     WHERE f.user_id=? AND s.archived=0 AND f.last_reviewed IS NOT NULL AND f.due_at<=?
     GROUP BY f.subject_id ORDER BY MIN(f.due_at), COUNT(*) DESC, s.id LIMIT 1`, uid, today);
   const suggested = !rest && !open ? schedule.find(r => r.ready) || (card ? null : starters.sort(byExam)[0]) || null : null;
-  return { today, rest, open, suggested, card, schedule, due: schedule.filter(r => r.ready).length,
+  const assignment = rest || open ? null : get(`SELECT a.id,a.subject_id,a.title,a.due_date,a.milestones,a.checklist,s.name AS subject
+    FROM assignments a JOIN subjects s ON s.id=a.subject_id AND s.user_id=a.user_id
+    WHERE a.user_id=? AND s.archived=0 AND a.submitted_at IS NULL AND a.due_date<=?
+    ORDER BY a.due_date,a.id LIMIT 1`,uid,T.addDays(today,7)) || null;
+  if (assignment) {
+    const pending = JSON.parse(assignment.milestones).filter(m => !m.done);
+    pending.sort((a,b) => (a.due_date || 'z').localeCompare(b.due_date || 'z'));
+    const check = JSON.parse(assignment.checklist).find(m => !m.done);
+    assignment.step = pending[0]?.label || check?.label || null;
+    delete assignment.milestones;
+    delete assignment.checklist;
+  }
+  return { today, rest, open, suggested, card, assignment, schedule, due: schedule.filter(r => r.ready).length,
     recovery: schedule.filter(r => r.recovery).length, nextStudyDay: nextStudyDay(today, isRest) };
 }
 

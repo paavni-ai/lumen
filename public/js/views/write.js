@@ -1,6 +1,6 @@
 import {h,api,S,pageHead,query,toast,field,modal,formModal,confirmDialog,emptyState,errorBox,loading,niceDay} from '../kit.js';
 import {onLeave} from '../state.js';
-import {wordCount,plain,validateDraft,validNodes} from '../writing.mjs';
+import {wordCount,plain,validateDraft,validNodes,compareText} from '../writing.mjs';
 import {btn,nodesFromDOM,renderNodes,writingEditor} from './writing-editor.js';
 
 const endpoint=id=>'/api/writing/'+id;
@@ -91,6 +91,29 @@ function desk(root,uid,subject,subjects,drafts,assignments,draft,assignment,left
     const {draft}=await api.post(base,data);
     remember(draft);show({...draft,content:data.content});
   });
+  async function compare(url,versionLabel){
+    const id=current.id;
+    try{
+      const result=await api.get(url);
+      if(left()||current.id!==id||S.user?.id!==uid)return;
+      const saved=result.version||result.draft;
+      const localData=read();
+      const diff=compareText(plain(localData.content),plain(saved.content));
+      function column(label,data,parts){
+        return h('section',{class:'wr-column stack'},
+          h('h3',null,label),h('b',null,data.title),
+          h('p',{class:'small muted'},wordCount(plain(data.content))+' words · '+(data.goal?'Goal '+data.goal:'No word goal')),
+          h('div',{class:'wr-compare-text',tabindex:0,role:'region','aria-label':label+' text'},
+            parts[0],parts[1]?h('mark',null,parts[1]):null,parts[2]));
+      }
+      const close=modal('Compare drafts',h('div',{class:'stack'},
+        h('p',null,diff.equal?'The wording matches. Check titles, goals and formatting separately.':
+          'The highlight spans the first through last wording change. Formatting is hidden.'),
+        h('div',{class:'wr-comparison'},column('In this tab',localData,diff.local),column(versionLabel,saved,diff.saved)),
+        row(btn('Keep editing',()=>close()),btn('Download my text',()=>textFile(localData)),
+          btn('Save my draft as a copy',()=>{close();copy();},'soft sm'))),{wide:true});
+    }catch(e){if(!left())toast(e.message,true);}
+  }
   const settings=h('details',{class:'wr-options',open:!matchMedia('(max-width:620px)').matches},
     h('summary',null,'Documents and settings'),
     row(field('Subject',selectSubject),field('Open draft',picker),btn('New document',()=>lock(async()=>{if(await save())show();}),'soft sm')),
@@ -192,6 +215,7 @@ function desk(root,uid,subject,subjects,drafts,assignments,draft,assignment,left
       dirty=true;status.textContent='Unsaved';
       errors.hidden=false;
       errors.replaceChildren(h('p',null,e.message+(backup()?' Recovery is available in this tab until sign-out.':' Download a text copy before leaving.')));
+      if(current.id && e.status===409)errors.append(btn('Compare drafts',()=>compare(endpoint(current.id),'Saved online'),'soft sm'));
       if(current.id)errors.append(btn('Reload saved version',async()=>{
         if(await confirmDialog('Discard local edits?','The saved version will replace these edits.','Reload'))
           lock(async()=>show((await api.get(endpoint(current.id))).draft));
@@ -263,7 +287,7 @@ function desk(root,uid,subject,subjects,drafts,assignments,draft,assignment,left
         if(!await confirmDialog('Delete “'+v.label+'”?','This version will be permanently removed.'))return;
         lock(async()=>{await api.del(url);await historyPanel();});
       });
-      versions.append(h('div',{class:'wr-version'},h('div',null,h('b',null,v.label),h('div',{class:'small muted'},stamp(v.created_at))),row(preview,restore,del)));
+      versions.append(h('div',{class:'wr-version'},h('div',null,h('b',null,v.label),h('div',{class:'small muted'},stamp(v.created_at))),row(preview,btn('Compare',()=>compare(url,v.label)),restore,del)));
     }
     versions.scrollIntoView({block:'nearest'});
   }

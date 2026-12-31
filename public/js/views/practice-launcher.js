@@ -20,7 +20,7 @@ export function practiceLauncher(subjects, openDemo) {
   if (guest) {
     const previews = [...highlights, ...tools].filter(item => item[3] !== 'studio/recall');
     return h('section', { class: 'practice-launcher card stack', id: 'practice-tools', 'aria-labelledby': 'guest-practice-title' },
-      h('b', { class: 'small' }, 'Lumen 7.1'),
+      h('b', { class: 'small' }, 'Lumen 7.2'),
       h('h2', { id: 'guest-practice-title' }, 'Practise without an account'),
       h('div', { class: 'row wrap' },
         h('button', { type: 'button', class: 'btn', onclick: openDemo }, 'Try 3 sample questions'),
@@ -46,9 +46,9 @@ export function practiceLauncher(subjects, openDemo) {
     }
     return item;
   });
-  return h('section', { class: 'practice-launcher card', id: 'practice-tools', 'aria-label': 'Lumen 7.1 practice tools' },
+  return h('section', { class: 'practice-launcher card', id: 'practice-tools', 'aria-label': 'Lumen 7.2 practice tools' },
     h('div', { class: 'row between wrap' },
-      h('div', null, h('b', { class: 'small' }, 'Lumen 7.1'), h('h2', null, 'Choose your next practice')),
+      h('div', null, h('b', { class: 'small' }, 'Lumen 7.2'), h('h2', null, 'Choose your next practice')),
       active.length ? select : h('a', { class: 'btn sm', href: '#/academics' },
         'Add a subject to practise')),
     h('div', { class: 'practice-choices' }, links),

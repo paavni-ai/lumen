@@ -43,6 +43,15 @@ async function check() {
     await restart(true);
     const id = (await a.post('/api/subjects', { name: 'Maths' })).body.subject.id;
     const path = '/api/subjects/' + id + '/paired-practice';
+    const milestones = [
+      {label:'Finished',done:true,due_date:'2024-01-01'},
+      {label:'Later',done:false,due_date:null},
+      {label:'Compare examples',done:false,due_date:'2024-01-02'}
+    ];
+    const task = (await a.post('/api/subjects/'+id+'/assignments',{
+      title:'Review',due_date:'2024-01-03',milestones,checklist:[{label:'Verify sources',done:false}]
+    })).body.assignment;
+    let revision = task.revision;
     const saved = { pack: 'methods', topic: 'Exact values', stage: 'initial', rating: 'missed', hours: 1, logMistake: true };
     const due = (await a.post(path, saved)).body.due;
     assert.ok(due > Date.now());
@@ -59,7 +68,18 @@ async function check() {
     let n = 0;
     while (Date.now() + offset < due - 2000) {
       if (n === 20 || n === 40) await restart();
-      const [mine, other, home, today] = await Promise.all([a.get(path), b.get(path), b.get('/api/home'), a.get('/api/session/today')]);
+      if (n === 19 || n === 39) {
+        milestones[n === 19 ? 2 : 1].done = true;
+        const update = await a.put('/api/assignments/'+task.id,{revision,milestones});
+        assert.equal(update.status,200);
+        revision = update.body.assignment.revision;
+      }
+      const [mine, other, home, today] = await Promise.all([a.get(path), b.get(path), b.get('/api/home'), a.get('/api/session/today?coach=1')]);
+      const recommendation = today.body.coach.assignment;
+      assert.equal(recommendation.id,task.id);
+      assert.equal(recommendation.step,n<19?'Compare examples':n<39?'Later':'Verify sources');
+      assert.equal(recommendation.milestones,undefined);
+      assert.equal((await b.get('/api/session/coach')).body.assignment,null);
       const item = mine.body.packs[0].items.find(x => x.topic === saved.topic);
       assert.equal(item.state, 'waiting');
       assert.equal(item.due, due);

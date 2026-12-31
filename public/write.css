@@ -38,3 +38,11 @@
   .wr-print :is(h1,h2,h3){break-after:avoid}
   .wr-print p{orphans:3;widows:3}
 }
+
+.wr-comparison{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
+.wr-column{min-width:0;overflow-wrap:anywhere}
+.wr-column h3,.wr-column p{margin:0}
+.wr-compare-text{background:var(--surface);border:1px solid var(--line);border-radius:14px;overflow:auto;max-height:42vh;white-space:pre-wrap;padding:16px;font:1rem/1.65 Georgia,serif}
+.wr-compare-text mark{background:#ffecae;color:#423007}
+.wr-column:first-child mark{background:#d4f2e7;color:#113f34}
+@media(max-width:620px){.wr-comparison{grid-template-columns:minmax(0,1fr)}.wr-compare-text{max-height:26vh}}

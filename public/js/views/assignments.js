@@ -45,9 +45,42 @@ function briefForm(sid,a,update) {
   ];
   if(!a)fields.push({key:'starter',type:'select',label:'Starting point',options:[['','Blank assignment'],...Object.entries(starters).map(([k,v])=>[k,v.name])],
     hint:'Templates include editable milestones, sample criteria and checks. A future due date spreads the milestones across your available days.'});
-  formModal(a?'Edit brief':'New assignment',fields,async v=>{
+  let base=a;
+  const review=h('div',{class:'stack',tabindex:-1});
+  const conflicts=new Set();
+  formModal(a?'Edit brief':'New assignment',fields,async (v,inputs)=>{
     const props={title:v.title,brief:v.brief,due_date:v.due_date||null};
-    if(a)return update(props);
+    if(a){
+      try{return await update(props,base.revision);}
+      catch(e){
+        if(e.status!==409)throw e;
+        const {assignment:latest}=await api.get(item(a.id));
+        if(base.revision===latest.revision)throw e;
+        review.replaceChildren();
+        for(const {key,label} of fields){
+          const input=inputs[key].el;
+          const saved=latest[key]??'';
+          if(saved===input.value){conflicts.delete(key);continue;}
+          if(saved===(base[key]??'')&&!conflicts.has(key))continue;
+          if(input.value===(base[key]??'')){
+            conflicts.delete(key);
+            input.value=saved;
+            review.append(note(label+' updated from the saved version.'));
+          }else{
+            conflicts.add(key);
+            const line=h('div',{class:'callout stack'},h('b',null,'Saved '+label.toLowerCase()),
+              h('div',{style:{whiteSpace:'pre-wrap',overflowWrap:'anywhere',maxHeight:'10rem',overflow:'auto'}},saved||'(empty)'),
+              action('Use saved '+label.toLowerCase(),()=>{conflicts.delete(key);input.value=saved;line.remove();input.focus();},'soft sm'));
+            review.append(line);
+          }
+        }
+        const form=inputs.brief.el.form;
+        form.querySelector('[role=alert]').after(review);
+        if(review.childElementCount)review.focus();
+        base=latest;
+        throw Error('This assignment changed elsewhere. Review the fields and saved changes below. Save again to keep the values in the form.');
+      }
+    }
     const result=await api.post(collection(sid),{...props,...template(v.starter,v.due_date)});
     location.hash=detailLink(result.assignment);
   },{submit:a?'Save brief':'Create assignment'});
@@ -113,11 +146,11 @@ function library(subject,assignments) {
 function detail(a,subject){
   const root=h('div',{class:'stack as-detail'});
   let busy=false;
-  async function update(patch){
+  async function update(patch,revision=a.revision){
     if(busy)throw new Error('Wait for the previous save to finish.');
     busy=true;
     try{
-      const data=await api.put(item(a.id),{...patch,revision:a.revision});
+      const data=await api.put(item(a.id),{...patch,revision});
       a=data.assignment;
       draw();
     } finally {busy=false;}

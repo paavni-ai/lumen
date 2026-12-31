@@ -129,7 +129,7 @@ export function welcomeView() {
 
   const hero = h('header', { class: 'landing-hero' },
     h('div', { class: 'landing-hero-copy' },
-      h('a', { class: 'landing-eyebrow landing-release', href:'#/whats-new' }, icon('spark', 15), 'What’s new in Lumen 7.1',h('span',{'aria-hidden':'true'},'→')),
+      h('a', { class: 'landing-eyebrow landing-release', href:'#/whats-new' }, icon('spark', 15), 'What’s new in Lumen 7.2',h('span',{'aria-hidden':'true'},'→')),
       h('h1', null, 'Your study life, ', h('span', { class: 'landing-hl' }, 'in one place.')),
       h('p', { class: 'landing-lead' }, 'Plan your week, turn notes into flashcards and practise for exams in your own study space.'),
       h('div', { class: 'landing-ctas' },

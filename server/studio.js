@@ -91,6 +91,18 @@ module.exports = function mount(api, H) {
     if (q.q) { const like = '%' + String(q.q).slice(0, 80).replace(/[%_\\]/g, (c) => '\\' + c) + '%'; where.push("(title LIKE ? ESCAPE '\\' OR body LIKE ? ESCAPE '\\')"); args.push(like, like); }
     res.json({ notes: all('SELECT id, notebook_id, subject_id, topic_id, title, words, pinned, updated_at, substr(replace(replace(body, char(10), \' \'), \'<\', \' \'), 1, 160) AS snippet FROM notes WHERE ' + where.join(' AND ') + ' ORDER BY pinned DESC, updated_at DESC LIMIT 300', ...args) });
   });
+  api.get('/subjects/:id/offline-notes', (req, res) => {
+    const subject = H.ownSubject(req, res);
+    if (!subject) return;
+    const ids = String(req.query.ids || '').split(',').map(Number);
+    if (ids.length > 10 || new Set(ids).size !== ids.length || ids.some(id => !Number.isSafeInteger(id) || id < 1))
+      return H.bad(res, 'Select up to ten distinct notes per request.');
+    const rows = all('SELECT id,title,body FROM notes WHERE user_id=? AND subject_id=? AND id IN (' +
+      ids.map(() => '?').join(',') + ')', req.user.id, subject.id, ...ids);
+    if (rows.length !== ids.length) return H.bad(res, 'A selected note is unavailable. Refresh and try again.', 404);
+    const byId = new Map(rows.map(row => [row.id, row]));
+    res.set('Cache-Control', 'private, no-store').json({ notes: ids.map(id => byId.get(id)) });
+  });
   api.get('/notes/:id', (req, res) => {
     const n = own(H, 'notes', req, res, 'Note'); if (!n) return;
     const resources = all('SELECT d.id, d.filename, d.title FROM note_resources r JOIN documents d ON d.id=r.document_id WHERE r.note_id=? AND d.user_id=?', n.id, req.user.id);

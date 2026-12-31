@@ -12,6 +12,9 @@ run('offline',async t=>{
   await post('notes',{title:'Observations',body:'<p>Orbits &amp; rotation</p><p>Notes only</p>',subject_id:sid});
   for(const [front,back] of [['What is the Sun?','A star </script><script>window.injected=true</script>'],['Hidden item','Unused secret'],['A {{moon}} orbits a planet.','moon']])
     await post('subjects/'+sid+'/flashcards',{front,back});
+  for(let i=0;i<20;i++)await post('notes',{title:'Extra '+i,body:'Additional reading '+i,subject_id:sid});
+  let reads=0;
+  p.on('request',r=>{if(r.url().includes('/offline-notes?'))reads++;});
   await p.reload();
   await t.go(p,'offline','.v7-material');
   const button=name=>p.getByRole('button',{name,exact:true});
@@ -21,6 +24,7 @@ run('offline',async t=>{
   await button('Download offline pack').click();
   const file=path.join(fs.mkdtempSync(path.join(os.tmpdir(),'pack7-')),'study.html');
   await (await download).saveAs(file);
+  t.eq(reads,3,'21 notes in three requests');
   t.check(!fs.readFileSync(file,'utf8').includes('Unused secret'),'Unselected text absent');
   const offline=await t.page({width:320,height:800});
   offline.setDefaultTimeout(7000);
@@ -30,8 +34,27 @@ run('offline',async t=>{
   await offline.goto(pathToFileURL(file).href);
   const use=async label=>offline.getByRole('button',{name:label,exact:true}).click();
   t.check(!(await offline.locator('body').innerText()).includes('moon'),'Cloze answer hidden');
-  await use('Reveal answer');await use('Try again later');await use('Reveal answer');
-  await use('Remembered');await use('Retry missed cards');
+  await use('Reveal answer');await use('Try again later');
+  const resume = async name => {
+    const saved=offline.waitForEvent('download');
+    await use('Save progress file');
+    const target=path.join(path.dirname(file),name+'.html');
+    await (await saved).saveAs(target);
+    t.check(!fs.readFileSync(target,'utf8').includes('private scratch 913'),'Typed answers excluded');
+    await offline.goto(pathToFileURL(target).href);
+  };
+  await offline.getByLabel('Your answer').fill('private scratch 913');
+  await resume('halfway');
+  t.check((await offline.locator('main').innerText()).includes('CARD 2 / 2'),'Resume at the first unrated card');
+  t.eq(await offline.getByLabel('Your answer').inputValue(),'','Scratch answer is blank on reopening');
+  await use('Browse material');await use('Practise cards');
+  t.check((await offline.locator('main').innerText()).includes('CARD 2 / 2'),'Browsing preserves position');
+  await use('Reveal answer');
+  await use('Remembered');
+  await resume('complete');
+  t.check((await offline.locator('main').innerText()).includes('1 of 2 remembered'),'Completed score restored');
+  await use('Retry missed cards');
+  await resume('retry');
   t.check((await offline.locator('main').innerText()).includes('CARD 1 / 1'),'Retry set includes only misses');
   await use('Browse material');
   await offline.locator('input').fill('Observations');

@@ -13,6 +13,14 @@ const games = {
     need: 'Needs four different cards.', min: 4,
     art: () => [...[14, 27, 52, 30, 45, 22, 12].map(n => h('i', { style: { height: n + 'px' } })), h('span', null, icon('search', 50))]
   },
+  repair: {
+    title: 'Pair repair', description: 'Spot the two answers that traded places and swap them back.',
+    need: 'Needs three different cards.', min: 3, art: () => 'A ⇄ B'
+  },
+  echo: {
+    title: 'Echo', description: 'Study three pairs, hide them and recall the missing answer.',
+    need: 'Needs three different cards.', min: 3, art: () => '1 2 ?'
+  },
   lantern: {
     title: 'Lantern', description: 'Type the hidden answer. Light up a few letters when you need a clue.',
     need: 'Needs a letter or number in an answer up to 60 characters.', min: 1,
@@ -125,6 +133,8 @@ function runRound(stage, key, source, pool, cards, fresh, leave) {
       row(primary(index + 1 === cards.length ? 'See results' : 'Next puzzle', next)));
       feedback.focus();
     };
+    if (key === 'repair') repair(board, card, pool, finish);
+    if (key === 'echo') echo(board, card, pool, finish);
     if (key === 'forge') forge(board, card, finish);
     if (key === 'signal') sweep(board, card, pool, finish);
     if (key === 'lantern') lantern(board, card, finish);
@@ -217,4 +227,48 @@ function lantern(board, card, finish) {
   board.replaceChildren(h('h3', { class: 'arc-question' }, card.clue),
     h('p', null, 'Each square hides a letter or number. Match capitals and punctuation. The last square stays hidden.'), mask, form);
   paint();
+}
+
+// One pair stays intact. The target and a second card have traded answers.
+function repair(board, card, pool, finish) {
+  const [partner, intact] = shuffle(pool.filter(c => c !== card));
+  let first;
+  const status = h('p', { role: 'status' });
+  const choices = shuffle([card, partner, intact]).map(c => {
+    const answer = c === intact ? c.answer : c === card ? partner.answer : card.answer;
+    const choice = h('button', { type: 'button', class: 'arc-signal', 'aria-pressed': 'false', onclick() {
+      if (first && first !== choice) {
+        const correct = c !== intact && first.dataset.answer !== intact.answer;
+        return finish(correct ? 'Pairs repaired' : 'Review this pair', correct);
+      }
+      first = first ? null : choice;
+      choice.setAttribute('aria-pressed', String(!!first));
+      status.textContent = first ? 'Selected ' + c.clue + '. Choose the other row or tap again to undo.' : 'Selection cleared.';
+    } }, h('b', null, c.clue), h('span', null, answer));
+    choice.dataset.answer = answer;
+    return choice;
+  });
+  board.replaceChildren(h('h3', null, 'Which two answers need to swap?'),
+    h('p', null, 'Select both rows with mismatched answers. Leave the matching pair alone.'),
+    h('div', { class: 'stack arc-signals' }, choices), status);
+}
+
+function echo(board, card, pool, finish) {
+  const trio = shuffle([card, ...shuffle(pool.filter(c => c !== card)).slice(0, 2)]);
+  let assisted = false;
+  function study() {
+    const start = primary('Hide answers', recall);
+    board.replaceChildren(h('h3', null, 'Remember these three pairs'),
+      ...trio.map(c => h('div', { class: 'arc-answer' }, h('p', null, c.clue), h('strong', null, c.answer))), start);
+    start.focus();
+  }
+  function recall() {
+    const prompt = h('h3', { tabindex: -1 }, card.clue);
+    board.replaceChildren(prompt, h('p', null, 'Which answer went with this clue?'),
+      ...shuffle(trio).map(c => button(c.answer, () => finish(c !== card ? 'Review this pair' :
+        assisted ? 'Recalled with help' : 'Recalled', c === card && !assisted), 'soft')),
+      button('See pairs again', () => { assisted = true; study(); }));
+    prompt.focus();
+  }
+  study();
 }

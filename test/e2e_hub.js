@@ -19,6 +19,12 @@ run('hub',async t=>{
   }
   await p.locator('.v7-launch a[href="#/hub"]').click();
   await p.locator('.v7-item').first().waitFor();
+  await p.setViewportSize({width:320,height:780});
+  await p.locator('.v7-filters').getByText('Practise',{exact:true}).press('Enter');
+  t.eq(await p.locator('.v7-hub .v7-grid').count(),1,'Keyboard filters tools by category');
+  await fit('Filtered hub fits at 320px');
+  await p.locator('.v7-filters').getByText('All',{exact:true}).click();
+  await p.setViewportSize({width:390,height:840});
   await fit('Hub fits a phone');
   await p.locator('.v7-hub select').selectOption(String(s));
   await p.waitForURL('**/#/hub?subject='+s);

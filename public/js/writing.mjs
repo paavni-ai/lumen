@@ -49,3 +49,15 @@ export function wordCount(text) {
   for (const part of segmenter.segment(text)) if(part.isWordLike)count++;
   return count;
 }
+
+// Compare a contiguous edit in linear time even on very large drafts. Repeated
+// text in the middle stays visible as context between the first and last change.
+export function compareText(local, saved) {
+  const a=Array.from(local), b=Array.from(saved);
+  let start=0, end=0;
+  const limit=Math.min(a.length,b.length);
+  while(start<limit && a[start]===b[start])start++;
+  while(end<limit-start && a[a.length-1-end]===b[b.length-1-end])end++;
+  const parts=x=>[x.slice(0,start).join(''),x.slice(start,x.length-end).join(''),x.slice(x.length-end).join('')];
+  return {local:parts(a),saved:parts(b),equal:local===saved};
+}

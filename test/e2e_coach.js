@@ -10,10 +10,13 @@ run('coach', async t => {
     await post('/api/banks/' + bank.id + '/questions', { topic: 'Area', difficulty, type: 'numeric',
       stem: 'Find the area of a 2 by 4 rectangle', answer: 8 });
   }
+  await post('/api/subjects/'+sid+'/assignments',{title:'Shape proof',due_date:'2024-01-01'});
   await page.reload();
   const coach = page.locator('[data-coach="daily"]');
   await t.go(page, 'session', '[data-coach="daily"]');
   t.check((await coach.innerText()).includes('Medium question'), 'offers the initial bank level');
+  await coach.getByLabel('Preview a study block').selectOption('30');
+  t.check((await coach.innerText()).includes('30 min · Draft') && (await coach.innerText()).includes('Overdue'),'Deadline advice adjusts to time');
   await coach.getByRole('button', { name: 'Start one question' }).click();
   await page.getByLabel('Your numeric answer').fill('7', { timeout: 5000 });
   await page.getByRole('button', { name: 'Submit', exact: true }).click();

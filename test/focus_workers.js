@@ -1,4 +1,4 @@
-// Two real Node processes with separate queues sharing one in-memory snapshot.
+// Two or four real Node processes with separate queues sharing one in-memory snapshot.
 // Never opens a live store. Use --soak for 50 bursts one minute apart.
 process.env.NODE_TEST_CONTEXT = 'focus-workers';
 process.env.LUMEN_LOG = 'off';
@@ -66,11 +66,12 @@ async function exercise() {
     return 'http://127.0.0.1:'+port;
   }
   try {
-    const bases = await Promise.all([serve(),serve()]);
+    const count = process.argv.includes('--four') ? 4 : 2;
+    const bases = await Promise.all(Array.from({length:count}, serve));
     const accounts = [];
     for (let i=0;i<8;i++) {
-      const c = client(bases[i%2]);
-      const other = client(bases[1-i%2]);
+      const c = client(bases[i%count]);
+      const other = client(bases[(i+1)%count]);
       const credentials = {name:'Student '+i, email:'study'+i+'@example.com',password:'temporary-example'};
       assert.equal((await c.post('/api/auth/register',credentials)).status,201);
       assert.equal((await other.post('/api/auth/login',credentials)).status,200);

@@ -38,6 +38,26 @@ run('arcade', async t => {
   await p.reload();
   await p.setViewportSize({ width: 320, height: 740 });
   await t.go(p, 'arcade?subject=' + sid, '.arcade-view');
+  await deck('Colours');
+  await click('Play Pair repair');
+  const choices = view.locator('.arc-signal');
+  const wrong = await choices.evaluateAll((rows, pairs) => rows.flatMap((r,i) =>
+    pairs[r.querySelector('b').textContent] !== r.querySelector('span').textContent ? [i] : []), pairs);
+  await fits('Pair repair');
+  await axeTest('Pair repair');
+  await choices.nth(wrong[0]).press('Enter');
+  await choices.nth(wrong[1]).press('Enter');
+  await view.getByText('Pairs repaired').waitFor();
+  await click('Change game');
+  await click('Play Echo');
+  await fits('Echo');
+  await axeTest('Echo');
+  await click('Hide answers');
+  await click('See pairs again');
+  await click('Hide answers');
+  await click(pairs[await view.locator('.arc-board h3').innerText()]);
+  await view.getByText('Recalled with help').waitFor();
+  await click('Change game');
   await deck('Animals');
   t.check((await view.innerText()).includes('1 of 2 cards ready') && await button('Play Signal sweep').isDisabled(), 'Deck scoped and small pools explained');
   await fits('Menu');

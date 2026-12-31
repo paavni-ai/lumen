@@ -58,3 +58,10 @@
 .auth .err:empty{display:none}
 @media(max-width:960px){.landing-guest{justify-content:center;column-gap:14px}}
 @media(max-width:420px){.landing-guest .practice-jump{font-size:.82rem}.landing-guest{column-gap:10px}.landing .landing-release{font-size:.7rem}}
+.v7-filters{display:flex;gap:6px;flex-wrap:wrap}
+.v7-filters .btn{min-height:44px;flex:1 1 auto}
+.v7-filters [aria-pressed=true]{background:var(--ink);color:var(--surface);text-decoration:underline;text-underline-offset:4px}
+@media(max-width:480px){
+  .v7-filters{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
+  .v7-filters button:first-child{grid-column:1/-1}
+}

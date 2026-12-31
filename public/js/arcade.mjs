@@ -15,6 +15,7 @@ export function arcadePools(cards, reverse = false) {
   return {
     forge: pool.filter(c => tilesFor(c.answer)),
     signal: pool,
+    repair: pool, echo: pool,
     lantern: pool.filter(c => {
       const chars = letters(c.answer);
       return chars.length <= 60 && chars.some(hidden);

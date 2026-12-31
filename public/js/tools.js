@@ -21,7 +21,7 @@ export const features = [
   ['layers','Study hub','Find your next activity','Browse all study tools and reopen recent work.','hub','Open study hub'],
   ['spark','Challenges','See your milestones','Track achievements and earn new rewards as you study.','challenges','See challenges'],
   ['chart','Study trends','Compare study habits','Explore changes over time and compare your subjects.','trends','See trends'],
-  ['play','Study arcade','Play three study games','Use your own material in three original games.','arcade','Open arcade'],
+  ['play','Study arcade','Play five study games','Use your own material in five original games.','arcade','Open arcade'],
   ['target','Exam command centre','Prepare for exam day','Follow a preparation timeline and choose practice from your results.','exam-hub','View exam timeline'],
   ['layers','Knowledge graph','Connect your materials','Explore how topics connect across your notes, flashcards and assignments.','connections','Explore connections']
 ];
@@ -37,7 +37,7 @@ export function findTools(query) {
   const tools = features.map(([,title,,snippet,path])=>({title,snippet,link:toolLink(path)}));
   tools.push({title:'Guided revision',snippet:'Practise recall and retry missed prompts.',link:'#/pathways?session=1'},
     {title:'Revision booklet',snippet:'Print questions and an optional answer key.',link:'#/pathways?booklet=1'});
-  tools.push({title:'What’s new',snippet:'Discover the Lumen 7.1 study tools.',link:'#/whats-new'});
+  tools.push({title:'What’s new',snippet:'Discover the Lumen 7.2 study tools.',link:'#/whats-new'});
   return tools.filter(x=>words.every(w=>normalize(x.title+' '+x.snippet).includes(w)))
     .map(x=>({...x,type:'tool'}));
 }

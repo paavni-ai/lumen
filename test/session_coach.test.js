@@ -104,3 +104,18 @@ test('archiving removes matching topics and subject history from recommendations
   db.run('UPDATE subjects SET archived=1 WHERE id=?', sid);
   assert.deepEqual((await coach()).schedule, []);
 });
+
+test('deadline suggestions respect ownership, seven-day horizon, submission and rest', async () => {
+  const {a,url,coach} = await learner('dueassignment');
+  const today = (await coach()).today;
+  const add = async days => (await a.post(url+'/assignments',{title:'Deadline '+days,due_date:T.addDays(today,days)})).body.assignment;
+  await add(8);
+  assert.equal((await coach()).assignment,null);
+  const week = await add(7), late = await add(-1);
+  assert.equal((await coach()).assignment.id,late.id);
+  assert.equal((await (await learner('otherdeadline')).coach()).assignment,null);
+  await a.put('/api/assignments/'+late.id,{revision:late.revision,submitted:true});
+  assert.equal((await coach()).assignment.id,week.id);
+  await a.post('/api/game/rest',{days:2});
+  assert.equal((await coach()).assignment,null);
+});

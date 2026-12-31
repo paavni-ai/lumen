@@ -45,6 +45,10 @@ run('write',async t=>{
   await editor.fill('New paragraph');
   await manual();
   await click('Version history');
+  await click('Compare');
+  await p.locator('.wr-comparison').waitFor();
+  t.eq(await p.locator('.wr-compare-text').allTextContents(),['New paragraph','Motion is relative.'],'Side-by-side named version');
+  await click('Keep editing');
   await click('Preview');
   t.check((await t.text(p,'.wr-sample')).includes('Motion is relative.'),'Version preview');
   await p.keyboard.press('Escape');

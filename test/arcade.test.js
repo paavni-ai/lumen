@@ -15,7 +15,7 @@ test('arcade pools skip ambiguity, pictures, blanks and unsuitable answers in ei
   assert.deepEqual(pools.forge.map(c => c.answer), ['Mars', '42']);
   assert.deepEqual(pools.lantern.map(c => c.answer), ['Mars', '42', '5']);
   assert.deepEqual(arcadePools(cards, true).forge.map(c => c.answer), ['Sum', 'Number', 'Symbol', 'Note']);
-  assert.deepEqual(arcadePools([]), { forge: [], signal: [], lantern: [] });
+  assert.deepEqual(arcadePools([]), { forge: [], signal: [], repair: [], echo: [], lantern: [] });
 });
 
 test('forge preserves graphemes, protects against reusing a tile and repairs a bad prefix', async () => {

@@ -47,7 +47,7 @@ export function homeLaunch(){
   }
   show(0);
   return h('section',{class:'v7-launch card stack','aria-label':'New study tools'},
-    h('div',{class:'row wrap between'},h('div',null,h('b',{class:'v7-kicker'},'LUMEN  7.1'),heading),
+    h('div',{class:'row wrap between'},h('div',null,h('b',{class:'v7-kicker'},'LUMEN  7.2'),heading),
       h('a',{class:'btn sm soft',href:'#/hub'},'All study tools →')),
     h('div',{class:'v7-choices',role:'group','aria-label':'Choose study tools'},choices),tiles,activity(null,true));
 }
@@ -56,20 +56,31 @@ export function hubView(){
   const sid=subjects.find(x=>x.id===Number(query().subject))?.id;
   const select=h('select',{onchange:e=>location.hash=toolLink('hub',e.target.value)},h('option',{value:''},'All subjects'),subjects.map(s=>h('option',{value:s.id,selected:s.id===sid},s.name)));
   const search=h('input',{type:'search',oninput:draw,placeholder:'Try “exam” or “draft”'});
+  let category='';
+  const filters=h('div',{class:'v7-filters',role:'group','aria-label':'Tool categories'},
+    ['',...groups.map(([name])=>name)].map(name=>h('button',{type:'button',class:'btn soft sm','aria-pressed':String(!name),
+      onclick:e=>{
+        category=name;
+        for(const b of filters.children)b.setAttribute('aria-pressed',String(b===e.currentTarget));
+        draw();
+      }},name||'All')));
   const result=h('div',{class:'stack'});
+  const count=h('span',{role:'status',class:'small muted'});
   function draw(){
     const term=search.value.toLowerCase().trim();
     result.replaceChildren();
     for(const [label,paths] of groups){
+      if(category && label!==category)continue;
       const rows=paths.filter(available).map(feature).filter(row=>row&&row.slice(1,4).join(' ').toLowerCase().includes(term));
       if(rows.length)result.append(h('section',{class:'stack'},h('h2',null,label),h('div',{class:'v7-grid'},rows.map(row=>tile(row,sid)))));
     }
-    if(!result.childElementCount)result.append(h('p',{role:'status'},'No matching tools. Try a shorter term.'));
+    count.textContent=result.querySelectorAll('.v7-tile').length+' tools shown';
+    if(!result.childElementCount)result.append(h('p',{role:'status'},'No matching tools. Try All or a shorter term.'));
   }
   draw();
   return h('div',{class:'view stack v7-hub'},
-    h('section',{class:'v7-launch card stack'},h('b',{class:'v7-kicker'},'LUMEN  7.1'),h('h1',null,'Study hub'),
-      h('div',{class:'v7-duo'},field('Open tools for',select),field('Find a tool',search)),
+    h('section',{class:'v7-launch card stack'},h('b',{class:'v7-kicker'},'LUMEN  7.2'),h('h1',null,'Study hub'),
+      h('div',{class:'v7-duo'},field('Open tools for',select),field('Find a tool',search)),filters,count,
       !subjects.length?h('a',{class:'btn soft',href:'#/academics'},'Add your first subject'):null),
     result,activity(sid));
 }

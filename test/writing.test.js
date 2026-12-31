@@ -79,3 +79,18 @@ test('Word export escapes literal markup, preserves supported text and emphasis'
   const text=(await require('mammoth').extractRawText({buffer:file})).value;
   for(const s of [data.title,'Text motion','<img src=x>','Velocity','Speed'])assert.ok(text.includes(s),text);
 });
+
+test('compare wording preserves Unicode, insertions, deletions and unchanged context',()=>{
+  for(const [local,saved,left,right] of [
+    ['a😀b','a😁b','😀','😁'],['abcd','abd','c',''],['','one','','one'],
+    ['same','same','',''],['a1 middle 2b','a3 middle 4b','1 middle 2','3 middle 4'],
+    ['x'.repeat(50000)+'a','x'.repeat(50000)+'b','a','b']
+  ]){
+    const result=model.compareText(local,saved);
+    assert.equal(result.equal,local===saved);
+    assert.equal(result.local.join(''),local);
+    assert.equal(result.saved.join(''),saved);
+    assert.equal(result.local[1],left);
+    assert.equal(result.saved[1],right);
+  }
+});

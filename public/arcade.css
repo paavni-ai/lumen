@@ -72,3 +72,7 @@
 @media(max-width:360px){
  [data-text-size=xl] .arcade-view .arc-controls{grid-template-columns:minmax(0,1fr)}
 }
+.arcade-view [data-game=repair]{--tone:#184c85;--wash:#d6ebff}
+.arcade-view [data-game=echo]{--tone:#823466;--wash:#ffe1f3}
+.arcade-view .arc-signal[aria-pressed=true]{outline:3px solid var(--ink);outline-offset:2px}
+.arcade-view [data-game=repair] .arc-scene,.arcade-view [data-game=echo] .arc-scene{font:700 36px var(--serif);letter-spacing:.12em}
